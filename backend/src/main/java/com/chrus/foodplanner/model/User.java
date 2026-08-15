@@ -2,6 +2,9 @@ package com.chrus.foodplanner.model;
 
 import com.chrus.foodplanner.model.enums.RoleEnum;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDate;
@@ -10,6 +13,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "users")
+@Setter @Getter
+@NoArgsConstructor
 public class User {
 
     @Id
