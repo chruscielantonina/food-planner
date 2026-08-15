@@ -1,0 +1,79 @@
+package com.chrus.foodplanner.model;
+
+import com.chrus.foodplanner.model.enums.*;
+import jakarta.persistence.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Entity
+@Table(name = "dietetic_profile")
+public class DieteticProfile {
+
+    @Id
+    @GeneratedValue
+    private UUID id;
+
+    @OneToOne
+    @JoinColumn(name="user_id", nullable = false, unique = true)
+    private User user;
+
+    @Enumerated(EnumType.STRING)
+    private GenderEnum gender;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dietetic_goal")
+    private DieteticGoalEnum dieteticGoal;
+
+    @Column(name = "height_cm")
+    private int heightCm;
+
+    @Column(name = "weight_kg")
+    private double weightKg;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "activity_level")
+    private ActivityLevelEnum activityLevel;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "training_quantity")
+    private TrainingQuantityEnum trainingQuantity;
+
+    @ElementCollection(targetClass = MealTypeEnum.class)
+    @CollectionTable(name = "dietetic_profile_preferred_meal_types",
+            joinColumns = @JoinColumn(name = "dietetic_profile_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "meal_type")
+    private List<MealTypeEnum> preferredMealTypes;
+
+    @Column(name = "target_calories")
+    private int targetCalories;
+
+    @Column(name = "target_protein_g")
+    private double targetProteinG;
+
+    @Column(name = "target_fats_g")
+    private double targetFatsG;
+
+    @Column(name = "target_carbs_g")
+    private double targetCarbsG;
+
+    @Column(name = "target_vitamin_a_mcg")
+    private double targetVitaminAMcg;
+
+    @Column(name = "target_vitamin_c_mg")
+    private double targetVitaminCMg;
+
+    @Column(name = "target_vitamin_d_mcg")
+    private double targetVitaminDMcg;
+
+    @Column(name = "target_vitamin_e_mg")
+    private double targetVitaminEMg;
+
+    @Column(name = "target_vitamin_b12_mcg")
+    private double targetVitaminB12Mcg;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+}
