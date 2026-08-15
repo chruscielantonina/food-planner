@@ -1,4 +1,4 @@
-package com.chrus.foodplanner.model;
+package com.chrus.foodplanner.model.enums;
 
 public enum RoleEnum {
     USER,
