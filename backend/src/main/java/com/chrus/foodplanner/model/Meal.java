@@ -1,0 +1,40 @@
+package com.chrus.foodplanner.model;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "meal")
+@Getter @Setter
+@NoArgsConstructor
+public class Meal {
+
+    @Id
+    @GeneratedValue
+    private UUID id;
+
+    @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @ManyToOne
+    @JoinColumn(name = "parent_meal_id")
+    private Meal parentMeal;
+
+    @ManyToOne
+    @JoinColumn(name = "leading_ingredient_id")
+    private Ingredient leadingIngredient;
+
+    @Column(nullable = false)
+    private String name;
+
+    @CreationTimestamp
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+}
