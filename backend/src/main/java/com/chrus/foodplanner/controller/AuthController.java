@@ -1,5 +1,7 @@
 package com.chrus.foodplanner.controller;
 
+import com.chrus.foodplanner.dto.AuthResponse;
+import com.chrus.foodplanner.dto.LoginRequest;
 import com.chrus.foodplanner.dto.RegisterRequest;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.service.UserService;
@@ -22,5 +24,11 @@ public class AuthController {
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
         User user = userService.register(request);
         return ResponseEntity.ok().body("User registered with id " + user.getId());
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+        String token = userService.login(request);
+        return ResponseEntity.ok(new AuthResponse(token));
     }
 }
