@@ -42,4 +42,8 @@ public class UserService {
 
         return jwtService.generateToken(user.getEmail());
     }
+
+    public void deleteCurrentUser(User currentUser) {
+        userRepository.delete(currentUser);
+    }
 }
