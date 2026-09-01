@@ -4,6 +4,7 @@ import com.chrus.foodplanner.dto.DieteticProfileRequest;
 import com.chrus.foodplanner.dto.DieteticProfileResponse;
 import com.chrus.foodplanner.model.DieteticProfile;
 import com.chrus.foodplanner.model.User;
+import com.chrus.foodplanner.model.enums.GenderEnum;
 import com.chrus.foodplanner.repository.DieteticProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class DieteticProfileService {
         DieteticProfile profile = new DieteticProfile();
         profile.setUser(currentUser);
         applyRequestToProfile(profile, request);
+        computeAndSetTargets(profile);
 
         DieteticProfile saved = dieteticProfileRepository.save(profile);
         return toResponse(saved);
@@ -41,6 +43,7 @@ public class DieteticProfileService {
                 .orElseThrow(() -> new IllegalStateException("Profile not found for this user"));
 
         applyRequestToProfile(profile, request);
+        computeAndSetTargets(profile);
         profile.setUpdatedAt(LocalDateTime.now());
 
         DieteticProfile saved = dieteticProfileRepository.save(profile);
@@ -55,8 +58,6 @@ public class DieteticProfileService {
         profile.setActivityLevel(request.getActivityLevel());
         profile.setTrainingQuantity(request.getTrainingQuantity());
         profile.setPreferredMealTypes(request.getPreferredMealTypes());
-        // targetCalories i pozostałe target* pola - do uzupełnienia,
-        // gdy dopiszemy calculateCpm()/calculateBmi()
     }
 
     private DieteticProfileResponse toResponse(DieteticProfile profile) {
@@ -73,8 +74,28 @@ public class DieteticProfileService {
                 profile.getTargetProteinG(),
                 profile.getTargetFatsG(),
                 profile.getTargetCarbsG(),
+                profile.getTargetVitaminAMcg(),
+                profile.getTargetVitaminCMg(),
+                profile.getTargetVitaminDMcg(),
+                profile.getTargetVitaminEMg(),
+                profile.getTargetVitaminB12Mcg(),
                 profile.getUpdatedAt()
         );
+    }
+
+    private void computeAndSetTargets(DieteticProfile profile) {
+        int calories = profile.calculateCpm();
+        profile.setTargetCalories(calories);
+
+        double proteinCalories = calories * 0.30;
+        double fatCalories = calories * 0.25;
+        double carbsCalories = calories * 0.45;
+
+        profile.setTargetProteinG(proteinCalories / 4);
+        profile.setTargetFatsG(fatCalories / 9);
+        profile.setTargetCarbsG(carbsCalories / 4);
+
+        profile.applyVitaminTargets();
     }
 
 }
