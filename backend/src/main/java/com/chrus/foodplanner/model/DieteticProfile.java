@@ -51,6 +51,7 @@ public class DieteticProfile {
     @ElementCollection(targetClass = MealTypeEnum.class)
     @CollectionTable(name = "dietetic_profile_preferred_meal_types",
             joinColumns = @JoinColumn(name = "dietetic_profile_id"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @Enumerated(EnumType.STRING)
     @Column(name = "meal_type")
     private List<MealTypeEnum> preferredMealTypes;
