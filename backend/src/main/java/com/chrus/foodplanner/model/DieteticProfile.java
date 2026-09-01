@@ -117,4 +117,14 @@ public class DieteticProfile {
             case MAINTAIN -> (int) Math.round(tdee);
         };
     }
+
+    public void applyVitaminTargets() {
+        boolean isMale = this.getGender() == GenderEnum.MALE;
+
+        this.setTargetVitaminAMcg(isMale ? 900 : 700);
+        this.setTargetVitaminCMg(isMale ? 90 : 75);
+        this.setTargetVitaminDMcg(15);
+        this.setTargetVitaminEMg(15);
+        this.setTargetVitaminB12Mcg(2.4);
+    }
 }
