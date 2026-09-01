@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -21,6 +23,7 @@ public class PantryItem {
 
     @ManyToOne
     @JoinColumn(name = "pantry_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private Pantry pantry;
 
     @ManyToOne
