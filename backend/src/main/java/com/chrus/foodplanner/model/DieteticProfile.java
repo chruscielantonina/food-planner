@@ -8,7 +8,9 @@ import lombok.Setter;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.util.List;
 import java.util.UUID;
 
@@ -85,4 +87,34 @@ public class DieteticProfile {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+
+    public double calculateBmi() {
+        double heightM = heightCm / 100.0;
+        return weightKg / (heightM * heightM);
+    }
+
+    public int calculateCpm() {
+        int age = Period.between(user.getDateOfBirth(), LocalDate.now()).getYears();
+
+        double bmr = (gender == GenderEnum.MALE)
+                ? 10 * weightKg + 6.25 * heightCm - 5 * age + 5
+                : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
+
+        double activityMultiplier = switch (activityLevel) {
+            case SEDENTARY -> 1.2;
+            case LIGHT -> 1.375;
+            case MODERATE -> 1.55;
+            case HIGH -> 1.725;
+            case VERY_HIGH -> 1.9;
+        };
+
+        double tdee = bmr * activityMultiplier;
+
+        return switch (dieteticGoal) {
+            case LOSE_WEIGHT -> (int) Math.round(tdee - 300);
+            case GAIN_WEIGHT -> (int) Math.round(tdee + 300);
+            case MAINTAIN -> (int) Math.round(tdee);
+        };
+    }
 }
