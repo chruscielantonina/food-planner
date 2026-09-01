@@ -56,4 +56,8 @@ public class Ingredient {
 
     @Column(name = "vitamin_b12_mcg_100g")
     private double vitaminB12100g;
+
+    public boolean isGlobal() {
+        return user == null;
+    }
 }
