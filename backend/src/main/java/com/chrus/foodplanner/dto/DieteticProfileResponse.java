@@ -23,5 +23,10 @@ public class DieteticProfileResponse {
     private double targetProteinG;
     private double targetFatsG;
     private double targetCarbsG;
+    private double targetVitaminAMcg;
+    private double targetVitaminCMg;
+    private double targetVitaminDMcg;
+    private double targetVitaminEMg;
+    private double targetVitaminB12Mcg;
     private LocalDateTime updatedAt;
 }
