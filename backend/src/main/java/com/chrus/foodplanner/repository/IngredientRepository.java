@@ -10,11 +10,15 @@ import java.util.UUID;
 
 public interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
 
-    List<Ingredient> findByUserIsNullOrUser(User user);
+    Optional<Ingredient> findByBarcode(String barcode);
+
+    boolean existsByBarcode(String barcode);
 
     List<Ingredient> findByNameContainingIgnoreCase(String name);
 
-    Optional<Ingredient> findByBarcode(String barcode);
+    List<Ingredient> findByUserIsNullOrUser(User user);
 
+    List<Ingredient> findByUserIsNull();
 
+    Optional<Ingredient> findByIdAndUser(UUID id, User user);
 }
