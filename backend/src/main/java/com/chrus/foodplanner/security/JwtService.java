@@ -10,6 +10,11 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
+/**
+ * Service responsible for handling JSON Web Tokens (JWT).
+ * It manages token generation, extraction of user data (claims),
+ * and validation of token signatures and expiration dates.
+ */
 @Service
 public class JwtService {
 
@@ -23,6 +28,12 @@ public class JwtService {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Generates a secure JWT fot the authenticated user.
+     *
+     * @param email the user's email used as the token subject
+     * @return a signed JWT string
+     */
     public String generateToken(String email) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
@@ -35,10 +46,22 @@ public class JwtService {
                 .compact();
     }
 
+    /**
+     * Extracts the user's email from the provided token.
+     *
+     * @param token the JWT string
+     * @return the email stored in the token
+     */
     public String extractEmail(String token) {
         return parseClaims(token).getSubject();
     }
 
+    /**
+     * Validates the token by checking its signature and expiration date.
+     *
+     * @param token the JWT string
+     * @return true if the token is valid and not expired, false otherwise
+     */
     public boolean isTokenValid(String token) {
         try {
             Claims claims = parseClaims(token);
@@ -48,6 +71,10 @@ public class JwtService {
         }
     }
 
+    /*
+    Helper method: Verifies the token's cryptographic signature
+    using a secret key and extracts data from it (Claims)
+     */
     private Claims parseClaims(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
