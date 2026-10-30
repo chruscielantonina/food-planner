@@ -14,6 +14,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
+/**
+ * Main security configuration class for the application.
+ * It defines the security filter chain, disables CSRF (since JWT is used),
+ * configures CORS policies, and sets up stateless session management.
+ */
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
@@ -21,6 +26,13 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    /**
+     * Configures the security filter chain that handles HTTP security rules.
+     *
+     * @param http the {@link HttpSecurity} to modify
+     * @return the built {@link SecurityFilterChain}
+     * @throws Exception if an error occurs during configuration
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -37,6 +49,12 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Configures Cross-Origin Resource Sharing (CORS) settings
+     * to allow communication with the frontend application.
+     *
+     * @return the CORS configuration source
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
