@@ -10,6 +10,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+/**
+ * Service responsible for user management, including registration,
+ * authentication (login), and account deletion.
+ */
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -18,6 +22,14 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
+    /**
+     * Registers a new user in the system after validating the email uniqueness
+     * and hashing the password.
+     *
+     * @param request the registration data transfer object containing user details
+     * @return the saved {@link User} entity
+     * @throws IllegalArgumentException if the email is already in use
+     */
     public User register(RegisterRequest request) {
         if(userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already in use");
@@ -32,6 +44,14 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    /**
+     * Authenticates a user based on their email and password,
+     * and generates a JWT token upon successful verification.
+     *
+     * @param request the login request containing email and password
+     * @return a signed JWT token string
+     * @throws IllegalArgumentException if the email is not found or password does not match
+     */
     public String login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
@@ -43,6 +63,11 @@ public class UserService {
         return jwtService.generateToken(user.getEmail());
     }
 
+    /**
+     * Deletes the currently authenticated user from the database.
+     *
+     * @param currentUser the user entity to be deleted
+     */
     public void deleteCurrentUser(User currentUser) {
         userRepository.delete(currentUser);
     }
