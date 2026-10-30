@@ -6,9 +6,25 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Repository interface for managing {@link User} entities in the database.
+ * Provides CRUD operations and custom query methods for user data retrieval.
+ */
 public interface UserRepository extends JpaRepository<User, UUID> {
 
+    /**
+     * Finds a user by their email address.
+     *
+     * @param email the email to search for
+     * @return an {@link Optional} containing the found user, or empty if not found
+     */
     Optional<User> findByEmail(String email);
 
+    /**
+     * Checks if a user with the given email already exists in the database.
+     *
+     * @param email the email to check
+     * @return true if the email exists, false otherwise
+     */
     boolean existsByEmail(String email);
 }
