@@ -16,6 +16,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Collections;
 
+/**
+ * Filter responsible for intercepting incoming HTTP requests to validate JWT tokens.
+ * If a valid token is found in the request header, it authenticates the user
+ * within the Spring Security context.
+ */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
