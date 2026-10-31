@@ -13,6 +13,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * REST controller responsible for handling authentication endpoints.
+ * Provides APIs for user registration and login.
+ */
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -20,12 +24,24 @@ public class AuthController {
 
     private final UserService userService;
 
+    /**
+     * Registers a new user in the system.
+     *
+     * @param request the registration details provided by the user
+     * @return a {@link ResponseEntity} containing a success message with the new user's ID
+     */
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
         User user = userService.register(request);
         return ResponseEntity.ok().body("User registered with id " + user.getId());
     }
 
+    /**
+     * Authenticates a user and generates a JWT token.
+     *
+     * @param request the login credentials (email and password)
+     * @return a {@link ResponseEntity} containing the generated {@link AuthResponse} with the token
+     */
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
         String token = userService.login(request);
