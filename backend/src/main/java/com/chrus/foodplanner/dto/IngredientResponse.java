@@ -5,6 +5,11 @@ import lombok.Getter;
 
 import java.util.UUID;
 
+/**
+ * Data Transfer Object (DTO) representing the response payload for a food ingredient.
+ * Contains nutritional values per 100 grams and includes metadata such as the unique ID
+ * and a flag indicating whether the ingredient is globally available or private.
+ */
 @Getter
 @AllArgsConstructor
 public class IngredientResponse {
