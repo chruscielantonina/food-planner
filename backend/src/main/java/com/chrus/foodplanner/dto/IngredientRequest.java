@@ -5,6 +5,11 @@ import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Data Transfer Object (DTO) representing the request payload for creating or updating a food ingredient.
+ * Encapsulates nutritional values per 100 grams and enforces validation rules to ensure
+ * that macronutrients and vitamins cannot be negative.
+ */
 @Getter
 @Setter
 public class IngredientRequest {
