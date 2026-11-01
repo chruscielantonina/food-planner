@@ -5,6 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Data Transfer Object (DTO) representing the request payload for user authentication.
+ * Encapsulates the login credentials and enforces basic validation rules,
+ * ensuring that the email and password meet the required format before processing.
+ */
 @Getter @Setter
 public class LoginRequest {
 
