@@ -6,6 +6,11 @@ import lombok.Setter;
 
 import java.time.LocalDate;
 
+/**
+ * Data Transfer Object (DTO) representing the request payload for new user registration.
+ * Enforces strict validation rules on personal details, email format, and password
+ * strength to ensure data integrity before creating a new account.
+ */
 @Getter @Setter
 public class RegisterRequest {
 
