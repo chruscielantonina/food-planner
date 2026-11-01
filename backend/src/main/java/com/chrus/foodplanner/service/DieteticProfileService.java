@@ -11,12 +11,24 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 
+/**
+ * Service responsible for managing user dietetic profiles.
+ * Handles profile creation, updates, and automatic calculation of macronutrient targets.
+ */
 @Service
 @RequiredArgsConstructor
 public class DieteticProfileService {
 
     private final DieteticProfileRepository dieteticProfileRepository;
 
+    /**
+     * Creates a new dietetic profile for the current user and calculates nutritional targets.
+     *
+     * @param currentUser the user for whom the profile is being created
+     * @param request the data transfer object containing physical and lifestyle details
+     * @return the created {@link DieteticProfileResponse} with calculated targets
+     * @throws IllegalStateException if the user already has a profile
+     */
     public DieteticProfileResponse create(User currentUser, DieteticProfileRequest request) {
         if (dieteticProfileRepository.existsByUser(currentUser)) {
             throw new IllegalStateException("Profile already exists for this user");
@@ -31,6 +43,13 @@ public class DieteticProfileService {
         return toResponse(saved);
     }
 
+    /**
+     * Gets the dietetic profile belonging to the specified user.
+     *
+     * @param currentUser the currently authenticated user
+     * @return the user's {@link DieteticProfileResponse}
+     * @throws IllegalStateException if the profile does not exist
+     */
     public DieteticProfileResponse getMyProfile(User currentUser) {
         DieteticProfile profile = dieteticProfileRepository.findByUser(currentUser)
                 .orElseThrow(() -> new IllegalStateException("Profile not found for this user"));
@@ -38,6 +57,14 @@ public class DieteticProfileService {
         return toResponse(profile);
     }
 
+    /**
+     * Updates an existing dietetic profile and recalculates nutritional targets.
+     *
+     * @param currentUser the currently authenticated user
+     * @param request the new profile data
+     * @return the updated {@link DieteticProfileResponse}
+     * @throws IllegalStateException if the profile does not exist
+     */
     public DieteticProfileResponse update(User currentUser, DieteticProfileRequest request) {
         DieteticProfile profile = dieteticProfileRepository.findByUser(currentUser)
                 .orElseThrow(() -> new IllegalStateException("Profile not found for this user"));
