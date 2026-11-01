@@ -7,6 +7,12 @@ import lombok.Setter;
 
 import java.util.List;
 
+/**
+ * Data Transfer Object (DTO) representing the request payload for creating
+ * or updating a user's dietetic profile.
+ * Incorporates validation constraints to ensure that physical metrics and
+ * lifestyle choices fall within acceptable business rules before processing.
+ */
 @Getter @Setter
 public class DieteticProfileRequest {
 
