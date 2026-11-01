@@ -8,6 +8,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Data Transfer Object (DTO) representing the response payload for a user's dietetic profile.
+ * Encapsulates both the user-provided physical metrics and the automatically
+ * calculated nutritional targets (macronutrients and vitamins) sent back to the client.
+ */
 @Getter
 @AllArgsConstructor
 public class DieteticProfileResponse {
