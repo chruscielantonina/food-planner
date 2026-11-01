@@ -10,6 +10,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * REST controller for managing the dietetic profiles of authenticated users.
+ * Provides endpoints to create, retrieve, and update personal dietary goals and metrics.
+ */
 @RestController
 @RequestMapping("/api/profile")
 @RequiredArgsConstructor
@@ -17,6 +21,13 @@ public class DieteticProfileController {
 
     private final DieteticProfileService dieteticProfileService;
 
+    /**
+     * Creates a new dietetic profile for the currently authenticated user.
+     *
+     * @param currentUser the user creating the profile, injected securely via JWT
+     * @param request the profile details provided by the user
+     * @return a {@link ResponseEntity} containing the created {@link DieteticProfileResponse}
+     */
     @PostMapping
     public ResponseEntity<DieteticProfileResponse> create(
             @AuthenticationPrincipal User currentUser,
@@ -26,6 +37,12 @@ public class DieteticProfileController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Gets the dietetic profile of the currently authenticated user.
+     *
+     * @param currentUser the currently logged-in user
+     * @return a {@link ResponseEntity} containing the user's {@link DieteticProfileResponse}
+     */
     @GetMapping("/me")
     public ResponseEntity<DieteticProfileResponse> getMyProfile(
             @AuthenticationPrincipal User currentUser) {
@@ -34,6 +51,13 @@ public class DieteticProfileController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Updates the existing dietetic profile for the currently authenticated user.
+     *
+     * @param currentUser the currently logged-in user modifying their profile
+     * @param request the new profile data to be applied
+     * @return a {@link ResponseEntity} containing the updated {@link DieteticProfileResponse}
+     */
     @PutMapping
     public ResponseEntity<DieteticProfileResponse> update(
             @AuthenticationPrincipal User currentUser,
