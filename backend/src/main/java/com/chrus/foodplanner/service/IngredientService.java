@@ -88,7 +88,7 @@ public class IngredientService {
         Ingredient ingredient = ingredientRepository.findById(id)
                 .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
 
-        if (!ingredient.isGlobal() && !ingredient.getUser().equals(currentUser)) {
+        if (!ingredient.isGlobal() && !ingredient.getUser().getId().equals(currentUser.getId())) {
             throw new IllegalStateException("You do not have access to this ingredient");
         }
 
