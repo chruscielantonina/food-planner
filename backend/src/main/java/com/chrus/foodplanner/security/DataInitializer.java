@@ -26,6 +26,10 @@ public class DataInitializer implements CommandLineRunner {
             admin.setPasswordHash(passwordEncoder.encode("AdminPassword123!"));
             admin.setRole(RoleEnum.ADMIN);
 
+            admin.setFirstName("System");
+            admin.setLastName("Admin");
+            admin.setDateOfBirth(java.time.LocalDate.of(1990, 1, 1));
+
             userRepository.save(admin);
             System.out.println(">> Created default admin: " + adminEmail);
         }
