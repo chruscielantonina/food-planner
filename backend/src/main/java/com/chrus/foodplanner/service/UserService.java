@@ -69,6 +69,9 @@ public class UserService {
      * @param currentUser the user entity to be deleted
      */
     public void deleteCurrentUser(User currentUser) {
+        if (currentUser.getRole() == RoleEnum.ADMIN) {
+            throw new IllegalStateException("System administrator account cannot be deleted.");
+        }
         userRepository.delete(currentUser);
     }
 }
