@@ -32,29 +32,21 @@ public interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
     boolean existsByBarcode(String barcode);
 
     /**
-     * Gets a list of ingredients whose names contain the specified text, ignoring case.
-     * Useful for implementing search and autocomplete features.
+     * Gets a list of visible ingredients whose names contain the specified text, ignoring case.
+     * It automatically excludes hidden items and sorts the results to show verified ingredients first.
      *
      * @param name the text to search for within ingredient names
-     * @return a list of matching ingredients
+     * @return a list of matching, visible ingredients
      */
-    List<Ingredient> findByNameContainingIgnoreCase(String name);
+    List<Ingredient> findByNameContainingIgnoreCaseAndHiddenFalseOrderByVerifiedDesc(String name);
 
     /**
-     * Gets a combined list of all global ingredients and the private ingredients
-     * belonging to the specified user.
+     * Gets a list of all visible ingredients available in the shared database.
+     * It automatically excludes hidden items and sorts the results to show verified ingredients first.
      *
-     * @param user the {@link User} whose private ingredients should be included
-     * @return a list of accessible ingredients for the user
+     * @return a list of all visible ingredients
      */
-    List<Ingredient> findByUserIsNullOrUser(User user);
-
-    /**
-     * Gets a list of all global ingredients (ingredients not bound to any specific user).
-     *
-     * @return a list of global ingredients
-     */
-    List<Ingredient> findByUserIsNull();
+    List<Ingredient> findAllByHiddenFalseOrderByVerifiedDesc();
 
     /**
      * Gets a specific ingredient only if it belongs to the specified user.

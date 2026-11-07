@@ -15,8 +15,8 @@ import java.util.UUID;
 
 /**
  * REST controller for managing food ingredients.
- * Provides endpoints to create, read, update, and delete ingredients,
- * respecting user permissions and global vs private visibility.
+ * Provides endpoints to create, read, update, and delete ingredients in the shared community database.
+ * It enforces security rules for editing unverified entries and soft-deleting user-owned records.
  */
 @RestController
 @RequestMapping("/api/ingredients")
@@ -33,21 +33,21 @@ public class IngredientController {
      * @return a {@link ResponseEntity} containing the created {@link IngredientResponse}
      */
     @PostMapping
-    public ResponseEntity<IngredientResponse> create(@AuthenticationPrincipal User currentUser,
-                                                     @Valid @RequestBody IngredientRequest request) {
+    public ResponseEntity<IngredientResponse> create(
+            @AuthenticationPrincipal User currentUser,
+            @Valid @RequestBody IngredientRequest request) {
         return ResponseEntity.ok(ingredientService.create(currentUser, request));
     }
 
     /**
-     * Gets all ingredients that are visible to the currently authenticated user.
-     * This includes both global ingredients and the user's private ingredients.
+     * Gets all visible ingredients in the shared database.
+     * It excludes hidden records and prioritizes verified entries.
      *
-     * @param currentUser the currently authenticated user
      * @return a {@link ResponseEntity} containing a list of visible {@link IngredientResponse} objects
      */
     @GetMapping
-    public ResponseEntity<List<IngredientResponse>> getVisibleIngredients(@AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(ingredientService.getVisibleIngredients(currentUser));
+    public ResponseEntity<List<IngredientResponse>> getIngredients() {
+        return ResponseEntity.ok(ingredientService.getIngredients());
     }
 
     /**
@@ -78,7 +78,7 @@ public class IngredientController {
         return ResponseEntity.ok(ingredientService.getById(currentUser, id));
     }
 
-    /**
+     /**
      * Updates an existing ingredient.
      *
      * @param currentUser the currently authenticated user attempting the update
@@ -110,4 +110,20 @@ public class IngredientController {
         ingredientService.delete(currentUser, id);
         return ResponseEntity.noContent().build();
     }
+
+    /**
+     * Verifies a specific ingredient to ensure community quality control.
+     *
+     * @param currentUser the currently authenticated user attempting the moderation
+     * @param id the unique identifier of the ingredient to verify
+     * @return a {@link ResponseEntity} containing the verified {@link IngredientResponse}
+     */
+    @PatchMapping("/{id}/verify")
+    public ResponseEntity<IngredientResponse> verify(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable UUID id) {
+
+        return ResponseEntity.ok(ingredientService.verify(currentUser, id));
+    }
+
 }

@@ -20,29 +20,29 @@ public class IngredientRequest {
     private String name;
 
     @PositiveOrZero(message = "Calories must be zero or positive")
-    private double calories100g;
+    private Double calories100g;
 
     @PositiveOrZero(message = "Protein must be zero or positive")
-    private double protein100g;
+    private Double protein100g;
 
     @PositiveOrZero(message = "Fats must be zero or positive")
-    private double fats100g;
+    private Double fats100g;
 
     @PositiveOrZero(message = "Carbs must be zero or positive")
-    private double carbs100g;
+    private Double carbs100g;
 
     @PositiveOrZero
-    private double vitaminA100g;
+    private Double vitaminA100g;
 
     @PositiveOrZero
-    private double vitaminC100g;
+    private Double vitaminC100g;
 
     @PositiveOrZero
-    private double vitaminD100g;
+    private Double vitaminD100g;
 
     @PositiveOrZero
-    private double vitaminE100g;
+    private Double vitaminE100g;
 
     @PositiveOrZero
-    private double vitaminB12100g;
+    private Double vitaminB12100g;
 }

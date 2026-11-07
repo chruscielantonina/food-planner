@@ -25,23 +25,26 @@ public class IngredientService {
 
     /**
      * Creates a new ingredient based on the provided request.
-     * If the current user is an admin, the ingredient becomes global.
-     * Otherwise, it is saved as a private ingredient belonging to the user.
+     * It assigns authorship to the current user and sets the verification status to false,
+     * if admin true, allowing community members to contribute to the shared database.
      *
-     * @param currentUser the currently authenticated user
+     * @param currentUser the currently authenticated user creating the ingredient
      * @param request the data transfer object containing ingredient details
      * @return the created {@link IngredientResponse}
      * @throws IllegalStateException if an ingredient with the provided barcode already exists
      */
     public IngredientResponse create(User currentUser, IngredientRequest request) {
-        if (request.getBarcode() != null && ingredientRepository.existsByBarcode(request.getBarcode())) {
+        if (request.getBarcode() != null && !request.getBarcode().isBlank() && ingredientRepository.existsByBarcode(request.getBarcode())) {
             throw new IllegalStateException("Ingredient with this barcode already exists");
         }
 
         Ingredient ingredient = new Ingredient();
+        ingredient.setUser(currentUser);
 
         boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
-        ingredient.setUser(isAdmin ? null : currentUser);
+        ingredient.setVerified(isAdmin);
+
+        ingredient.setHidden(false);
 
         applyRequestToIngredient(ingredient, request);
 
@@ -50,14 +53,13 @@ public class IngredientService {
     }
 
     /**
-     * Gets a list of all ingredients visible to the current user.
-     * This includes both global ingredients and the user's private ingredients.
+     * Gets a list of all visible ingredients in the shared database.
+     * It excludes hidden records and prioritizes verified entries.
      *
-     * @param currentUser the currently authenticated user
      * @return a list of {@link IngredientResponse} objects
      */
-    public List<IngredientResponse> getVisibleIngredients(User currentUser) {
-        return ingredientRepository.findByUserIsNullOrUser(currentUser)
+    public List<IngredientResponse> getIngredients() {
+        return ingredientRepository.findAllByHiddenFalseOrderByVerifiedDesc()
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -70,40 +72,47 @@ public class IngredientService {
      * @return a list of matching {@link IngredientResponse} objects
      */
     public List<IngredientResponse> searchByName(String name) {
-        return ingredientRepository.findByNameContainingIgnoreCase(name)
+        return ingredientRepository.findByNameContainingIgnoreCaseAndHiddenFalseOrderByVerifiedDesc(name)
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     /**
-     * Gets a specific ingredient by its ID, ensuring the user has access to it.
+     * Gets a specific ingredient by its ID.
+     * If the ingredient is marked as hidden, access is restricted to its author or an administrator.
      *
      * @param currentUser the currently authenticated user requesting access
      * @param id the unique identifier of the ingredient
      * @return the requested {@link IngredientResponse}
-     * @throws IllegalStateException if the ingredient is not found or the user lacks access
+     * @throws IllegalStateException if the ingredient is not found or is hidden from the user
      */
     public IngredientResponse getById(User currentUser, UUID id) {
         Ingredient ingredient = ingredientRepository.findById(id)
                 .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
 
-        if (!ingredient.isGlobal() && !ingredient.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalStateException("You do not have access to this ingredient");
+        if (ingredient.isHidden()) {
+            boolean isOwner = ingredient.getUser() != null && ingredient.getUser().getId().equals(currentUser.getId());
+            boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
+
+            if (!isOwner && !isAdmin) {
+                throw new IllegalStateException("You do not have access to this hidden ingredient");
+            }
         }
 
         return toResponse(ingredient);
     }
 
     /**
-     * Updates an existing ingredient with new data.
-     * Verifies that the user has the appropriate permissions to edit the item.
+     * Updates an existing ingredient with new nutritional data.
+     * It allows any user to correct errors in unverified ingredients, while verified
+     * records are locked and can only be modified by administrators.
      *
      * @param currentUser the currently authenticated user
      * @param id the unique identifier of the ingredient to update
      * @param request the new ingredient data
      * @return the updated {@link IngredientResponse}
-     * @throws IllegalStateException if the ingredient is not found or cannot be edited by the user
+     * @throws IllegalStateException if the ingredient is not found or is locked from editing
      */
     public IngredientResponse update(User currentUser, UUID id, IngredientRequest request) {
         Ingredient ingredient = findEditable(currentUser, id);
@@ -114,33 +123,76 @@ public class IngredientService {
     }
 
     /**
-     * Deletes a specific ingredient from the database.
-     * Verifies that the user has the appropriate permissions to delete the item.
+     * Performs a soft delete on a specific ingredient to protect historical meal records.
+     * It ensures that only the original author or an administrator can hide the record from public view.
      *
      * @param currentUser the currently authenticated user
      * @param id the unique identifier of the ingredient to delete
      * @throws IllegalStateException if the ingredient is not found or cannot be deleted by the user
      */
     public void delete(User currentUser, UUID id) {
-        Ingredient ingredient = findEditable(currentUser, id);
-        ingredientRepository.delete(ingredient);
+        Ingredient ingredient = findDeletable(currentUser, id);
+        ingredient.setHidden(true);
+        ingredientRepository.save(ingredient);
+    }
+
+    /**
+     * Verifies an ingredient to lock it from unmoderated edits.
+     * This action confirms the nutritional accuracy of the community-added record.
+     * Only users with administrator privileges can perform this action.
+     *
+     * @param currentUser the currently authenticated user
+     * @param id the unique identifier of the ingredient to verify
+     * @return the updated {@link IngredientResponse}
+     * @throws IllegalStateException if the user is not an admin or the ingredient is not found
+     */
+    public IngredientResponse verify(User currentUser, UUID id) {
+        if (currentUser.getRole() != RoleEnum.ADMIN) {
+            throw new IllegalStateException("Only administrators can verify ingredients");
+        }
+
+        Ingredient ingredient = ingredientRepository.findById(id)
+                .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
+
+        ingredient.setVerified(true);
+        Ingredient saved = ingredientRepository.save(ingredient);
+
+        return toResponse(saved);
     }
 
     private Ingredient findEditable(User currentUser, UUID id) {
-        boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
+        Ingredient ingredient = ingredientRepository.findById(id)
+                .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
 
-        if (isAdmin) {
-            Ingredient ingredient = ingredientRepository.findById(id)
-                    .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
-
-            if (!ingredient.isGlobal()) {
-                throw new IllegalStateException("Admin can only manage global ingredients");
-            }
-            return ingredient;
+        if (ingredient.isHidden()) {
+            throw new IllegalStateException("Cannot edit a hidden ingredient");
         }
 
-        return ingredientRepository.findByIdAndUser(id, currentUser)
-                .orElseThrow(() -> new IllegalStateException("Ingredient not found or not owned by you"));
+        boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
+
+        if (ingredient.isVerified() && !isAdmin) {
+            throw new IllegalStateException("This ingredient has been verified and can only be edited by an administrator");
+        }
+
+        return ingredient;
+    }
+
+    private Ingredient findDeletable(User currentUser, UUID id) {
+        Ingredient ingredient = ingredientRepository.findById(id)
+                .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
+
+        boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
+        boolean isOwner = ingredient.getUser() != null && ingredient.getUser().getId().equals(currentUser.getId());
+
+        if (!isAdmin && !isOwner) {
+            throw new IllegalStateException("You can only delete your own ingredients");
+        }
+
+        if (ingredient.isVerified() && !isAdmin) {
+            throw new IllegalStateException("This ingredient has been verified and can only be deleted by an administrator");
+        }
+
+        return ingredient;
     }
 
     private void applyRequestToIngredient(Ingredient ingredient, IngredientRequest request) {
@@ -171,7 +223,7 @@ public class IngredientService {
                 ingredient.getVitaminD100g(),
                 ingredient.getVitaminE100g(),
                 ingredient.getVitaminB12100g(),
-                ingredient.isGlobal()
+                ingredient.isVerified()
         );
     }
 }

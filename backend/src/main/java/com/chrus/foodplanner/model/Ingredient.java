@@ -4,11 +4,18 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Entity representing a food ingredient available in the shared application database.
+ * It stores nutritional values per 100 grams, optional barcode for scanning, and metadata regarding verification and authorship.
+ * It uses a set-null cascade on user deletion to ensure that user accounts can be removed without breaking historical meal records.
+ */
 @Entity
 @Table(name = "ingredient")
 @Getter @Setter
@@ -21,7 +28,7 @@ public class Ingredient {
 
     @ManyToOne
     @JoinColumn(name = "user_id")
-    @OnDelete(action = OnDeleteAction.CASCADE)
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private User user;
 
     @Column(unique = true)
@@ -31,33 +38,39 @@ public class Ingredient {
     private String name;
 
     @Column(name = "calories_100g")
-    private double calories100g;
+    private Double calories100g;
 
     @Column(name = "protein_100g")
-    private double protein100g;
+    private Double protein100g;
 
     @Column(name = "fats_100g")
-    private double fats100g;
+    private Double fats100g;
 
     @Column(name = "carbs_100g")
-    private double carbs100g;
+    private Double carbs100g;
 
     @Column(name = "vitamin_a_mcg_100g")
-    private double vitaminA100g;
+    private Double vitaminA100g;
 
     @Column(name = "vitamin_c_mg_100g")
-    private double vitaminC100g;
+    private Double vitaminC100g;
 
     @Column(name = "vitamin_d_mcg_100g")
-    private double vitaminD100g;
+    private Double vitaminD100g;
 
     @Column(name = "vitamin_e_mg_100g")
-    private double vitaminE100g;
+    private Double vitaminE100g;
 
     @Column(name = "vitamin_b12_mcg_100g")
-    private double vitaminB12100g;
+    private Double vitaminB12100g;
 
-    public boolean isGlobal() {
-        return user == null;
-    }
+    @Column(nullable = false)
+    private boolean verified = false;
+
+    @Column(nullable = false)
+    private boolean hidden = false;
+
+    @CreationTimestamp
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
 }
