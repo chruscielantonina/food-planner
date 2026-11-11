@@ -2,6 +2,7 @@ package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.LoginRequest;
 import com.chrus.foodplanner.dto.RegisterRequest;
+import com.chrus.foodplanner.dto.UserUpdateRequest;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.model.enums.RoleEnum;
 import com.chrus.foodplanner.repository.UserRepository;
@@ -61,6 +62,21 @@ public class UserService {
         }
 
         return jwtService.generateToken(user.getEmail());
+    }
+
+    /**
+     * Updates the currently authenticated user's profile information.
+     * All fields are required and validated by the controller.
+     *
+     * @param currentUser the currently authenticated user
+     * @param request     the data transfer object containing fields to update
+     */
+    public void updateAccount(User currentUser, UserUpdateRequest request) {
+        currentUser.setFirstName(request.getFirstName());
+        currentUser.setLastName(request.getLastName());
+        currentUser.setDateOfBirth(request.getDateOfBirth());
+
+        userRepository.save(currentUser);
     }
 
     /**

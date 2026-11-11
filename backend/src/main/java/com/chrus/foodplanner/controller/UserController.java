@@ -1,14 +1,13 @@
 package com.chrus.foodplanner.controller;
 
+import com.chrus.foodplanner.dto.UserUpdateRequest;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * REST controller for managing the currently authenticated user's account.
@@ -30,6 +29,23 @@ public class UserController {
     @GetMapping("/me")
     public String me(@AuthenticationPrincipal User currentUser) {
         return "Logged in as: " + currentUser.getEmail() + " (id: " + currentUser.getId() + ")";
+    }
+
+    /**
+     * Updates the profile details of the currently authenticated user.
+     * Requires all fields to be provided.
+     *
+     * @param currentUser the currently logged-in user
+     * @param request the details to be updated
+     * @return a {@link ResponseEntity} with a success message
+     */
+    @PutMapping("/me")
+    public ResponseEntity<String> updateMe(
+            @AuthenticationPrincipal User currentUser,
+            @Valid @RequestBody UserUpdateRequest request) {
+
+        userService.updateAccount(currentUser, request);
+        return ResponseEntity.ok("Account updated successfully.");
     }
 
     /**
