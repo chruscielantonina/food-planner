@@ -1,12 +1,12 @@
 package com.chrus.foodplanner.controller;
 
+import com.chrus.foodplanner.dto.TagRequest;
 import com.chrus.foodplanner.dto.TagResponse;
 import com.chrus.foodplanner.service.TagService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -17,6 +17,10 @@ public class TagController {
 
     private final TagService tagService;
 
+    @PostMapping
+    public ResponseEntity<TagResponse> create(@Valid @RequestBody TagRequest request) {
+        return ResponseEntity.ok(tagService.create(request));
+    }
     @GetMapping
     public ResponseEntity<List<TagResponse>> getAllTags() {
         return ResponseEntity.ok(tagService.findAllByOrderByNameAsc());
