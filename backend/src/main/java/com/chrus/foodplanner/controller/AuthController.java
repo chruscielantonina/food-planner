@@ -47,4 +47,16 @@ public class AuthController {
         String token = userService.login(request);
         return ResponseEntity.ok(new AuthResponse(token));
     }
+
+    /**
+     * Logs out the user.
+     * In a stateless JWT architecture, the actual logout must be handled by the client
+     * (e.g., by removing the token from local storage).
+     *
+     * @return a {@link ResponseEntity} with a success message
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout() {
+        return ResponseEntity.ok("Logged out successfully. Please remove the token on the client side.");
+    }
 }
