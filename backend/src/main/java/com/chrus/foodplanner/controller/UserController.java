@@ -75,6 +75,6 @@ public class UserController {
             @PathVariable UUID id) {
 
         userService.deleteUserByAdmin(currentUser, id);
-        return ResponseEntity.ok("User deleted successfully by administrator.");
+        return ResponseEntity.noContent().build();
     }
 }
