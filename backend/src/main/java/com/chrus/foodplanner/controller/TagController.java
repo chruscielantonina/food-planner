@@ -38,4 +38,14 @@ public class TagController {
 
         return ResponseEntity.ok(tagService.update(currentUser, id, request));
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable UUID id) {
+
+        tagService.delete(currentUser, id);
+        return ResponseEntity.ok().build();
+    }
+
 }
