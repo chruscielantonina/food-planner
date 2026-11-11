@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.UUID;
+
 /**
  * Service responsible for user management, including registration,
  * authentication (login), and account deletion.
@@ -89,5 +91,27 @@ public class UserService {
             throw new IllegalStateException("System administrator account cannot be deleted.");
         }
         userRepository.delete(currentUser);
+    }
+
+    /**
+     * Deletes a user by their ID. Only administrators can perform this action.
+     * Protects administrator accounts from being deleted.
+     *
+     * @param currentUser the currently authenticated user performing the action
+     * @param userId the UUID of the user to be deleted
+     */
+    public void deleteUserByAdmin(User currentUser, UUID userId) {
+        if (currentUser.getRole() != RoleEnum.ADMIN) {
+            throw new IllegalStateException("Only administrators can delete other users.");
+        }
+
+        User userToDelete = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+
+        if (userToDelete.getRole() == RoleEnum.ADMIN) {
+            throw new IllegalStateException("System administrator account cannot be deleted.");
+        }
+
+        userRepository.delete(userToDelete);
     }
 }

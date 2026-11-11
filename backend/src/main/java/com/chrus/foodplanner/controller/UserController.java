@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 /**
  * REST controller for managing the currently authenticated user's account.
  * Provides endpoints for retrieving user details and account deletion.
@@ -58,5 +60,21 @@ public class UserController {
     public ResponseEntity<Void> deleteMe(@AuthenticationPrincipal User currentUser) {
         userService.deleteCurrentUser(currentUser);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Deletes a specific user by their ID. Requires ADMIN privileges.
+     *
+     * @param currentUser the currently logged-in user
+     * @param id the UUID of the user to delete
+     * @return a {@link ResponseEntity} with a success message
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<String> deleteUserByAdmin(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable UUID id) {
+
+        userService.deleteUserByAdmin(currentUser, id);
+        return ResponseEntity.ok("User deleted successfully by administrator.");
     }
 }
