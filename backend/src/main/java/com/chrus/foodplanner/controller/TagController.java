@@ -45,7 +45,7 @@ public class TagController {
             @PathVariable UUID id) {
 
         tagService.delete(currentUser, id);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.noContent().build();
     }
 
 }
