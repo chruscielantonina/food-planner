@@ -59,4 +59,15 @@ public class TagService {
 
         return new TagResponse(tag.getId(), tag.getName());
     }
+
+    public void delete(User currentUser, UUID id) {
+        if (currentUser.getRole() != RoleEnum.ADMIN) {
+            throw new IllegalArgumentException("Only administrators can delete tags");
+        }
+
+        Tag tag = tagRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Tag not found"));
+
+        tagRepository.delete(tag);
+    }
 }
