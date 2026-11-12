@@ -1,7 +1,5 @@
 package com.chrus.foodplanner.service;
 
-import com.chrus.foodplanner.dto.IngredientResponse;
-import com.chrus.foodplanner.dto.TagResponse;
 import com.chrus.foodplanner.dto.UserExclusionRequest;
 import com.chrus.foodplanner.dto.UserExclusionResponse;
 import com.chrus.foodplanner.model.Ingredient;
