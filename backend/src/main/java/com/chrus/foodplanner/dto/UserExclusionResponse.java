@@ -10,6 +10,10 @@ import java.util.UUID;
 public class UserExclusionResponse {
     private UUID id;
     private UUID userId;
-    private IngredientResponse ingredientResponse;
-    private TagResponse tagResponse;
+
+    private UUID ingredientId;
+    private String ingredientName;
+
+    private UUID tagId;
+    private String tagName;
 }
