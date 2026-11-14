@@ -18,9 +18,12 @@ public class MealResponse {
     private UUID id;
     private String name;
     private UUID parentMealId;
+
     private UUID leadingIngredientId;
+    private String leadingIngredientName;
+
     private LocalDateTime createdAt;
 
     private List<MealIngredientResponse> ingredients;
-    private List<UUID> tagIds;
+    private List<TagResponse> tags;
 }
