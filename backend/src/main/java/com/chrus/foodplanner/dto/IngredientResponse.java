@@ -1,6 +1,7 @@
 package com.chrus.foodplanner.dto;
 
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 
 import java.util.UUID;
@@ -11,6 +12,7 @@ import java.util.UUID;
  * and verification status for community quality control.
  */
 @Getter
+@Builder
 @AllArgsConstructor
 public class IngredientResponse {
     private UUID id;
