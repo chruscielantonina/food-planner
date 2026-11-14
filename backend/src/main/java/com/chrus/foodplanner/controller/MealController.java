@@ -52,4 +52,13 @@ public class MealController {
         mealService.deleteMeal(id, currentUser);
         return ResponseEntity.noContent().build();
     }
+
+    @PatchMapping("/{id}/publish")
+    public ResponseEntity<MealResponse> publishMeal(
+            @PathVariable java.util.UUID id,
+            @AuthenticationPrincipal User currentUser) {
+
+        MealResponse publishedMeal = mealService.publishMeal(id, currentUser);
+        return ResponseEntity.ok(publishedMeal);
+    }
 }

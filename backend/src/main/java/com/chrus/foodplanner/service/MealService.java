@@ -188,4 +188,22 @@ public class MealService {
 
         mealRepository.delete(meal);
     }
+
+    /**
+     * Publishes a private meal to the global database (UC-4.6).
+     */
+    @Transactional
+    public MealResponse publishMeal(UUID id, User currentUser) {
+        Meal meal = mealRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
+
+        if (!meal.getUser().getId().equals(currentUser.getId())) {
+            throw new IllegalArgumentException("You don't have permission to publish this meal");
+        }
+
+        meal.setPublic(true);
+        Meal savedMeal = mealRepository.save(meal);
+
+        return mapToResponse(savedMeal);
+    }
 }
