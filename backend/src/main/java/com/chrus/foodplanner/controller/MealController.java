@@ -1,0 +1,36 @@
+package com.chrus.foodplanner.controller;
+
+import com.chrus.foodplanner.dto.MealRequest;
+import com.chrus.foodplanner.dto.MealResponse;
+import com.chrus.foodplanner.model.User;
+import com.chrus.foodplanner.service.MealService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/meals")
+@RequiredArgsConstructor
+public class MealController {
+
+    private final MealService mealService;
+
+    @GetMapping
+    public ResponseEntity<List<MealResponse>> getAllAvailableMeals(
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(mealService.getAllMeals(currentUser));
+    }
+
+    @PostMapping
+    public ResponseEntity<MealResponse> createMeal(
+            @RequestBody @Valid MealRequest request,
+            @AuthenticationPrincipal User currentUser) {
+
+        MealResponse createdMeal = mealService.createMeal(request, currentUser);
+        return ResponseEntity.ok(createdMeal);
+    }
+}
