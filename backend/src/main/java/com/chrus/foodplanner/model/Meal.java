@@ -37,6 +37,9 @@ public class Meal {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "is_public", nullable = false)
+    private boolean isPublic = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
