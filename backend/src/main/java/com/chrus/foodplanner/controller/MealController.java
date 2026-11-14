@@ -33,4 +33,23 @@ public class MealController {
         MealResponse createdMeal = mealService.createMeal(request, currentUser);
         return ResponseEntity.ok(createdMeal);
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<MealResponse> updateMeal(
+            @PathVariable java.util.UUID id,
+            @RequestBody @Valid MealRequest request,
+            @AuthenticationPrincipal User currentUser) {
+
+        MealResponse updatedMeal = mealService.updateMeal(id, request, currentUser);
+        return ResponseEntity.ok(updatedMeal);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteMeal(
+            @PathVariable java.util.UUID id,
+            @AuthenticationPrincipal User currentUser) {
+
+        mealService.deleteMeal(id, currentUser);
+        return ResponseEntity.noContent().build();
+    }
 }

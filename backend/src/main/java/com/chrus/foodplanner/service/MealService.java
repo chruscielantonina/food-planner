@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -102,5 +103,89 @@ public class MealService {
                                 mt.getTag().getName()
                         )).collect(Collectors.toList()) : List.of())
                 .build();
+    }
+
+    /**
+     * Updates an existing private meal owned by the current user.
+     */
+    @Transactional
+    public MealResponse updateMeal(java.util.UUID id, MealRequest request, User currentUser) {
+        Meal meal = mealRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
+
+        if (!meal.getUser().getId().equals(currentUser.getId())) {
+            throw new IllegalArgumentException("You don't have permission to edit this meal");
+        }
+
+        meal.setName(request.getName());
+
+        if (request.getParentMealId() != null) {
+            meal.setParentMeal(mealRepository.getReferenceById(request.getParentMealId()));
+        } else {
+            meal.setParentMeal(null);
+        }
+
+        if (request.getLeadingIngredientId() != null) {
+            meal.setLeadingIngredient(ingredientRepository.getReferenceById(request.getLeadingIngredientId()));
+        } else {
+            meal.setLeadingIngredient(null);
+        }
+
+        if (meal.getIngredients() != null) {
+            meal.getIngredients().clear();
+        }
+        if (request.getIngredients() != null) {
+            List<MealIngredient> newIngredients = request.getIngredients().stream()
+                    .map(req -> {
+                        MealIngredient mi = new MealIngredient();
+                        mi.setMeal(meal);
+                        mi.setIngredient(ingredientRepository.getReferenceById(req.getIngredientId()));
+                        mi.setWeightG(req.getWeightG());
+                        return mi;
+                    }).collect(Collectors.toList());
+
+            if (meal.getIngredients() != null) {
+                meal.getIngredients().addAll(newIngredients);
+            } else {
+                meal.setIngredients(newIngredients);
+            }
+        }
+
+        if (meal.getTags() != null) {
+            meal.getTags().clear();
+        }
+        if (request.getTagIds() != null) {
+            List<MealTag> newTags = request.getTagIds().stream()
+                    .map(tagId -> {
+                        MealTag mt = new MealTag();
+                        mt.setMeal(meal);
+                        mt.setTag(tagRepository.getReferenceById(tagId));
+                        return mt;
+                    }).collect(Collectors.toList());
+
+            if (meal.getTags() != null) {
+                meal.getTags().addAll(newTags);
+            } else {
+                meal.setTags(newTags);
+            }
+        }
+
+        Meal updatedMeal = mealRepository.save(meal);
+        return mapToResponse(updatedMeal);
+    }
+
+    /**
+     * Deletes an existing private meal owned by the current user.
+     */
+    @Transactional
+    public void deleteMeal(UUID id, User currentUser) {
+        Meal meal = mealRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
+
+        if (!meal.getUser().getId().equals(currentUser.getId())) {
+            throw new IllegalArgumentException("You don't have permission to delete this meal");
+        }
+
+        mealRepository.delete(meal);
     }
 }
