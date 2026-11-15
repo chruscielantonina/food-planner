@@ -78,4 +78,13 @@ public class MealController {
 
         return ResponseEntity.ok(mealService.filterMeals(tagIds, filterExclusions, currentUser));
     }
+
+    @PostMapping("/{id}/clone")
+    public ResponseEntity<MealResponse> cloneMeal(
+            @PathVariable java.util.UUID id,
+            @AuthenticationPrincipal User currentUser) {
+
+        MealResponse clonedMeal = mealService.cloneMeal(id, currentUser);
+        return ResponseEntity.ok(clonedMeal);
+    }
 }

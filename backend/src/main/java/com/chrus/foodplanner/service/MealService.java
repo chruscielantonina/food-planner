@@ -282,4 +282,52 @@ public class MealService {
         }
         return true;
     }
+
+    /**
+     * Clones an existing meal to create a personal variant.
+     */
+    @Transactional
+    public MealResponse cloneMeal(UUID baseMealId, User currentUser) {
+        Meal baseMeal = mealRepository.findById(baseMealId)
+                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + baseMealId));
+
+        if (!baseMeal.isPublic() && !baseMeal.getUser().getId().equals(currentUser.getId())) {
+            throw new IllegalArgumentException("You don't have permission to clone this meal");
+        }
+
+        Meal clonedMeal = new Meal();
+        clonedMeal.setName(baseMeal.getName() + " (variant)");
+        clonedMeal.setUser(currentUser);
+        clonedMeal.setPublic(false);
+        clonedMeal.setCreatedAt(java.time.LocalDateTime.now());
+
+        clonedMeal.setParentMeal(baseMeal);
+        clonedMeal.setLeadingIngredient(baseMeal.getLeadingIngredient());
+
+        if (baseMeal.getIngredients() != null) {
+            List<MealIngredient> clonedIngredients = baseMeal.getIngredients().stream()
+                    .map(mi -> {
+                        MealIngredient newMi = new MealIngredient();
+                        newMi.setMeal(clonedMeal);
+                        newMi.setIngredient(mi.getIngredient());
+                        newMi.setWeightG(mi.getWeightG());
+                        return newMi;
+                    }).collect(Collectors.toList());
+            clonedMeal.setIngredients(clonedIngredients);
+        }
+
+        if (baseMeal.getTags() != null) {
+            List<MealTag> clonedTags = baseMeal.getTags().stream()
+                    .map(mt -> {
+                        MealTag newMt = new MealTag();
+                        newMt.setMeal(clonedMeal);
+                        newMt.setTag(mt.getTag());
+                        return newMt;
+                    }).collect(Collectors.toList());
+            clonedMeal.setTags(clonedTags);
+        }
+
+        Meal savedMeal = mealRepository.save(clonedMeal);
+        return mapToResponse(savedMeal);
+    }
 }
