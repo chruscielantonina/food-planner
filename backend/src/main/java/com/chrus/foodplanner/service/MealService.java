@@ -44,7 +44,8 @@ public class MealService {
         Meal meal = new Meal();
         meal.setName(request.getName());
         meal.setUser(currentUser);
-        meal.setPublic(false);
+        boolean isAdmin = currentUser.getRole().name().equals("ADMIN");
+        meal.setPublic(isAdmin);
         meal.setCreatedAt(java.time.LocalDateTime.now());
 
         if (request.getParentMealId() != null) {
@@ -117,7 +118,8 @@ public class MealService {
         Meal meal = mealRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
 
-        if (!meal.getUser().getId().equals(currentUser.getId())) {
+        boolean isAdmin = currentUser.getRole().name().equals("ADMIN");
+        if (!meal.getUser().getId().equals(currentUser.getId()) && !isAdmin) {
             throw new IllegalArgumentException("You don't have permission to edit this meal");
         }
 
@@ -186,7 +188,8 @@ public class MealService {
         Meal meal = mealRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
 
-        if (!meal.getUser().getId().equals(currentUser.getId())) {
+        boolean isAdmin = currentUser.getRole().name().equals("ADMIN");
+        if (!meal.getUser().getId().equals(currentUser.getId()) && !isAdmin) {
             throw new IllegalArgumentException("You don't have permission to delete this meal");
         }
 
