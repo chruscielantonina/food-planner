@@ -206,4 +206,15 @@ public class MealService {
 
         return mapToResponse(savedMeal);
     }
+
+    /**
+     * Searches for meals by a partial name match, ensuring the user has access to them.
+     */
+    public List<MealResponse> searchMealsByName(String name, User currentUser) {
+        List<Meal> foundMeals = mealRepository.searchAvailableByName(name, currentUser);
+
+        return foundMeals.stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
 }

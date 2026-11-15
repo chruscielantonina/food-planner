@@ -27,6 +27,17 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
     List<Meal> findAllAvailableForUser(@Param("user") User user);
 
     /**
+     * Searches for meals by a partial, case-insensitive name match,
+     * ensuring the results are either public or belong to the specified user.
+     *
+     * @param name the partial name to search for
+     * @param user the user requesting the search
+     * @return a list of matching meals available to the user
+     */
+    @Query("SELECT m FROM Meal m WHERE (m.isPublic = true OR m.user = :user) AND LOWER(m.name) LIKE LOWER(CONCAT('%', :name, '%'))")
+    List<Meal> searchAvailableByName(@Param("name") String name, @Param("user") User user);
+
+    /**
      * Retrieves all meals that are marked as public (global database).
      *
      * @return a list of all public meals

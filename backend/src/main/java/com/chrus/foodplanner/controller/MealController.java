@@ -61,4 +61,12 @@ public class MealController {
         MealResponse publishedMeal = mealService.publishMeal(id, currentUser);
         return ResponseEntity.ok(publishedMeal);
     }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<MealResponse>> searchMealsByName(
+            @RequestParam String name,
+            @AuthenticationPrincipal User currentUser) {
+
+        return ResponseEntity.ok(mealService.searchMealsByName(name, currentUser));
+    }
 }
