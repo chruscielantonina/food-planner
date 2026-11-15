@@ -69,4 +69,13 @@ public class MealController {
 
         return ResponseEntity.ok(mealService.searchMealsByName(name, currentUser));
     }
+
+    @GetMapping("/filter")
+    public ResponseEntity<List<MealResponse>> filterMeals(
+            @RequestParam(required = false) List<java.util.UUID> tagIds,
+            @RequestParam(required = false, defaultValue = "false") boolean filterExclusions,
+            @AuthenticationPrincipal User currentUser) {
+
+        return ResponseEntity.ok(mealService.filterMeals(tagIds, filterExclusions, currentUser));
+    }
 }

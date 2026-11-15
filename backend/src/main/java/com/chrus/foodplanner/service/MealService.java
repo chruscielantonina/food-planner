@@ -5,11 +5,14 @@ import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.IngredientRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.TagRepository;
+import com.chrus.foodplanner.repository.UserExclusionRepository;
+
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -20,6 +23,7 @@ public class MealService {
     private final MealRepository mealRepository;
     private final IngredientRepository ingredientRepository;
     private final TagRepository tagRepository;
+    private final UserExclusionRepository userExclusionRepository;
 
     /**
      * Retrieves all meals available to the current user (public meals + their own private meals).
@@ -33,7 +37,7 @@ public class MealService {
     }
 
     /**
-     * Creates a new private meal for the current user (UC-4.5).
+     * Creates a new private meal for the current user.
      */
     @Transactional
     public MealResponse createMeal(MealRequest request, User currentUser) {
@@ -216,5 +220,63 @@ public class MealService {
         return foundMeals.stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Advanced filtering by tags and user exclusions.
+     */
+    public List<MealResponse> filterMeals(List<UUID> tagIds, boolean filterExclusions, User currentUser) {
+        List<Meal> meals = mealRepository.findAllAvailableForUser(currentUser);
+
+        if (tagIds != null && !tagIds.isEmpty()) {
+            meals = meals.stream()
+                    .filter(meal -> {
+                        if (meal.getTags() == null || meal.getTags().isEmpty()) return false;
+                        List<UUID> mealTagIds = meal.getTags().stream()
+                                .map(mt -> mt.getTag().getId())
+                                .toList();
+                        return mealTagIds.containsAll(tagIds);
+                    })
+                    .collect(Collectors.toList());
+        }
+
+        if (filterExclusions) {
+            List<UserExclusion> exclusions = userExclusionRepository.findAllByUser(currentUser);
+
+            Set<UUID> excludedIngredientIds = exclusions.stream()
+                    .filter(e -> e.getIngredient() != null)
+                    .map(e -> e.getIngredient().getId())
+                    .collect(Collectors.toSet());
+
+            Set<UUID> excludedTagIds = exclusions.stream()
+                    .filter(e -> e.getTag() != null)
+                    .map(e -> e.getTag().getId())
+                    .collect(Collectors.toSet());
+
+            meals = meals.stream()
+                    .filter(meal -> isMealAllowed(meal, excludedIngredientIds, excludedTagIds))
+                    .collect(Collectors.toList());
+        }
+
+        return meals.stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    private boolean isMealAllowed(Meal meal, Set<UUID> excludedIngredientIds, Set<UUID> excludedTagIds) {
+        if (meal.getTags() != null) {
+            boolean hasExcludedTag = meal.getTags().stream()
+                    .anyMatch(mt -> excludedTagIds.contains(mt.getTag().getId()));
+            if (hasExcludedTag) return false;
+        }
+        if (meal.getIngredients() != null) {
+            boolean hasExcludedIngredient = meal.getIngredients().stream()
+                    .anyMatch(mi -> excludedIngredientIds.contains(mi.getIngredient().getId()));
+            if (hasExcludedIngredient) return false;
+        }
+        if (meal.getLeadingIngredient() != null) {
+            return !excludedIngredientIds.contains(meal.getLeadingIngredient().getId());
+        }
+        return true;
     }
 }
