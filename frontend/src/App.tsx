@@ -4,11 +4,13 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import Register from './components/Register';
 import Login from './components/Login';
+import DietProfile from './components/DieteticProfile';
+import AccountSettings from './components/AccountSettings';
 
-// Tymczasowe komponenty-zaślepki zostawiamy tylko dla tras, których jeszcze nie zrobiliśmy
 const Home = () => <h1 className="text-2xl font-bold">Panel Główny</h1>;
 const Meals = () => <h1 className="text-2xl font-bold">Zarządzanie Posiłkami</h1>;
 const Ingredients = () => <h1 className="text-2xl font-bold">Baza Składników</h1>;
+
 const NotFound = () => <h1 className="text-2xl font-bold text-red-500">404 - Nie znaleziono</h1>;
 
 function App() {
@@ -24,6 +26,9 @@ function App() {
                         <Route element={<ProtectedRoute />}>
                             <Route path="meals" element={<Meals />} />
                             <Route path="ingredients" element={<Ingredients />} />
+
+                            <Route path="profile" element={<DietProfile />} />
+                            <Route path="settings" element={<AccountSettings/>} />
                         </Route>
 
                         <Route path="*" element={<NotFound />} />

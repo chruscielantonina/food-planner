@@ -23,6 +23,17 @@ export default function Layout() {
                     <div className="flex gap-4">
                         <Link to="/meals" className="hover:text-emerald-200 transition">Posiłki</Link>
                         <Link to="/ingredients" className="hover:text-emerald-200 transition">Składniki</Link>
+
+                        {authContext?.isAuthenticated && (
+                            <Link to="/profile" className="hover:text-emerald-200 transition font-semibold">Profil Dietetyczny</Link>
+                        )}
+
+                        {authContext?.isAuthenticated && (
+                            <>
+                                <Link to="/profile" className="hover:text-emerald-200 transition font-semibold">Profil</Link>
+                                <Link to="/settings" className="hover:text-emerald-200 transition font-semibold">Ustawienia</Link>
+                            </>
+                        )}
                     </div>
                 </div>
 
