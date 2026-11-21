@@ -20,4 +20,22 @@ axiosClient.interceptors.request.use(
     }
 );
 
+axiosClient.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const status = error.response?.status;
+        const url: string = error.config?.url ?? '';
+
+        const isAuthRequest = url.includes('/auth/login') || url.includes('/auth/register');
+
+        if (status === 401 && !isAuthRequest) {
+            localStorage.removeItem('jwt_token');
+            if (window.location.pathname !== '/login') {
+                window.location.href = '/login';
+            }
+        }
+        return Promise.reject(error);
+    }
+);
+
 export default axiosClient;
