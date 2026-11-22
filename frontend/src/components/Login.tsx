@@ -14,7 +14,6 @@ export default function Login() {
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
-            // Zmieniliśmy 'username' na 'email', aby pasowało do backendu
             const response = await axiosClient.post('/auth/login', {
                 email,
                 password
