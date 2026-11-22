@@ -1,0 +1,21 @@
+{
+  "nav": {
+    "meals": "Meals",
+    "ingredients": "Ingredients",
+    "tags": "Tags",
+    "profile": "Dietary Profile",
+    "settings": "Settings",
+    "login": "Log in",
+    "logout": "Log out"
+  },
+  "login": {
+    "title": "Login",
+    "email": "E-mail address",
+    "password": "Password",
+    "submit": "Log in",
+    "noAccount": "Don't have an account?",
+    "registerLink": "Sign up",
+    "errorInvalid": "Invalid e-mail or password.",
+    "errorNetwork": "Cannot connect to the server. Please try again later."
+  }
+}
