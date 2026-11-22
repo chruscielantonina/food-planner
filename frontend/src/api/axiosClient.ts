@@ -30,6 +30,7 @@ axiosClient.interceptors.response.use(
 
         if (status === 401 && !isAuthRequest) {
             localStorage.removeItem('jwt_token');
+            localStorage.removeItem('user_role');
             if (window.location.pathname !== '/login') {
                 window.location.href = '/login';
             }
