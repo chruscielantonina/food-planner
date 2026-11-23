@@ -8,6 +8,7 @@ import {
     updateDiaryEntryQuantity,
 } from '../api/diaryStub';
 import AddEntryModal from './AddEntryModal';
+import ProfileOnboardingModal from './ProfileOnboardingModal';
 import type {
     DiaryEntry,
     DietProfileSummary,
@@ -30,6 +31,21 @@ const MEAL_LABELS: Record<MealType, string> = {
     SNACK: 'Przekąska',
     DINNER: 'Kolacja',
 };
+
+const ONBOARDING_SKIPPED_TOKEN_KEY = 'diet_onboarding_skipped_token';
+
+function isOnboardingSkippedForCurrentLogin(): boolean {
+    const currentToken = localStorage.getItem('jwt_token');
+    if (!currentToken) return false;
+    return sessionStorage.getItem(ONBOARDING_SKIPPED_TOKEN_KEY) === currentToken;
+}
+
+function markOnboardingSkippedForCurrentLogin(): void {
+    const currentToken = localStorage.getItem('jwt_token');
+    if (currentToken) {
+        sessionStorage.setItem(ONBOARDING_SKIPPED_TOKEN_KEY, currentToken);
+    }
+}
 
 function toDateKey(date: Date): string {
     const year = date.getFullYear();
@@ -66,6 +82,7 @@ export default function Diary() {
     const [entries, setEntries] = useState<DiaryEntry[]>([]);
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);
     const [profileLoaded, setProfileLoaded] = useState(false);
+    const [showOnboarding, setShowOnboarding] = useState(false);
     const [exclusions, setExclusions] = useState<UserExclusion[]>([]);
 
     const [collapsedSections, setCollapsedSections] = useState<Partial<Record<MealType, boolean>>>({});
@@ -78,11 +95,28 @@ export default function Diary() {
 
     useEffect(() => {
         const fetchUserContext = async () => {
+            const maybeOpenOnboarding = () => {
+                if (!isOnboardingSkippedForCurrentLogin()) {
+                    setShowOnboarding(true);
+                }
+            };
+
             try {
                 const response = await axiosClient.get<DietProfileSummary>('/profile/me');
-                setProfile(response.data);
-            } catch {
+                const data = response.data;
+
+                if (data && data.targetCalories > 0) {
+                    setProfile(data);
+                } else {
+                    setProfile(null);
+                    maybeOpenOnboarding();
+                }
+            } catch (err: any) {
                 setProfile(null);
+                const status = err.response?.status;
+                if (status && status !== 401 && status !== 403) {
+                    maybeOpenOnboarding();
+                }
             } finally {
                 setProfileLoaded(true);
             }
@@ -125,6 +159,17 @@ export default function Diary() {
             { calories: 0, protein: 0, fat: 0, carbs: 0 }
         );
     }, [entries]);
+
+    const handleOnboardingComplete = (createdProfile: DietProfileSummary) => {
+        sessionStorage.removeItem(ONBOARDING_SKIPPED_TOKEN_KEY);
+        setProfile(createdProfile);
+        setShowOnboarding(false);
+    };
+
+    const handleOnboardingSkip = () => {
+        markOnboardingSkippedForCurrentLogin();
+        setShowOnboarding(false);
+    };
 
     const toggleSection = (mealType: MealType) => {
         setCollapsedSections((prev) => ({
@@ -530,6 +575,13 @@ export default function Diary() {
                         )}
                     </div>
                 </div>
+            )}
+
+            {showOnboarding && (
+                <ProfileOnboardingModal
+                    onComplete={handleOnboardingComplete}
+                    onSkip={handleOnboardingSkip}
+                />
             )}
 
             {modalMealType && (

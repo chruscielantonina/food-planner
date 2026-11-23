@@ -44,11 +44,12 @@ public class DieteticProfileController {
      * @return a {@link ResponseEntity} containing the user's {@link DieteticProfileResponse}
      */
     @GetMapping("/me")
-    public ResponseEntity<DieteticProfileResponse> getMyProfile(
-            @AuthenticationPrincipal User currentUser) {
-
-        DieteticProfileResponse response = dieteticProfileService.getMyProfile(currentUser);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<DieteticProfileResponse> getMyProfile(@AuthenticationPrincipal User currentUser) {
+        try {
+            return ResponseEntity.ok(dieteticProfileService.getMyProfile(currentUser));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     /**
