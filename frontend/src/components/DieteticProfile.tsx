@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import TagSelector from './TagSelector';
 
@@ -157,6 +158,13 @@ export default function DietProfile() {
 
     return (
         <div className="max-w-5xl mx-auto mt-10 flex flex-col gap-8">
+            <Link
+                to="/profile"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900 w-fit"
+            >
+                ← Wróć do Mojego Profilu
+            </Link>
+
             <div className="p-6 bg-white rounded-lg shadow-md flex flex-col md:flex-row gap-8">
                 <div className="flex-1">
                     <h2 className="text-2xl font-bold text-emerald-600 mb-6">Mój Profil Dietetyczny</h2>
@@ -231,9 +239,9 @@ export default function DietProfile() {
                         </label>
 
                         <label>
-              <span className="block text-gray-700 text-sm font-bold mb-1">
-                Ilość treningów (w tygodniu)
-              </span>
+                            <span className="block text-gray-700 text-sm font-bold mb-1">
+                                Ilość treningów (w tygodniu)
+                            </span>
                             <select
                                 value={trainingQuantity}
                                 onChange={(e) => setTrainingQuantity(e.target.value)}
@@ -282,9 +290,9 @@ export default function DietProfile() {
                         </h3>
 
                         <div className="text-center mb-8">
-              <span className="text-5xl font-extrabold text-emerald-600">
-                {profileResult.calories}
-              </span>
+                            <span className="text-5xl font-extrabold text-emerald-600">
+                                {profileResult.calories}
+                            </span>
                             <span className="text-emerald-800 font-semibold ml-2">kcal</span>
                         </div>
 
@@ -292,8 +300,8 @@ export default function DietProfile() {
                             <div className="bg-white p-3 rounded shadow-sm">
                                 <span className="block text-sm text-gray-500 font-semibold">Białko</span>
                                 <span className="block text-xl font-bold text-gray-800">
-                  {profileResult.protein}g
-                </span>
+                                    {profileResult.protein}g
+                                </span>
                             </div>
                             <div className="bg-white p-3 rounded shadow-sm">
                                 <span className="block text-sm text-gray-500 font-semibold">Tłuszcze</span>
@@ -302,8 +310,8 @@ export default function DietProfile() {
                             <div className="bg-white p-3 rounded shadow-sm">
                                 <span className="block text-sm text-gray-500 font-semibold">Węgle</span>
                                 <span className="block text-xl font-bold text-gray-800">
-                  {profileResult.carbs}g
-                </span>
+                                    {profileResult.carbs}g
+                                </span>
                             </div>
                         </div>
                     </div>

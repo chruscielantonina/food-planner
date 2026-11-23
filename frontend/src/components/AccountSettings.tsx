@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { AuthContext } from '../context/AuthContext';
 
@@ -26,13 +26,13 @@ export default function AccountSettings() {
             await axiosClient.put('/users/me', {
                 firstName,
                 lastName,
-                dateOfBirth
+                dateOfBirth,
             });
             setUpdateMsg('Dane konta zostały pomyślnie zaktualizowane!');
             setFirstName('');
             setLastName('');
             setDateOfBirth('');
-        } catch (err: any) {
+        } catch {
             setUpdateError('Nie udało się zaktualizować danych. Sprawdź poprawność formularza.');
         }
     };
@@ -45,7 +45,7 @@ export default function AccountSettings() {
                 authContext.logout();
             }
             navigate('/register');
-        } catch (err: any) {
+        } catch {
             setDeleteError('Wystąpił błąd podczas usuwania konta.');
             setShowDeleteConfirm(false);
         }
@@ -53,6 +53,12 @@ export default function AccountSettings() {
 
     return (
         <div className="max-w-3xl mx-auto mt-10 p-6 flex flex-col gap-10">
+            <Link
+                to="/profile"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900 w-fit"
+            >
+                ← Wróć do Mojego Profilu
+            </Link>
 
             <div className="bg-white p-6 rounded-lg shadow-md border border-gray-100">
                 <h2 className="text-2xl font-bold text-emerald-600 mb-6">Ustawienia Konta</h2>
@@ -92,7 +98,10 @@ export default function AccountSettings() {
                         />
                     </label>
 
-                    <button type="submit" className="mt-4 bg-emerald-600 text-white font-bold py-2 px-4 rounded hover:bg-emerald-700 w-48 transition">
+                    <button
+                        type="submit"
+                        className="mt-4 bg-emerald-600 text-white font-bold py-2 px-4 rounded hover:bg-emerald-700 w-48 transition"
+                    >
                         Zaktualizuj dane
                     </button>
 
@@ -116,7 +125,9 @@ export default function AccountSettings() {
                     </button>
                 ) : (
                     <div className="bg-white p-4 rounded border border-red-300 flex flex-col gap-3">
-                        <span className="font-bold text-red-700">Czy na pewno chcesz usunąć konto? Tej operacji nie można cofnąć!</span>
+            <span className="font-bold text-red-700">
+              Czy na pewno chcesz usunąć konto? Tej operacji nie można cofnąć!
+            </span>
                         <div className="flex gap-3">
                             <button
                                 onClick={handleDeleteAccount}
@@ -136,7 +147,6 @@ export default function AccountSettings() {
 
                 {deleteError && <p className="text-red-600 text-sm mt-3 font-bold">{deleteError}</p>}
             </div>
-
         </div>
     );
 }
