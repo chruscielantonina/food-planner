@@ -68,11 +68,8 @@ export default function Diary() {
     const [profileLoaded, setProfileLoaded] = useState(false);
     const [exclusions, setExclusions] = useState<UserExclusion[]>([]);
 
-    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-        BREAKFAST: true,
-    });
+    const [collapsedSections, setCollapsedSections] = useState<Partial<Record<MealType, boolean>>>({});
     const [modalMealType, setModalMealType] = useState<MealType | null>(null);
-
     const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
     const [editingQuantity, setEditingQuantity] = useState('');
 
@@ -130,7 +127,7 @@ export default function Diary() {
     }, [entries]);
 
     const toggleSection = (mealType: MealType) => {
-        setExpandedSections((prev) => ({
+        setCollapsedSections((prev) => ({
             ...prev,
             [mealType]: !prev[mealType],
         }));
@@ -139,7 +136,10 @@ export default function Diary() {
     const handleAddEntry = async (entry: Omit<DiaryEntry, 'id'>) => {
         const created = await addDiaryEntry(dateKey, entry);
         setEntries((prev) => [...prev, created]);
-        setExpandedSections((prev) => ({ ...prev, [entry.mealType]: true }));
+        setCollapsedSections((prev) => ({
+            ...prev,
+            [entry.mealType]: false,
+        }));
         setModalMealType(null);
     };
 
@@ -173,29 +173,45 @@ export default function Diary() {
     };
 
     return (
-        <div className="max-w-3xl mx-auto pb-44 flex flex-col gap-4">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-3xl mx-auto mt-4 pb-28 flex flex-col gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
                         onClick={() => setSelectedDate((d) => addDays(d, -1))}
-                        className="w-9 h-9 rounded-lg border border-gray-200 hover:bg-gray-100 flex items-center justify-center font-bold text-gray-700 transition"
+                        className="w-9 h-9 rounded-xl border border-gray-200 hover:bg-gray-50 hover:border-gray-300 flex items-center justify-center text-gray-600 transition cursor-pointer"
                         aria-label="Poprzedni dzień"
                     >
-                        ◀
+                        <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            viewBox="0 0 24 24"
+                        >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                        </svg>
                     </button>
 
-                    <span className="text-lg font-bold text-gray-800 min-w-44 text-center">
+                    <span className="text-base sm:text-lg font-bold text-gray-800 min-w-44 text-center">
             {formatDateHeading(selectedDate)}
           </span>
 
                     <button
                         type="button"
                         onClick={() => setSelectedDate((d) => addDays(d, 1))}
-                        className="w-9 h-9 rounded-lg border border-gray-200 hover:bg-gray-100 flex items-center justify-center font-bold text-gray-700 transition"
+                        className="w-9 h-9 rounded-xl border border-gray-200 hover:bg-gray-50 hover:border-gray-300 flex items-center justify-center text-gray-600 transition cursor-pointer"
                         aria-label="Następny dzień"
                     >
-                        ▶
+                        <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            viewBox="0 0 24 24"
+                        >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
                     </button>
                 </div>
 
@@ -204,7 +220,7 @@ export default function Diary() {
                         <button
                             type="button"
                             onClick={() => setSelectedDate(new Date())}
-                            className="px-3 py-1.5 rounded-lg text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition"
+                            className="px-3 py-1.5 rounded-xl text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
                         >
                             Dziś
                         </button>
@@ -213,7 +229,7 @@ export default function Diary() {
                         type="date"
                         value={dateKey}
                         onChange={(e) => handleDateInputChange(e.target.value)}
-                        className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-emerald-500"
+                        className="border border-gray-200 rounded-xl px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-emerald-500"
                     />
                 </div>
             </div>
@@ -221,112 +237,193 @@ export default function Diary() {
             <div className="flex flex-col gap-3">
                 {visibleMealTypes.map((mealType) => {
                     const sectionEntries = entries.filter((e) => e.mealType === mealType);
-                    const sectionCalories = sectionEntries.reduce((sum, e) => sum + e.calories, 0);
-                    const isOpen = Boolean(expandedSections[mealType]);
+                    const hasEntries = sectionEntries.length > 0;
+                    const isCollapsed = Boolean(collapsedSections[mealType]);
+                    const sectionTotals = sectionEntries.reduce(
+                        (acc, e) => ({
+                            calories: acc.calories + e.calories,
+                            protein: Math.round((acc.protein + e.protein) * 10) / 10,
+                            fat: Math.round((acc.fat + e.fat) * 10) / 10,
+                            carbs: Math.round((acc.carbs + e.carbs) * 10) / 10,
+                        }),
+                        { calories: 0, protein: 0, fat: 0, carbs: 0 }
+                    );
 
                     return (
-                        <div
+                        <section
                             key={mealType}
-                            className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
+                            className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden"
                         >
-                            <button
-                                type="button"
-                                onClick={() => toggleSection(mealType)}
-                                className="w-full px-5 py-4 flex items-center justify-between hover:bg-gray-50 transition"
+                            <div
+                                onClick={() => {
+                                    if (hasEntries) toggleSection(mealType);
+                                }}
+                                className={`px-5 py-4 grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-3 select-none transition ${
+                                    hasEntries ? 'cursor-pointer hover:bg-gray-50/70' : ''
+                                }`}
                             >
-                                <div className="flex items-center gap-3">
-                                    <span className="text-xs text-gray-400">{isOpen ? '▼' : '▶'}</span>
-                                    <span className="font-bold text-gray-800">{MEAL_LABELS[mealType]}</span>
-                                    {sectionEntries.length > 0 && (
-                                        <span className="text-xs text-gray-400">({sectionEntries.length})</span>
-                                    )}
-                                </div>
-                                <span className="font-bold text-emerald-700">{sectionCalories} kcal</span>
-                            </button>
-
-                            {isOpen && (
-                                <div className="border-t border-gray-100 px-5 py-3 flex flex-col gap-2">
-                                    {sectionEntries.length === 0 ? (
-                                        <p className="text-sm text-gray-400 py-1">Brak wpisów.</p>
-                                    ) : (
-                                        sectionEntries.map((entry) => (
-                                            <div
-                                                key={entry.id}
-                                                className="flex items-center justify-between gap-3 py-2 border-b border-gray-100 last:border-b-0"
-                                            >
-                                                <div className="min-w-0">
-                                                    <div className="font-medium text-gray-800 truncate">{entry.name}</div>
-                                                    {editingEntryId === entry.id ? (
-                                                        <div className="flex items-center gap-2 mt-1">
-                                                            <input
-                                                                type="number"
-                                                                step={entry.unit === 'porcja' ? '0.5' : '1'}
-                                                                min={entry.unit === 'porcja' ? '0.1' : '1'}
-                                                                value={editingQuantity}
-                                                                onChange={(e) => setEditingQuantity(e.target.value)}
-                                                                className="w-24 border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-500"
-                                                            />
-                                                            <span className="text-xs text-gray-500">{entry.unit}</span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => saveEdit(entry.id)}
-                                                                className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded hover:bg-emerald-700"
-                                                            >
-                                                                Zapisz
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setEditingEntryId(null)}
-                                                                className="text-xs bg-gray-200 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-300"
-                                                            >
-                                                                Anuluj
-                                                            </button>
-                                                        </div>
-                                                    ) : (
-                                                        <div className="text-xs text-gray-500">
-                                                            {entry.quantity} {entry.unit} · B {entry.protein}g · T {entry.fat}g ·
-                                                            W {entry.carbs}g
-                                                        </div>
-                                                    )}
-                                                </div>
-
-                                                <div className="flex items-center gap-3 shrink-0">
-                          <span className="text-sm font-semibold text-gray-700">
-                            {entry.calories} kcal
-                          </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => startEdit(entry)}
-                                                        className="text-gray-400 hover:text-emerald-600 transition text-sm"
-                                                        title="Edytuj ilość"
-                                                    >
-                                                        ✎
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDelete(entry.id)}
-                                                        className="text-gray-400 hover:text-red-600 transition text-sm"
-                                                        title="Usuń wpis"
-                                                    >
-                                                        🗑
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        ))
-                                    )}
-
-                                    <div className="pt-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setModalMealType(mealType)}
-                                            className="text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-1.5 rounded-lg transition"
-                                        >
-                                            + Dodaj
-                                        </button>
+                                <div className="min-w-0">
+                                    <h2 className="text-base font-bold text-gray-800 truncate">
+                                        {MEAL_LABELS[mealType]}
+                                    </h2>
+                                    <div className="flex sm:hidden items-center gap-2 text-xs text-gray-500 mt-0.5">
+                    <span className="font-bold text-emerald-700">
+                      {sectionTotals.calories} kcal
+                    </span>
+                                        <span>·</span>
+                                        <span>B {Math.round(sectionTotals.protein)}g</span>
+                                        <span>T {Math.round(sectionTotals.fat)}g</span>
+                                        <span>W {Math.round(sectionTotals.carbs)}g</span>
                                     </div>
                                 </div>
+
+                                <div className="hidden sm:flex items-center gap-4 text-xs text-gray-500">
+                  <span className="text-sm font-bold text-emerald-700">
+                    {sectionTotals.calories} kcal
+                  </span>
+                                    <div className="flex items-center gap-3">
+                    <span>
+                      B{' '}
+                        <strong className="text-gray-700 font-semibold">
+                        {Math.round(sectionTotals.protein)}g
+                      </strong>
+                    </span>
+                                        <span>
+                      T{' '}
+                                            <strong className="text-gray-700 font-semibold">
+                        {Math.round(sectionTotals.fat)}g
+                      </strong>
+                    </span>
+                                        <span>
+                      W{' '}
+                                            <strong className="text-gray-700 font-semibold">
+                        {Math.round(sectionTotals.carbs)}g
+                      </strong>
+                    </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setModalMealType(mealType);
+                                        }}
+                                        className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition flex items-center justify-center cursor-pointer"
+                                        aria-label={`Dodaj do: ${MEAL_LABELS[mealType]}`}
+                                        title={`Dodaj do: ${MEAL_LABELS[mealType]}`}
+                                    >
+                                        <svg
+                                            className="w-5 h-5"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth={2.2}
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {hasEntries && !isCollapsed && (
+                                <div className="border-t border-gray-100 divide-y divide-gray-100 px-5">
+                                    {sectionEntries.map((entry) => (
+                                        <div
+                                            key={entry.id}
+                                            className="flex items-center justify-between gap-3 py-3"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="text-sm font-medium text-gray-800 truncate">
+                                                    {entry.name}
+                                                </div>
+                                                {editingEntryId === entry.id ? (
+                                                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                                        <input
+                                                            type="number"
+                                                            step={entry.unit === 'porcja' ? '0.5' : '1'}
+                                                            min={entry.unit === 'porcja' ? '0.1' : '1'}
+                                                            value={editingQuantity}
+                                                            onChange={(e) => setEditingQuantity(e.target.value)}
+                                                            className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-emerald-500"
+                                                        />
+                                                        <span className="text-xs text-gray-500">{entry.unit}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => saveEdit(entry.id)}
+                                                            className="text-xs bg-emerald-600 text-white font-semibold px-2.5 py-1 rounded-lg hover:bg-emerald-700 cursor-pointer"
+                                                        >
+                                                            Zapisz
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEditingEntryId(null)}
+                                                            className="text-xs bg-gray-100 text-gray-700 font-medium px-2.5 py-1 rounded-lg hover:bg-gray-200 cursor-pointer"
+                                                        >
+                                                            Anuluj
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <div className="text-xs text-gray-500 mt-0.5">
+                                                        {entry.quantity} {entry.unit} · B {entry.protein}g · T {entry.fat}g · W{' '}
+                                                        {entry.carbs}g
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-sm font-semibold text-gray-700 mr-1">
+                          {entry.calories} kcal
+                        </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => startEdit(entry)}
+                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
+                                                    title="Edytuj ilość"
+                                                    aria-label="Edytuj ilość"
+                                                >
+                                                    <svg
+                                                        className="w-4 h-4"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth={1.8}
+                                                        viewBox="0 0 24 24"
+                                                    >
+                                                        <path
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            d="M16.862 4.487a2.1 2.1 0 1 1 2.97 2.97L8.25 19.04 4 20l.96-4.25L16.862 4.487Z"
+                                                        />
+                                                    </svg>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDelete(entry.id)}
+                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                                                    title="Usuń wpis"
+                                                    aria-label="Usuń wpis"
+                                                >
+                                                    <svg
+                                                        className="w-4 h-4"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth={1.8}
+                                                        viewBox="0 0 24 24"
+                                                    >
+                                                        <path
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"
+                                                        />
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
                             )}
-                        </div>
+                        </section>
                     );
                 })}
             </div>
@@ -334,76 +431,81 @@ export default function Diary() {
             {profileLoaded && (
                 <div className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 shadow-lg">
                     <div className="max-w-3xl mx-auto px-5 py-3.5">
-                        {profile && profile.calories > 0 ? (
-                            <div className="flex flex-col gap-2.5">
-                                <div className="flex items-center justify-between text-sm">
-                                    <div className="font-bold text-gray-800">
-                                        {totals.calories} / {profile.calories} kcal
+                        {profile && profile.targetCalories > 0 ? (
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                                <div>
+                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
+                                        <span className="font-semibold text-gray-800">Kalorie</span>
+                                        <span
+                                            className={
+                                                totals.calories > profile.targetCalories
+                                                    ? 'text-red-600 font-semibold'
+                                                    : ''
+                                            }
+                                        >
+                      {totals.calories}/{Math.round(profile.targetCalories)} kcal
+                    </span>
                                     </div>
-                                    <div
-                                        className={`font-semibold ${
-                                            totals.calories > profile.calories ? 'text-red-600' : 'text-emerald-700'
-                                        }`}
-                                    >
-                                        {totals.calories > profile.calories
-                                            ? `przekroczono o ${totals.calories - profile.calories} kcal`
-                                            : `zostało ${profile.calories - totals.calories} kcal`}
+                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                        <div
+                                            className={`h-full transition-all ${
+                                                totals.calories > profile.targetCalories ? 'bg-red-500' : 'bg-emerald-600'
+                                            }`}
+                                            style={{
+                                                width: `${progressPercent(totals.calories, profile.targetCalories)}%`,
+                                            }}
+                                        />
                                     </div>
                                 </div>
 
-                                <div className="w-full h-2.5 bg-gray-200 rounded-full overflow-hidden">
-                                    <div
-                                        className={`h-full transition-all ${
-                                            totals.calories > profile.calories ? 'bg-red-500' : 'bg-emerald-600'
-                                        }`}
-                                        style={{ width: `${progressPercent(totals.calories, profile.calories)}%` }}
-                                    />
+                                <div>
+                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
+                                        <span className="font-semibold text-gray-800">Białko</span>
+                                        <span>
+                      {Math.round(totals.protein)}/{Math.round(profile.targetProteinG)}g
+                    </span>
+                                    </div>
+                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-blue-500 transition-all"
+                                            style={{
+                                                width: `${progressPercent(totals.protein, profile.targetProteinG)}%`,
+                                            }}
+                                        />
+                                    </div>
                                 </div>
 
-                                <div className="grid grid-cols-3 gap-4 pt-1">
-                                    <div>
-                                        <div className="flex justify-between text-xs text-gray-600 mb-1">
-                                            <span className="font-semibold">Białko</span>
-                                            <span>
-                        {Math.round(totals.protein)}/{profile.protein}g
-                      </span>
-                                        </div>
-                                        <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                            <div
-                                                className="h-full bg-blue-500 transition-all"
-                                                style={{ width: `${progressPercent(totals.protein, profile.protein)}%` }}
-                                            />
-                                        </div>
+                                <div>
+                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
+                                        <span className="font-semibold text-gray-800">Tłuszcze</span>
+                                        <span>
+                      {Math.round(totals.fat)}/{Math.round(profile.targetFatsG)}g
+                    </span>
                                     </div>
-
-                                    <div>
-                                        <div className="flex justify-between text-xs text-gray-600 mb-1">
-                                            <span className="font-semibold">Tłuszcze</span>
-                                            <span>
-                        {Math.round(totals.fat)}/{profile.fat}g
-                      </span>
-                                        </div>
-                                        <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                            <div
-                                                className="h-full bg-amber-500 transition-all"
-                                                style={{ width: `${progressPercent(totals.fat, profile.fat)}%` }}
-                                            />
-                                        </div>
+                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-amber-500 transition-all"
+                                            style={{
+                                                width: `${progressPercent(totals.fat, profile.targetFatsG)}%`,
+                                            }}
+                                        />
                                     </div>
+                                </div>
 
-                                    <div>
-                                        <div className="flex justify-between text-xs text-gray-600 mb-1">
-                                            <span className="font-semibold">Węgle</span>
-                                            <span>
-                        {Math.round(totals.carbs)}/{profile.carbs}g
-                      </span>
-                                        </div>
-                                        <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                            <div
-                                                className="h-full bg-emerald-500 transition-all"
-                                                style={{ width: `${progressPercent(totals.carbs, profile.carbs)}%` }}
-                                            />
-                                        </div>
+                                <div>
+                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
+                                        <span className="font-semibold text-gray-800">Węgle</span>
+                                        <span>
+                      {Math.round(totals.carbs)}/{Math.round(profile.targetCarbsG)}g
+                    </span>
+                                    </div>
+                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-violet-500 transition-all"
+                                            style={{
+                                                width: `${progressPercent(totals.carbs, profile.targetCarbsG)}%`,
+                                            }}
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -419,8 +521,8 @@ export default function Diary() {
                                     </p>
                                 </div>
                                 <Link
-                                    to="/profile"
-                                    className="bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-emerald-700 transition"
+                                    to="/profile/diet"
+                                    className="bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-emerald-700 transition"
                                 >
                                     Uzupełnij profil
                                 </Link>

@@ -62,9 +62,9 @@ export interface UserExclusion {
 }
 
 export interface DietProfileSummary {
-    calories: number;
-    protein: number;
-    fat: number;
-    carbs: number;
+    targetCalories: number;
+    targetProteinG: number;
+    targetFatsG: number;
+    targetCarbsG: number;
     preferredMealTypes: MealType[];
 }
