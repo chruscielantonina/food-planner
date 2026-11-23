@@ -5,8 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { AuthContext, AuthProvider } from './context/AuthContext';
 import Register from './components/Register';
 import Login from './components/Login';
-import DietProfile from './components/DieteticProfile';
-import AccountSettings from './components/AccountSettings';
+import MyProfile from './components/MyProfile';
 import Tags from './components/Tags';
 import Diary from './components/Diary';
 import Welcome from './components/Welcome';
@@ -34,8 +33,8 @@ function App() {
                             <Route path="meals" element={<Meals />} />
                             <Route path="ingredients" element={<Ingredients />} />
                             <Route path="tags" element={<Tags />} />
-                            <Route path="profile" element={<DietProfile />} />
-                            <Route path="settings" element={<AccountSettings />} />
+                            <Route path="profile" element={<MyProfile />} />
+                            <Route path="settings" element={<MyProfile defaultTab="account" />} />
                         </Route>
 
                         <Route path="*" element={<NotFound />} />
