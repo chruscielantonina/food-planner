@@ -17,5 +17,57 @@
     "registerLink": "Sign up",
     "errorInvalid": "Invalid e-mail or password.",
     "errorNetwork": "Cannot connect to the server. Please try again later."
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "loading": "Loading...",
+    "noData": "No data"
+  },
+  "account": {
+    "back": "← Back to My Profile",
+    "title": "My details",
+    "loadError": "Failed to load account data.",
+    "photoTitle": "Profile picture",
+    "photoHint": "Avatar generated from your initials",
+    "nameLabel": "Full name",
+    "emailLabel": "E-mail",
+    "noEmail": "No e-mail address",
+    "dobLabel": "Date of birth",
+    "languageLabel": "Language",
+    "languagePl": "polski",
+    "languageEn": "English",
+    "change": "Change",
+    "editName": "Edit full name",
+    "editDob": "Edit date of birth",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "nameUpdated": "Your name has been updated.",
+    "nameUpdateError": "Failed to update your name.",
+    "dobUpdated": "Your date of birth has been updated.",
+    "dobUpdateError": "Failed to update your date of birth."
+  },
+  "macros": {
+    "proteinShort": "P",
+    "fatShort": "F",
+    "carbsShort": "C"
+  },
+  "addEntry": {
+    "title": "Add to: {{meal}}",
+    "tabMeals": "Meals ({{number}})",
+    "tabIngredients": "Ingredients ({{number}})",
+    "searchMeal": "Search meals...",
+    "searchIngredient": "Search ingredients...",
+    "noMeals": "No matching meals.",
+    "noIngredients": "No matching ingredients.",
+    "loadError": "Failed to load meals and ingredients.",
+    "exclusionBadge": "Exclusion",
+    "warningPrefix": "Warning — violates your exclusions:",
+    "warningTag": "excluded tag: {{name}}",
+    "warningIngredient": "excluded ingredient: {{name}}",
+    "per100g": "per 100 g",
+    "servings": "Servings",
+    "amountGrams": "Amount (g)",
+    "submit": "Add to diary"
   }
 }

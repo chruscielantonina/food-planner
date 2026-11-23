@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import type {
     CatalogIngredient,
@@ -64,6 +65,8 @@ export default function AddEntryModal({
                                           onClose,
                                           onAdd,
                                       }: AddEntryModalProps) {
+    const { t } = useTranslation();
+
     const [activeTab, setActiveTab] = useState<EntrySourceType>('MEAL');
     const [search, setSearch] = useState('');
     const [meals, setMeals] = useState<CatalogMeal[]>([]);
@@ -92,7 +95,7 @@ export default function AddEntryModal({
                     setIngredients(ingredientsRes.value.data.map(normalizeIngredient));
                 }
                 if (mealsRes.status === 'rejected' && ingredientsRes.status === 'rejected') {
-                    setLoadError('Nie udało się pobrać listy posiłków ani składników.');
+                    setLoadError(t('addEntry.loadError'));
                 }
             } finally {
                 setLoading(false);
@@ -100,6 +103,7 @@ export default function AddEntryModal({
         };
 
         fetchCatalog();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const excludedTagIds = useMemo(
@@ -120,12 +124,12 @@ export default function AddEntryModal({
 
         for (const tag of item.tags) {
             if (excludedTagIds.has(tag.id)) {
-                warnings.push(`wykluczony tag: ${tag.name}`);
+                warnings.push(t('addEntry.warningTag', { name: tag.name }));
             }
         }
 
         if (type === 'INGREDIENT' && excludedIngredientIds.has(item.id)) {
-            warnings.push(`wykluczony składnik: ${item.name}`);
+            warnings.push(t('addEntry.warningIngredient', { name: item.name }));
         }
 
         if (type === 'MEAL') {
@@ -133,7 +137,9 @@ export default function AddEntryModal({
             for (const ingId of meal.ingredientIds) {
                 if (excludedIngredientIds.has(ingId)) {
                     const match = exclusions.find((e) => e.ingredientId === ingId);
-                    warnings.push(`wykluczony składnik: ${match?.ingredientName ?? ingId}`);
+                    warnings.push(
+                        t('addEntry.warningIngredient', { name: match?.ingredientName ?? ingId })
+                    );
                 }
             }
         }
@@ -201,10 +207,13 @@ export default function AddEntryModal({
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
             <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
                 <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-gray-800">Dodaj do: {mealLabel}</h3>
+                    <h3 className="text-lg font-bold text-gray-800">
+                        {t('addEntry.title', { meal: mealLabel })}
+                    </h3>
                     <button
                         type="button"
                         onClick={onClose}
+                        aria-label={t('common.cancel')}
                         className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2"
                     >
                         ×
@@ -222,7 +231,7 @@ export default function AddEntryModal({
                                     : 'text-gray-600 hover:text-gray-800'
                             }`}
                         >
-                            Posiłki ({meals.length})
+                            {t('addEntry.tabMeals', { number: meals.length })}
                         </button>
                         <button
                             type="button"
@@ -233,14 +242,16 @@ export default function AddEntryModal({
                                     : 'text-gray-600 hover:text-gray-800'
                             }`}
                         >
-                            Składniki ({ingredients.length})
+                            {t('addEntry.tabIngredients', { number: ingredients.length })}
                         </button>
                     </div>
 
                     <input
                         type="text"
                         placeholder={
-                            activeTab === 'MEAL' ? 'Szukaj posiłku...' : 'Szukaj składnika...'
+                            activeTab === 'MEAL'
+                                ? t('addEntry.searchMeal')
+                                : t('addEntry.searchIngredient')
                         }
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
@@ -249,13 +260,17 @@ export default function AddEntryModal({
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-5 py-3">
-                    {loading && <p className="text-sm text-gray-500 text-center py-6">Ładowanie...</p>}
+                    {loading && (
+                        <p className="text-sm text-gray-500 text-center py-6">{t('common.loading')}</p>
+                    )}
                     {loadError && <p className="text-sm text-red-500 text-center py-6">{loadError}</p>}
 
                     {!loading && !loadError && activeTab === 'MEAL' && (
                         <div className="flex flex-col gap-2">
                             {filteredMeals.length === 0 ? (
-                                <p className="text-sm text-gray-400 text-center py-6">Brak pasujących posiłków.</p>
+                                <p className="text-sm text-gray-400 text-center py-6">
+                                    {t('addEntry.noMeals')}
+                                </p>
                             ) : (
                                 filteredMeals.map((meal) => {
                                     const warnings = getExclusionWarnings(meal, 'MEAL');
@@ -276,17 +291,19 @@ export default function AddEntryModal({
                                                     <span>{meal.name}</span>
                                                     {warnings.length > 0 && (
                                                         <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
-                              Wykluczenie
-                            </span>
+                                                            {t('addEntry.exclusionBadge')}
+                                                        </span>
                                                     )}
                                                 </div>
                                                 <div className="text-xs text-gray-500 mt-0.5">
-                                                    B: {meal.protein}g · T: {meal.fat}g · W: {meal.carbs}g
+                                                    {t('macros.proteinShort')}: {meal.protein}g ·{' '}
+                                                    {t('macros.fatShort')}: {meal.fat}g ·{' '}
+                                                    {t('macros.carbsShort')}: {meal.carbs}g
                                                 </div>
                                             </div>
                                             <span className="text-sm font-bold text-emerald-700 whitespace-nowrap">
-                        {Math.round(meal.calories)} kcal
-                      </span>
+                                                {Math.round(meal.calories)} kcal
+                                            </span>
                                         </button>
                                     );
                                 })
@@ -298,7 +315,7 @@ export default function AddEntryModal({
                         <div className="flex flex-col gap-2">
                             {filteredIngredients.length === 0 ? (
                                 <p className="text-sm text-gray-400 text-center py-6">
-                                    Brak pasujących składników.
+                                    {t('addEntry.noIngredients')}
                                 </p>
                             ) : (
                                 filteredIngredients.map((ingredient) => {
@@ -320,18 +337,19 @@ export default function AddEntryModal({
                                                     <span>{ingredient.name}</span>
                                                     {warnings.length > 0 && (
                                                         <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
-                              Wykluczenie
-                            </span>
+                                                            {t('addEntry.exclusionBadge')}
+                                                        </span>
                                                     )}
                                                 </div>
                                                 <div className="text-xs text-gray-500 mt-0.5">
-                                                    na 100 g · B: {ingredient.protein}g · T: {ingredient.fat}g · W:{' '}
-                                                    {ingredient.carbs}g
+                                                    {t('addEntry.per100g')} · {t('macros.proteinShort')}:{' '}
+                                                    {ingredient.protein}g · {t('macros.fatShort')}: {ingredient.fat}g ·{' '}
+                                                    {t('macros.carbsShort')}: {ingredient.carbs}g
                                                 </div>
                                             </div>
                                             <span className="text-sm font-bold text-emerald-700 whitespace-nowrap">
-                        {Math.round(ingredient.calories)} kcal
-                      </span>
+                                                {Math.round(ingredient.calories)} kcal
+                                            </span>
                                         </button>
                                     );
                                 })
@@ -347,16 +365,18 @@ export default function AddEntryModal({
                     >
                         {activeWarnings.length > 0 && (
                             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
-                                <span className="font-bold">Uwaga — narusza Twoje wykluczenia: </span>
+                                <span className="font-bold">{t('addEntry.warningPrefix')}</span>{' '}
                                 {activeWarnings.join(', ')}.
                             </div>
                         )}
 
                         <div className="flex items-end gap-3">
                             <label className="flex-1">
-                <span className="block text-xs font-bold text-gray-600 mb-1">
-                  {activeTab === 'MEAL' ? 'Liczba porcji' : 'Ilość (g)'}
-                </span>
+                                <span className="block text-xs font-bold text-gray-600 mb-1">
+                                    {activeTab === 'MEAL'
+                                        ? t('addEntry.servings')
+                                        : t('addEntry.amountGrams')}
+                                </span>
                                 <input
                                     type="number"
                                     step={activeTab === 'MEAL' ? '0.5' : '1'}
@@ -373,9 +393,9 @@ export default function AddEntryModal({
                                     {Math.round(activeItem.calories * factor)} kcal
                                 </div>
                                 <div>
-                                    B {Math.round(activeItem.protein * factor)}g · T{' '}
-                                    {Math.round(activeItem.fat * factor)}g · W{' '}
-                                    {Math.round(activeItem.carbs * factor)}g
+                                    {t('macros.proteinShort')} {Math.round(activeItem.protein * factor)}g ·{' '}
+                                    {t('macros.fatShort')} {Math.round(activeItem.fat * factor)}g ·{' '}
+                                    {t('macros.carbsShort')} {Math.round(activeItem.carbs * factor)}g
                                 </div>
                             </div>
                         </div>
@@ -386,13 +406,13 @@ export default function AddEntryModal({
                                 onClick={onClose}
                                 className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition"
                             >
-                                Anuluj
+                                {t('common.cancel')}
                             </button>
                             <button
                                 type="submit"
                                 className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition"
                             >
-                                Dodaj do dziennika
+                                {t('addEntry.submit')}
                             </button>
                         </div>
                     </form>

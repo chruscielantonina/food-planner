@@ -17,5 +17,57 @@
     "registerLink": "Zarejestruj się",
     "errorInvalid": "Nieprawidłowy e-mail lub hasło.",
     "errorNetwork": "Nie można połączyć się z serwerem. Spróbuj ponownie później."
+  },
+  "common": {
+    "cancel": "Anuluj",
+    "save": "Zapisz",
+    "loading": "Ładowanie...",
+    "noData": "Brak danych"
+  },
+  "account": {
+    "back": "← Wróć do Mojego Profilu",
+    "title": "Moje dane",
+    "loadError": "Nie udało się pobrać danych konta.",
+    "photoTitle": "Zdjęcie profilowe",
+    "photoHint": "Awatar generowany na podstawie inicjałów",
+    "nameLabel": "Imię i nazwisko",
+    "emailLabel": "E-mail",
+    "noEmail": "Brak adresu e-mail",
+    "dobLabel": "Data urodzenia",
+    "languageLabel": "Język",
+    "languagePl": "polski",
+    "languageEn": "English",
+    "change": "Zmień",
+    "editName": "Edytuj imię i nazwisko",
+    "editDob": "Edytuj datę urodzenia",
+    "firstName": "Imię",
+    "lastName": "Nazwisko",
+    "nameUpdated": "Imię i nazwisko zostały zaktualizowane.",
+    "nameUpdateError": "Nie udało się zaktualizować imienia i nazwiska.",
+    "dobUpdated": "Data urodzenia została zaktualizowana.",
+    "dobUpdateError": "Nie udało się zaktualizować daty urodzenia."
+  },
+  "macros": {
+    "proteinShort": "B",
+    "fatShort": "T",
+    "carbsShort": "W"
+  },
+  "addEntry": {
+    "title": "Dodaj do: {{meal}}",
+    "tabMeals": "Posiłki ({{number}})",
+    "tabIngredients": "Składniki ({{number}})",
+    "searchMeal": "Szukaj posiłku...",
+    "searchIngredient": "Szukaj składnika...",
+    "noMeals": "Brak pasujących posiłków.",
+    "noIngredients": "Brak pasujących składników.",
+    "loadError": "Nie udało się pobrać listy posiłków ani składników.",
+    "exclusionBadge": "Wykluczenie",
+    "warningPrefix": "Uwaga — narusza Twoje wykluczenia:",
+    "warningTag": "wykluczony tag: {{name}}",
+    "warningIngredient": "wykluczony składnik: {{name}}",
+    "per100g": "na 100 g",
+    "servings": "Liczba porcji",
+    "amountGrams": "Ilość (g)",
+    "submit": "Dodaj do dziennika"
   }
 }

@@ -14,7 +14,8 @@ interface UserResponse {
 type EditModalType = 'name' | 'dob' | null;
 
 export default function AccountSettings() {
-    const { i18n } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isPolish = i18n.language.startsWith('pl');
 
     const [email, setEmail] = useState('');
     const [firstName, setFirstName] = useState('');
@@ -41,13 +42,14 @@ export default function AccountSettings() {
                 setLastName(data.lastName ?? '');
                 setDateOfBirth(data.dateOfBirth ?? '');
             } catch {
-                setLoadError('Nie udało się pobrać danych konta.');
+                setLoadError(t('account.loadError'));
             } finally {
                 setLoading(false);
             }
         };
 
         fetchMe();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const openNameModal = () => {
@@ -82,9 +84,9 @@ export default function AccountSettings() {
             setFirstName(nextFirstName);
             setLastName(nextLastName);
             setEditModal(null);
-            setUpdateMsg('Imię i nazwisko zostały zaktualizowane.');
+            setUpdateMsg(t('account.nameUpdated'));
         } catch {
-            setUpdateError('Nie udało się zaktualizować imienia i nazwiska.');
+            setUpdateError(t('account.nameUpdateError'));
         }
     };
 
@@ -101,22 +103,21 @@ export default function AccountSettings() {
             });
             setDateOfBirth(formDateOfBirth);
             setEditModal(null);
-            setUpdateMsg('Data urodzenia została zaktualizowana.');
+            setUpdateMsg(t('account.dobUpdated'));
         } catch {
-            setUpdateError('Nie udało się zaktualizować daty urodzenia.');
+            setUpdateError(t('account.dobUpdateError'));
         }
     };
 
     const toggleLanguage = () => {
-        const nextLang = i18n.language.startsWith('pl') ? 'en' : 'pl';
-        i18n.changeLanguage(nextLang);
+        i18n.changeLanguage(isPolish ? 'en' : 'pl');
     };
 
     const formatDate = (isoDate: string) => {
-        if (!isoDate) return 'Brak danych';
+        if (!isoDate) return t('common.noData');
         const [year, month, day] = isoDate.split('-').map(Number);
         if (!year || !month || !day) return isoDate;
-        return new Intl.DateTimeFormat('pl-PL', {
+        return new Intl.DateTimeFormat(isPolish ? 'pl-PL' : 'en-US', {
             day: 'numeric',
             month: 'long',
             year: 'numeric',
@@ -124,16 +125,14 @@ export default function AccountSettings() {
     };
 
     const fullName =
-        firstName || lastName ? `${firstName} ${lastName}`.trim() : 'Brak danych';
+        firstName || lastName ? `${firstName} ${lastName}`.trim() : t('common.noData');
 
     const initials =
         firstName && lastName
             ? `${firstName[0]}${lastName[0]}`.toUpperCase()
             : (email.split('@')[0]?.slice(0, 2).toUpperCase() || 'U');
 
-    const currentLanguageLabel = i18n.language.startsWith('pl')
-        ? 'polski (Polska)'
-        : 'English';
+    const currentLanguageLabel = isPolish ? t('account.languagePl') : t('account.languageEn');
 
     return (
         <div className="max-w-2xl mx-auto mt-10 flex flex-col gap-5">
@@ -141,10 +140,10 @@ export default function AccountSettings() {
                 to="/profile"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900 w-fit"
             >
-                ← Wróć do Mojego Profilu
+                {t('account.back')}
             </Link>
 
-            <h1 className="text-3xl font-bold text-gray-800">Moje dane</h1>
+            <h1 className="text-3xl font-bold text-gray-800">{t('account.title')}</h1>
 
             {loadError && (
                 <div className="bg-red-50 border border-red-200 text-red-700 text-sm font-medium px-4 py-3 rounded-xl">
@@ -176,8 +175,8 @@ export default function AccountSettings() {
                             <circle cx="12" cy="13" r="3.5" />
                         </svg>
                         <div>
-                            <p className="text-sm font-semibold text-gray-800">Zdjęcie profilowe</p>
-                            <p className="text-xs text-gray-500">Awatar generowany na podstawie inicjałów</p>
+                            <p className="text-sm font-semibold text-gray-800">{t('account.photoTitle')}</p>
+                            <p className="text-xs text-gray-500">{t('account.photoHint')}</p>
                         </div>
                     </div>
                     <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center shrink-0">
@@ -204,9 +203,9 @@ export default function AccountSettings() {
                             <path strokeLinecap="round" d="M8 17c.8-2 2.2-3 4-3s3.2 1 4 3" />
                         </svg>
                         <div>
-                            <p className="text-sm font-semibold text-gray-800">Imię i nazwisko</p>
+                            <p className="text-sm font-semibold text-gray-800">{t('account.nameLabel')}</p>
                             <p className="text-sm text-gray-500">
-                                {loading ? 'Ładowanie...' : fullName}
+                                {loading ? t('common.loading') : fullName}
                             </p>
                         </div>
                     </div>
@@ -225,9 +224,9 @@ export default function AccountSettings() {
                         <path strokeLinecap="round" strokeLinejoin="round" d="m4 7 8 6 8-6" />
                     </svg>
                     <div>
-                        <p className="text-sm font-semibold text-gray-800">E-mail</p>
+                        <p className="text-sm font-semibold text-gray-800">{t('account.emailLabel')}</p>
                         <p className="text-sm text-gray-500">
-                            {loading ? 'Ładowanie...' : email || 'Brak adresu e-mail'}
+                            {loading ? t('common.loading') : email || t('account.noEmail')}
                         </p>
                     </div>
                 </div>
@@ -254,9 +253,9 @@ export default function AccountSettings() {
                             <path strokeLinecap="round" d="M5 15h14" />
                         </svg>
                         <div>
-                            <p className="text-sm font-semibold text-gray-800">Data urodzenia</p>
+                            <p className="text-sm font-semibold text-gray-800">{t('account.dobLabel')}</p>
                             <p className="text-sm text-gray-500">
-                                {loading ? 'Ładowanie...' : formatDate(dateOfBirth)}
+                                {loading ? t('common.loading') : formatDate(dateOfBirth)}
                             </p>
                         </div>
                     </div>
@@ -280,13 +279,13 @@ export default function AccountSettings() {
                             <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
                         </svg>
                         <div>
-                            <p className="text-sm font-semibold text-gray-800">Język</p>
+                            <p className="text-sm font-semibold text-gray-800">{t('account.languageLabel')}</p>
                             <p className="text-sm text-gray-500">{currentLanguageLabel}</p>
                         </div>
                     </div>
                     <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-            Zmień
-          </span>
+                        {t('account.change')}
+                    </span>
                 </button>
             </div>
 
@@ -294,10 +293,11 @@ export default function AccountSettings() {
                 <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
                         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-                            <h2 className="text-lg font-bold text-gray-800">Edytuj imię i nazwisko</h2>
+                            <h2 className="text-lg font-bold text-gray-800">{t('account.editName')}</h2>
                             <button
                                 type="button"
                                 onClick={() => setEditModal(null)}
+                                aria-label={t('common.cancel')}
                                 className="text-gray-400 hover:text-gray-700 text-xl leading-none px-1 cursor-pointer"
                             >
                                 ×
@@ -306,7 +306,7 @@ export default function AccountSettings() {
 
                         <form onSubmit={handleSaveName} className="p-6 flex flex-col gap-4">
                             <label>
-                                <span className="block text-gray-700 text-sm font-semibold mb-1">Imię</span>
+                                <span className="block text-gray-700 text-sm font-semibold mb-1">{t('account.firstName')}</span>
                                 <input
                                     type="text"
                                     value={formFirstName}
@@ -317,7 +317,7 @@ export default function AccountSettings() {
                             </label>
 
                             <label>
-                                <span className="block text-gray-700 text-sm font-semibold mb-1">Nazwisko</span>
+                                <span className="block text-gray-700 text-sm font-semibold mb-1">{t('account.lastName')}</span>
                                 <input
                                     type="text"
                                     value={formLastName}
@@ -335,13 +335,13 @@ export default function AccountSettings() {
                                     onClick={() => setEditModal(null)}
                                     className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
                                 >
-                                    Anuluj
+                                    {t('common.cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
                                 >
-                                    Zapisz
+                                    {t('common.save')}
                                 </button>
                             </div>
                         </form>
@@ -353,10 +353,11 @@ export default function AccountSettings() {
                 <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
                         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-                            <h2 className="text-lg font-bold text-gray-800">Edytuj datę urodzenia</h2>
+                            <h2 className="text-lg font-bold text-gray-800">{t('account.editDob')}</h2>
                             <button
                                 type="button"
                                 onClick={() => setEditModal(null)}
+                                aria-label={t('common.cancel')}
                                 className="text-gray-400 hover:text-gray-700 text-xl leading-none px-1 cursor-pointer"
                             >
                                 ×
@@ -365,7 +366,7 @@ export default function AccountSettings() {
 
                         <form onSubmit={handleSaveDob} className="p-6 flex flex-col gap-4">
                             <label>
-                                <span className="block text-gray-700 text-sm font-semibold mb-1">Data urodzenia</span>
+                                <span className="block text-gray-700 text-sm font-semibold mb-1">{t('account.dobLabel')}</span>
                                 <input
                                     type="date"
                                     value={formDateOfBirth}
@@ -383,13 +384,13 @@ export default function AccountSettings() {
                                     onClick={() => setEditModal(null)}
                                     className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
                                 >
-                                    Anuluj
+                                    {t('common.cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
                                 >
-                                    Zapisz
+                                    {t('common.save')}
                                 </button>
                             </div>
                         </form>
