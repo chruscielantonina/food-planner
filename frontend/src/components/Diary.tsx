@@ -93,6 +93,15 @@ export default function Diary() {
     const dateKey = toDateKey(selectedDate);
     const isToday = dateKey === toDateKey(new Date());
 
+    const fetchExclusions = async () => {
+        try {
+            const response = await axiosClient.get<UserExclusion[]>('/exclusions');
+            setExclusions(response.data);
+        } catch {
+            setExclusions([]);
+        }
+    };
+
     useEffect(() => {
         const fetchUserContext = async () => {
             const maybeOpenOnboarding = () => {
@@ -121,12 +130,7 @@ export default function Diary() {
                 setProfileLoaded(true);
             }
 
-            try {
-                const response = await axiosClient.get<UserExclusion[]>('/exclusions');
-                setExclusions(response.data);
-            } catch {
-                setExclusions([]);
-            }
+            await fetchExclusions();
         };
 
         fetchUserContext();
@@ -160,10 +164,11 @@ export default function Diary() {
         );
     }, [entries]);
 
-    const handleOnboardingComplete = (createdProfile: DietProfileSummary) => {
+    const handleOnboardingComplete = async (createdProfile: DietProfileSummary) => {
         sessionStorage.removeItem(ONBOARDING_SKIPPED_TOKEN_KEY);
         setProfile(createdProfile);
         setShowOnboarding(false);
+        await fetchExclusions();
     };
 
     const handleOnboardingSkip = () => {

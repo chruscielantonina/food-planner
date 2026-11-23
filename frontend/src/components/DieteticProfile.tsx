@@ -715,6 +715,19 @@ export default function DieteticProfile() {
                                 </div>
                             </div>
 
+                            <div className="pt-2 border-t border-gray-100 flex flex-col gap-2">
+                                <TagSelector
+                                    selectedTagIds={selectedExcludedTagIds}
+                                    onChange={handleExcludedTagsChange}
+                                    label="Twarde wykluczenia dietetyczne (opcjonalnie)"
+                                    variant="danger"
+                                />
+                                {exclusionError && <p className="text-red-500 text-xs">{exclusionError}</p>}
+                                {exclusionStatus && (
+                                    <p className="text-emerald-600 text-xs font-semibold">{exclusionStatus}</p>
+                                )}
+                            </div>
+
                             {modalError && <p className="text-red-500 text-sm">{modalError}</p>}
 
                             <div className="flex justify-end gap-2 pt-2">
