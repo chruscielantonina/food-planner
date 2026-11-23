@@ -1,58 +1,142 @@
-import { useState, useContext } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
-import { AuthContext } from '../context/AuthContext';
+
+interface UserResponse {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    dateOfBirth: string;
+}
+
+type EditModalType = 'name' | 'dob' | null;
 
 export default function AccountSettings() {
+    const { i18n } = useTranslation();
+
+    const [email, setEmail] = useState('');
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [dateOfBirth, setDateOfBirth] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+
+    const [editModal, setEditModal] = useState<EditModalType>(null);
+    const [formFirstName, setFormFirstName] = useState('');
+    const [formLastName, setFormLastName] = useState('');
+    const [formDateOfBirth, setFormDateOfBirth] = useState('');
 
     const [updateMsg, setUpdateMsg] = useState('');
     const [updateError, setUpdateError] = useState('');
 
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-    const [deleteError, setDeleteError] = useState('');
+    useEffect(() => {
+        const fetchMe = async () => {
+            try {
+                const response = await axiosClient.get<UserResponse>('/users/me');
+                const data = response.data;
+                setEmail(data.email ?? '');
+                setFirstName(data.firstName ?? '');
+                setLastName(data.lastName ?? '');
+                setDateOfBirth(data.dateOfBirth ?? '');
+            } catch {
+                setLoadError('Nie udało się pobrać danych konta.');
+            } finally {
+                setLoading(false);
+            }
+        };
 
-    const authContext = useContext(AuthContext);
-    const navigate = useNavigate();
+        fetchMe();
+    }, []);
 
-    const handleUpdate = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setUpdateMsg('');
+    const openNameModal = () => {
+        setFormFirstName(firstName);
+        setFormLastName(lastName);
         setUpdateError('');
+        setUpdateMsg('');
+        setEditModal('name');
+    };
+
+    const openDobModal = () => {
+        setFormDateOfBirth(dateOfBirth);
+        setUpdateError('');
+        setUpdateMsg('');
+        setEditModal('dob');
+    };
+
+    const handleSaveName = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setUpdateError('');
+        setUpdateMsg('');
+
+        const nextFirstName = formFirstName.trim();
+        const nextLastName = formLastName.trim();
+
+        try {
+            await axiosClient.put('/users/me', {
+                firstName: nextFirstName,
+                lastName: nextLastName,
+                dateOfBirth,
+            });
+            setFirstName(nextFirstName);
+            setLastName(nextLastName);
+            setEditModal(null);
+            setUpdateMsg('Imię i nazwisko zostały zaktualizowane.');
+        } catch {
+            setUpdateError('Nie udało się zaktualizować imienia i nazwiska.');
+        }
+    };
+
+    const handleSaveDob = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setUpdateError('');
+        setUpdateMsg('');
 
         try {
             await axiosClient.put('/users/me', {
                 firstName,
                 lastName,
-                dateOfBirth,
+                dateOfBirth: formDateOfBirth,
             });
-            setUpdateMsg('Dane konta zostały pomyślnie zaktualizowane!');
-            setFirstName('');
-            setLastName('');
-            setDateOfBirth('');
+            setDateOfBirth(formDateOfBirth);
+            setEditModal(null);
+            setUpdateMsg('Data urodzenia została zaktualizowana.');
         } catch {
-            setUpdateError('Nie udało się zaktualizować danych. Sprawdź poprawność formularza.');
+            setUpdateError('Nie udało się zaktualizować daty urodzenia.');
         }
     };
 
-    const handleDeleteAccount = async () => {
-        try {
-            await axiosClient.delete('/users/me');
-
-            if (authContext) {
-                authContext.logout();
-            }
-            navigate('/register');
-        } catch {
-            setDeleteError('Wystąpił błąd podczas usuwania konta.');
-            setShowDeleteConfirm(false);
-        }
+    const toggleLanguage = () => {
+        const nextLang = i18n.language.startsWith('pl') ? 'en' : 'pl';
+        i18n.changeLanguage(nextLang);
     };
+
+    const formatDate = (isoDate: string) => {
+        if (!isoDate) return 'Brak danych';
+        const [year, month, day] = isoDate.split('-').map(Number);
+        if (!year || !month || !day) return isoDate;
+        return new Intl.DateTimeFormat('pl-PL', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        }).format(new Date(year, month - 1, day));
+    };
+
+    const fullName =
+        firstName || lastName ? `${firstName} ${lastName}`.trim() : 'Brak danych';
+
+    const initials =
+        firstName && lastName
+            ? `${firstName[0]}${lastName[0]}`.toUpperCase()
+            : (email.split('@')[0]?.slice(0, 2).toUpperCase() || 'U');
+
+    const currentLanguageLabel = i18n.language.startsWith('pl')
+        ? 'polski (Polska)'
+        : 'English';
 
     return (
-        <div className="max-w-3xl mx-auto mt-10 p-6 flex flex-col gap-10">
+        <div className="max-w-2xl mx-auto mt-10 flex flex-col gap-5">
             <Link
                 to="/profile"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900 w-fit"
@@ -60,93 +144,258 @@ export default function AccountSettings() {
                 ← Wróć do Mojego Profilu
             </Link>
 
-            <div className="bg-white p-6 rounded-lg shadow-md border border-gray-100">
-                <h2 className="text-2xl font-bold text-emerald-600 mb-6">Ustawienia Konta</h2>
+            <h1 className="text-3xl font-bold text-gray-800">Moje dane</h1>
 
-                <form onSubmit={handleUpdate} className="flex flex-col gap-4">
-                    <div className="flex gap-4">
-                        <label className="flex-1">
-                            <span className="block text-gray-700 text-sm font-bold mb-1">Nowe imię</span>
-                            <input
-                                type="text"
-                                value={firstName}
-                                onChange={(e) => setFirstName(e.target.value)}
-                                className="w-full border p-2 rounded focus:outline-none focus:border-emerald-500"
-                                required
+            {loadError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-sm font-medium px-4 py-3 rounded-xl">
+                    {loadError}
+                </div>
+            )}
+
+            {updateMsg && (
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium px-4 py-3 rounded-xl">
+                    {updateMsg}
+                </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+                <div className="bg-white border border-gray-200 rounded-t-2xl rounded-b-md px-5 py-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        <svg
+                            className="w-5 h-5 text-gray-500 shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.8}
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M3 8a2 2 0 0 1 2-2h2.2l1.2-1.6A1 1 0 0 1 9.2 4h5.6a1 1 0 0 1 .8.4L16.8 6H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"
                             />
-                        </label>
-                        <label className="flex-1">
-                            <span className="block text-gray-700 text-sm font-bold mb-1">Nowe nazwisko</span>
-                            <input
-                                type="text"
-                                value={lastName}
-                                onChange={(e) => setLastName(e.target.value)}
-                                className="w-full border p-2 rounded focus:outline-none focus:border-emerald-500"
-                                required
-                            />
-                        </label>
-                    </div>
-
-                    <label>
-                        <span className="block text-gray-700 text-sm font-bold mb-1">Nowa data urodzenia</span>
-                        <input
-                            type="date"
-                            value={dateOfBirth}
-                            onChange={(e) => setDateOfBirth(e.target.value)}
-                            className="w-full border p-2 rounded focus:outline-none focus:border-emerald-500"
-                            required
-                        />
-                    </label>
-
-                    <button
-                        type="submit"
-                        className="mt-4 bg-emerald-600 text-white font-bold py-2 px-4 rounded hover:bg-emerald-700 w-48 transition"
-                    >
-                        Zaktualizuj dane
-                    </button>
-
-                    {updateError && <p className="text-red-500 text-sm">{updateError}</p>}
-                    {updateMsg && <p className="text-emerald-600 text-sm font-bold">{updateMsg}</p>}
-                </form>
-            </div>
-
-            <div className="bg-red-50 p-6 rounded-lg border border-red-200">
-                <h3 className="text-xl font-bold text-red-700 mb-2">Strefa Niebezpieczna</h3>
-                <p className="text-red-600 mb-4 text-sm">
-                    Usunięcie konta jest nieodwracalne. Tracisz wszystkie swoje dane, zapisane posiłki oraz profil dietetyczny.
-                </p>
-
-                {!showDeleteConfirm ? (
-                    <button
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="bg-red-600 text-white font-bold py-2 px-4 rounded hover:bg-red-700 transition"
-                    >
-                        Usuń moje konto
-                    </button>
-                ) : (
-                    <div className="bg-white p-4 rounded border border-red-300 flex flex-col gap-3">
-            <span className="font-bold text-red-700">
-              Czy na pewno chcesz usunąć konto? Tej operacji nie można cofnąć!
-            </span>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={handleDeleteAccount}
-                                className="bg-red-600 text-white font-bold py-2 px-4 rounded hover:bg-red-700 transition"
-                            >
-                                Tak, usuń bezpowrotnie
-                            </button>
-                            <button
-                                onClick={() => setShowDeleteConfirm(false)}
-                                className="bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded hover:bg-gray-300 transition"
-                            >
-                                Anuluj
-                            </button>
+                            <circle cx="12" cy="13" r="3.5" />
+                        </svg>
+                        <div>
+                            <p className="text-sm font-semibold text-gray-800">Zdjęcie profilowe</p>
+                            <p className="text-xs text-gray-500">Awatar generowany na podstawie inicjałów</p>
                         </div>
                     </div>
-                )}
+                    <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center shrink-0">
+                        {initials}
+                    </div>
+                </div>
 
-                {deleteError && <p className="text-red-600 text-sm mt-3 font-bold">{deleteError}</p>}
+                <button
+                    type="button"
+                    onClick={openNameModal}
+                    disabled={loading}
+                    className="w-full text-left bg-white border border-gray-200 rounded-md px-5 py-4 hover:bg-gray-50 hover:border-emerald-400 transition flex items-center justify-between gap-4 cursor-pointer disabled:opacity-60"
+                >
+                    <div className="flex items-center gap-4">
+                        <svg
+                            className="w-5 h-5 text-gray-500 shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.8}
+                            viewBox="0 0 24 24"
+                        >
+                            <rect x="4" y="3" width="16" height="18" rx="2" />
+                            <circle cx="12" cy="10" r="2.5" />
+                            <path strokeLinecap="round" d="M8 17c.8-2 2.2-3 4-3s3.2 1 4 3" />
+                        </svg>
+                        <div>
+                            <p className="text-sm font-semibold text-gray-800">Imię i nazwisko</p>
+                            <p className="text-sm text-gray-500">
+                                {loading ? 'Ładowanie...' : fullName}
+                            </p>
+                        </div>
+                    </div>
+                    <span className="text-gray-400 text-lg">›</span>
+                </button>
+
+                <div className="bg-white border border-gray-200 rounded-md px-5 py-4 flex items-center gap-4">
+                    <svg
+                        className="w-5 h-5 text-gray-500 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        viewBox="0 0 24 24"
+                    >
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m4 7 8 6 8-6" />
+                    </svg>
+                    <div>
+                        <p className="text-sm font-semibold text-gray-800">E-mail</p>
+                        <p className="text-sm text-gray-500">
+                            {loading ? 'Ładowanie...' : email || 'Brak adresu e-mail'}
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={openDobModal}
+                    disabled={loading}
+                    className="w-full text-left bg-white border border-gray-200 rounded-md px-5 py-4 hover:bg-gray-50 hover:border-emerald-400 transition flex items-center justify-between gap-4 cursor-pointer disabled:opacity-60"
+                >
+                    <div className="flex items-center gap-4">
+                        <svg
+                            className="w-5 h-5 text-gray-500 shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.8}
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M12 4v3M8 11h8a3 3 0 0 1 3 3v5H5v-5a3 3 0 0 1 3-3Z"
+                            />
+                            <path strokeLinecap="round" d="M5 15h14" />
+                        </svg>
+                        <div>
+                            <p className="text-sm font-semibold text-gray-800">Data urodzenia</p>
+                            <p className="text-sm text-gray-500">
+                                {loading ? 'Ładowanie...' : formatDate(dateOfBirth)}
+                            </p>
+                        </div>
+                    </div>
+                    <span className="text-gray-400 text-lg">›</span>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={toggleLanguage}
+                    className="w-full text-left bg-white border border-gray-200 rounded-t-md rounded-b-2xl px-5 py-4 hover:bg-gray-50 hover:border-emerald-400 transition flex items-center justify-between gap-4 cursor-pointer"
+                >
+                    <div className="flex items-center gap-4">
+                        <svg
+                            className="w-5 h-5 text-gray-500 shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.8}
+                            viewBox="0 0 24 24"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+                        </svg>
+                        <div>
+                            <p className="text-sm font-semibold text-gray-800">Język</p>
+                            <p className="text-sm text-gray-500">{currentLanguageLabel}</p>
+                        </div>
+                    </div>
+                    <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+            Zmień
+          </span>
+                </button>
             </div>
+
+            {editModal === 'name' && (
+                <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                            <h2 className="text-lg font-bold text-gray-800">Edytuj imię i nazwisko</h2>
+                            <button
+                                type="button"
+                                onClick={() => setEditModal(null)}
+                                className="text-gray-400 hover:text-gray-700 text-xl leading-none px-1 cursor-pointer"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSaveName} className="p-6 flex flex-col gap-4">
+                            <label>
+                                <span className="block text-gray-700 text-sm font-semibold mb-1">Imię</span>
+                                <input
+                                    type="text"
+                                    value={formFirstName}
+                                    onChange={(e) => setFormFirstName(e.target.value)}
+                                    className="w-full border border-gray-300 p-2.5 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                <span className="block text-gray-700 text-sm font-semibold mb-1">Nazwisko</span>
+                                <input
+                                    type="text"
+                                    value={formLastName}
+                                    onChange={(e) => setFormLastName(e.target.value)}
+                                    className="w-full border border-gray-300 p-2.5 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                    required
+                                />
+                            </label>
+
+                            {updateError && <p className="text-red-500 text-sm">{updateError}</p>}
+
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setEditModal(null)}
+                                    className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
+                                >
+                                    Anuluj
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
+                                >
+                                    Zapisz
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {editModal === 'dob' && (
+                <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                            <h2 className="text-lg font-bold text-gray-800">Edytuj datę urodzenia</h2>
+                            <button
+                                type="button"
+                                onClick={() => setEditModal(null)}
+                                className="text-gray-400 hover:text-gray-700 text-xl leading-none px-1 cursor-pointer"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSaveDob} className="p-6 flex flex-col gap-4">
+                            <label>
+                                <span className="block text-gray-700 text-sm font-semibold mb-1">Data urodzenia</span>
+                                <input
+                                    type="date"
+                                    value={formDateOfBirth}
+                                    onChange={(e) => setFormDateOfBirth(e.target.value)}
+                                    className="w-full border border-gray-300 p-2.5 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                    required
+                                />
+                            </label>
+
+                            {updateError && <p className="text-red-500 text-sm">{updateError}</p>}
+
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setEditModal(null)}
+                                    className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
+                                >
+                                    Anuluj
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
+                                >
+                                    Zapisz
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
