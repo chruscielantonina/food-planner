@@ -1,5 +1,6 @@
 package com.chrus.foodplanner.controller;
 
+import com.chrus.foodplanner.dto.UserResponse;
 import com.chrus.foodplanner.dto.UserUpdateRequest;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.service.UserService;
@@ -26,11 +27,17 @@ public class UserController {
      * Returns basic information about the currently authenticated user.
      *
      * @param currentUser the currently logged-in user, injected by Spring Security
-     * @return a simple string containing the user's email and ID
+     * @return a simple string containing the user's data
      */
     @GetMapping("/me")
-    public String me(@AuthenticationPrincipal User currentUser) {
-        return "Logged in as: " + currentUser.getEmail() + " (id: " + currentUser.getId() + ")";
+    public ResponseEntity<UserResponse> me(@AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(new UserResponse(
+                currentUser.getId(),
+                currentUser.getEmail(),
+                currentUser.getFirstName(),
+                currentUser.getLastName(),
+                currentUser.getDateOfBirth()
+        ));
     }
 
     /**
