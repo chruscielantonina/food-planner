@@ -23,18 +23,17 @@ export default function Layout() {
                     <Link to="/" className="text-xl font-bold flex items-center gap-2 hover:text-emerald-100 transition">
                         <span>🥗</span> FoodPlanner
                     </Link>
-                    <div className="flex gap-4">
-                        <Link to="/meals" className="hover:text-emerald-200 transition">{t('nav.meals')}</Link>
-                        <Link to="/ingredients" className="hover:text-emerald-200 transition">{t('nav.ingredients')}</Link>
-                        <Link to="/tags" className="hover:text-emerald-200 transition">{t('nav.tags')}</Link>
 
-                        {authContext?.isAuthenticated && (
-                            <>
-                                <Link to="/profile" className="hover:text-emerald-200 transition font-semibold">{t('nav.profile')}</Link>
-                                <Link to="/settings" className="hover:text-emerald-200 transition font-semibold">{t('nav.settings')}</Link>
-                            </>
-                        )}
-                    </div>
+                    {authContext?.isAuthenticated && (
+                        <div className="flex gap-4">
+                            <Link to="/" className="hover:text-emerald-200 transition font-semibold">{t('nav.diary')}</Link>
+                            <Link to="/meals" className="hover:text-emerald-200 transition">{t('nav.meals')}</Link>
+                            <Link to="/ingredients" className="hover:text-emerald-200 transition">{t('nav.ingredients')}</Link>
+                            <Link to="/tags" className="hover:text-emerald-200 transition">{t('nav.tags')}</Link>
+                            <Link to="/profile" className="hover:text-emerald-200 transition font-semibold">{t('nav.profile')}</Link>
+                            <Link to="/settings" className="hover:text-emerald-200 transition font-semibold">{t('nav.settings')}</Link>
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-4">

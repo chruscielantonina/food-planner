@@ -1,0 +1,403 @@
+import { useState, useEffect, useMemo } from 'react';
+import axiosClient from '../api/axiosClient';
+import type {
+    CatalogIngredient,
+    CatalogMeal,
+    CatalogTag,
+    DiaryEntry,
+    EntrySourceType,
+    MealType,
+    UserExclusion,
+} from '../types/diary';
+
+interface AddEntryModalProps {
+    mealType: MealType;
+    mealLabel: string;
+    exclusions: UserExclusion[];
+    onClose: () => void;
+    onAdd: (entry: Omit<DiaryEntry, 'id'>) => void;
+}
+
+function normalizeTags(rawTags: unknown): CatalogTag[] {
+    if (!Array.isArray(rawTags)) return [];
+    return rawTags
+        .filter((t): t is { id: string; name: string } => Boolean(t && t.id && t.name))
+        .map((t) => ({ id: String(t.id), name: String(t.name) }));
+}
+
+function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
+    const rawIngredients = Array.isArray(raw.ingredients) ? raw.ingredients : [];
+    const ingredientIds = rawIngredients
+        .map((ing: Record<string, unknown>) =>
+            String(ing.ingredientId ?? ing.id ?? '')
+        )
+        .filter(Boolean);
+
+    return {
+        id: String(raw.id),
+        name: String(raw.name ?? ''),
+        calories: Number(raw.totalCalories ?? raw.calories ?? raw.kcal ?? 0),
+        protein: Number(raw.totalProtein ?? raw.protein ?? 0),
+        fat: Number(raw.totalFat ?? raw.fat ?? 0),
+        carbs: Number(raw.totalCarbs ?? raw.carbs ?? 0),
+        tags: normalizeTags(raw.tags),
+        ingredientIds,
+    };
+}
+
+function normalizeIngredient(raw: Record<string, unknown>): CatalogIngredient {
+    return {
+        id: String(raw.id),
+        name: String(raw.name ?? ''),
+        calories: Number(raw.calories ?? raw.caloriesPer100g ?? raw.kcal ?? 0),
+        protein: Number(raw.protein ?? raw.proteinPer100g ?? 0),
+        fat: Number(raw.fat ?? raw.fatPer100g ?? 0),
+        carbs: Number(raw.carbs ?? raw.carbsPer100g ?? 0),
+        tags: normalizeTags(raw.tags),
+    };
+}
+
+export default function AddEntryModal({
+                                          mealType,
+                                          mealLabel,
+                                          exclusions,
+                                          onClose,
+                                          onAdd,
+                                      }: AddEntryModalProps) {
+    const [activeTab, setActiveTab] = useState<EntrySourceType>('MEAL');
+    const [search, setSearch] = useState('');
+    const [meals, setMeals] = useState<CatalogMeal[]>([]);
+    const [ingredients, setIngredients] = useState<CatalogIngredient[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+
+    const [selectedMeal, setSelectedMeal] = useState<CatalogMeal | null>(null);
+    const [selectedIngredient, setSelectedIngredient] = useState<CatalogIngredient | null>(null);
+    const [quantity, setQuantity] = useState('1');
+
+    useEffect(() => {
+        const fetchCatalog = async () => {
+            setLoading(true);
+            setLoadError('');
+            try {
+                const [mealsRes, ingredientsRes] = await Promise.allSettled([
+                    axiosClient.get<Record<string, unknown>[]>('/meals'),
+                    axiosClient.get<Record<string, unknown>[]>('/ingredients'),
+                ]);
+
+                if (mealsRes.status === 'fulfilled' && Array.isArray(mealsRes.value.data)) {
+                    setMeals(mealsRes.value.data.map(normalizeMeal));
+                }
+                if (ingredientsRes.status === 'fulfilled' && Array.isArray(ingredientsRes.value.data)) {
+                    setIngredients(ingredientsRes.value.data.map(normalizeIngredient));
+                }
+                if (mealsRes.status === 'rejected' && ingredientsRes.status === 'rejected') {
+                    setLoadError('Nie udało się pobrać listy posiłków ani składników.');
+                }
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchCatalog();
+    }, []);
+
+    const excludedTagIds = useMemo(
+        () => new Set(exclusions.map((e) => e.tagId).filter((id): id is string => Boolean(id))),
+        [exclusions]
+    );
+
+    const excludedIngredientIds = useMemo(
+        () =>
+            new Set(
+                exclusions.map((e) => e.ingredientId).filter((id): id is string => Boolean(id))
+            ),
+        [exclusions]
+    );
+
+    const getExclusionWarnings = (item: CatalogMeal | CatalogIngredient, type: EntrySourceType) => {
+        const warnings: string[] = [];
+
+        for (const tag of item.tags) {
+            if (excludedTagIds.has(tag.id)) {
+                warnings.push(`wykluczony tag: ${tag.name}`);
+            }
+        }
+
+        if (type === 'INGREDIENT' && excludedIngredientIds.has(item.id)) {
+            warnings.push(`wykluczony składnik: ${item.name}`);
+        }
+
+        if (type === 'MEAL') {
+            const meal = item as CatalogMeal;
+            for (const ingId of meal.ingredientIds) {
+                if (excludedIngredientIds.has(ingId)) {
+                    const match = exclusions.find((e) => e.ingredientId === ingId);
+                    warnings.push(`wykluczony składnik: ${match?.ingredientName ?? ingId}`);
+                }
+            }
+        }
+
+        return warnings;
+    };
+
+    const handleTabChange = (tab: EntrySourceType) => {
+        setActiveTab(tab);
+        setSelectedMeal(null);
+        setSelectedIngredient(null);
+        setQuantity(tab === 'MEAL' ? '1' : '100');
+    };
+
+    const handleSelectMeal = (meal: CatalogMeal) => {
+        setSelectedMeal(meal);
+        setSelectedIngredient(null);
+        setQuantity('1');
+    };
+
+    const handleSelectIngredient = (ingredient: CatalogIngredient) => {
+        setSelectedIngredient(ingredient);
+        setSelectedMeal(null);
+        setQuantity('100');
+    };
+
+    const filteredMeals = meals.filter((m) =>
+        m.name.toLowerCase().includes(search.toLowerCase())
+    );
+
+    const filteredIngredients = ingredients.filter((i) =>
+        i.name.toLowerCase().includes(search.toLowerCase())
+    );
+
+    const activeItem = activeTab === 'MEAL' ? selectedMeal : selectedIngredient;
+    const activeWarnings = activeItem ? getExclusionWarnings(activeItem, activeTab) : [];
+    const parsedQty = parseFloat(quantity);
+    const baseQty = activeTab === 'MEAL' ? 1 : 100;
+    const factor = !Number.isNaN(parsedQty) && parsedQty > 0 ? parsedQty / baseQty : 0;
+
+    const handleConfirm = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!activeItem || Number.isNaN(parsedQty) || parsedQty <= 0) return;
+
+        onAdd({
+            mealType,
+            sourceType: activeTab,
+            sourceId: activeItem.id,
+            name: activeItem.name,
+            quantity: parsedQty,
+            unit: activeTab === 'MEAL' ? 'porcja' : 'g',
+            baseQuantity: baseQty,
+            baseCalories: activeItem.calories,
+            baseProtein: activeItem.protein,
+            baseFat: activeItem.fat,
+            baseCarbs: activeItem.carbs,
+            calories: Math.round(activeItem.calories * factor),
+            protein: Math.round(activeItem.protein * factor * 10) / 10,
+            fat: Math.round(activeItem.fat * factor * 10) / 10,
+            carbs: Math.round(activeItem.carbs * factor * 10) / 10,
+        });
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+                <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-gray-800">Dodaj do: {mealLabel}</h3>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2"
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <div className="px-5 pt-4 flex flex-col gap-3">
+                    <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-lg">
+                        <button
+                            type="button"
+                            onClick={() => handleTabChange('MEAL')}
+                            className={`py-2 rounded-md text-sm font-semibold transition ${
+                                activeTab === 'MEAL'
+                                    ? 'bg-white text-emerald-700 shadow-sm'
+                                    : 'text-gray-600 hover:text-gray-800'
+                            }`}
+                        >
+                            Posiłki ({meals.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTabChange('INGREDIENT')}
+                            className={`py-2 rounded-md text-sm font-semibold transition ${
+                                activeTab === 'INGREDIENT'
+                                    ? 'bg-white text-emerald-700 shadow-sm'
+                                    : 'text-gray-600 hover:text-gray-800'
+                            }`}
+                        >
+                            Składniki ({ingredients.length})
+                        </button>
+                    </div>
+
+                    <input
+                        type="text"
+                        placeholder={
+                            activeTab === 'MEAL' ? 'Szukaj posiłku...' : 'Szukaj składnika...'
+                        }
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                    />
+                </div>
+
+                <div className="flex-1 overflow-y-auto px-5 py-3">
+                    {loading && <p className="text-sm text-gray-500 text-center py-6">Ładowanie...</p>}
+                    {loadError && <p className="text-sm text-red-500 text-center py-6">{loadError}</p>}
+
+                    {!loading && !loadError && activeTab === 'MEAL' && (
+                        <div className="flex flex-col gap-2">
+                            {filteredMeals.length === 0 ? (
+                                <p className="text-sm text-gray-400 text-center py-6">Brak pasujących posiłków.</p>
+                            ) : (
+                                filteredMeals.map((meal) => {
+                                    const warnings = getExclusionWarnings(meal, 'MEAL');
+                                    const isSelected = selectedMeal?.id === meal.id;
+                                    return (
+                                        <button
+                                            key={meal.id}
+                                            type="button"
+                                            onClick={() => handleSelectMeal(meal)}
+                                            className={`w-full text-left p-3 rounded-lg border transition flex items-center justify-between gap-3 ${
+                                                isSelected
+                                                    ? 'border-emerald-600 bg-emerald-50'
+                                                    : 'border-gray-200 hover:border-emerald-400'
+                                            }`}
+                                        >
+                                            <div>
+                                                <div className="font-medium text-gray-800 flex items-center gap-2">
+                                                    <span>{meal.name}</span>
+                                                    {warnings.length > 0 && (
+                                                        <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
+                              Wykluczenie
+                            </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-xs text-gray-500 mt-0.5">
+                                                    B: {meal.protein}g · T: {meal.fat}g · W: {meal.carbs}g
+                                                </div>
+                                            </div>
+                                            <span className="text-sm font-bold text-emerald-700 whitespace-nowrap">
+                        {Math.round(meal.calories)} kcal
+                      </span>
+                                        </button>
+                                    );
+                                })
+                            )}
+                        </div>
+                    )}
+
+                    {!loading && !loadError && activeTab === 'INGREDIENT' && (
+                        <div className="flex flex-col gap-2">
+                            {filteredIngredients.length === 0 ? (
+                                <p className="text-sm text-gray-400 text-center py-6">
+                                    Brak pasujących składników.
+                                </p>
+                            ) : (
+                                filteredIngredients.map((ingredient) => {
+                                    const warnings = getExclusionWarnings(ingredient, 'INGREDIENT');
+                                    const isSelected = selectedIngredient?.id === ingredient.id;
+                                    return (
+                                        <button
+                                            key={ingredient.id}
+                                            type="button"
+                                            onClick={() => handleSelectIngredient(ingredient)}
+                                            className={`w-full text-left p-3 rounded-lg border transition flex items-center justify-between gap-3 ${
+                                                isSelected
+                                                    ? 'border-emerald-600 bg-emerald-50'
+                                                    : 'border-gray-200 hover:border-emerald-400'
+                                            }`}
+                                        >
+                                            <div>
+                                                <div className="font-medium text-gray-800 flex items-center gap-2">
+                                                    <span>{ingredient.name}</span>
+                                                    {warnings.length > 0 && (
+                                                        <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
+                              Wykluczenie
+                            </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-xs text-gray-500 mt-0.5">
+                                                    na 100 g · B: {ingredient.protein}g · T: {ingredient.fat}g · W:{' '}
+                                                    {ingredient.carbs}g
+                                                </div>
+                                            </div>
+                                            <span className="text-sm font-bold text-emerald-700 whitespace-nowrap">
+                        {Math.round(ingredient.calories)} kcal
+                      </span>
+                                        </button>
+                                    );
+                                })
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {activeItem && (
+                    <form
+                        onSubmit={handleConfirm}
+                        className="px-5 py-4 border-t border-gray-200 bg-gray-50 flex flex-col gap-3"
+                    >
+                        {activeWarnings.length > 0 && (
+                            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+                                <span className="font-bold">Uwaga — narusza Twoje wykluczenia: </span>
+                                {activeWarnings.join(', ')}.
+                            </div>
+                        )}
+
+                        <div className="flex items-end gap-3">
+                            <label className="flex-1">
+                <span className="block text-xs font-bold text-gray-600 mb-1">
+                  {activeTab === 'MEAL' ? 'Liczba porcji' : 'Ilość (g)'}
+                </span>
+                                <input
+                                    type="number"
+                                    step={activeTab === 'MEAL' ? '0.5' : '1'}
+                                    min={activeTab === 'MEAL' ? '0.1' : '1'}
+                                    value={quantity}
+                                    onChange={(e) => setQuantity(e.target.value)}
+                                    className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                    required
+                                />
+                            </label>
+
+                            <div className="text-right text-xs text-gray-600 pb-2">
+                                <div className="font-bold text-base text-emerald-700">
+                                    {Math.round(activeItem.calories * factor)} kcal
+                                </div>
+                                <div>
+                                    B {Math.round(activeItem.protein * factor)}g · T{' '}
+                                    {Math.round(activeItem.fat * factor)}g · W{' '}
+                                    {Math.round(activeItem.carbs * factor)}g
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition"
+                            >
+                                Anuluj
+                            </button>
+                            <button
+                                type="submit"
+                                className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition"
+                            >
+                                Dodaj do dziennika
+                            </button>
+                        </div>
+                    </form>
+                )}
+            </div>
+        </div>
+    );
+}

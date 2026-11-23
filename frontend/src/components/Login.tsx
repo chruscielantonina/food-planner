@@ -29,7 +29,7 @@ export default function Login() {
                 authContext.login(token, role);
             }
 
-            navigate('/meals');
+            navigate('/');
         } catch (err) {
             if (axios.isAxiosError(err)) {
                 if (!err.response) {
