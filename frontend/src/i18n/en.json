@@ -171,5 +171,35 @@
     "exclusionAddError": "Failed to add the exclusion.",
     "exclusionRemoveError": "Failed to remove the exclusion.",
     "done": "Done"
+  },
+  "myProfile": {
+    "title": "My Profile",
+    "accountTitle": "My details",
+    "accountDescription": "First name, last name, e-mail, date of birth and language",
+    "dietTitle": "Dietary profile",
+    "dietDescription": "Calorie requirements, macros and exclusions",
+    "deleteTitle": "Delete account",
+    "deleteDescription": "Permanently delete your account along with all saved data and your dietary profile",
+    "confirmTitle": "Are you sure you want to delete your account?",
+    "confirmDescription": "This action cannot be undone. You will lose all your data, meals and dietary profile.",
+    "confirmYes": "Yes, delete permanently",
+    "deleteError": "An error occurred while deleting your account."
+  },
+  "targets": {
+    "title": "Nutrition targets",
+    "updated": "Updated: {{date}}",
+    "loading": "Loading your calculated requirements...",
+    "loadError": "Failed to load nutrition targets.",
+    "emptyTitle": "No calculated requirements",
+    "emptyHint": "Complete your details in the dietary profile to calculate your daily calorie and macro targets.",
+    "goToProfile": "Go to dietary profile",
+    "dailyRequirement": "Daily requirement",
+    "protein": "Protein",
+    "fat": "Fat",
+    "carbohydrates": "Carbohydrates",
+    "energyPercent": "{{percent}}% of energy",
+    "vitaminsTitle": "Daily vitamin targets",
+    "vitamin": "Vitamin {{name}}",
+    "editProfile": "Edit dietary profile details →"
   }
 }

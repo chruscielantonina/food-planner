@@ -171,5 +171,35 @@
     "exclusionAddError": "Nie udało się dodać wykluczenia.",
     "exclusionRemoveError": "Nie udało się usunąć wykluczenia.",
     "done": "Gotowe"
+  },
+  "myProfile": {
+    "title": "Mój Profil",
+    "accountTitle": "Moje dane",
+    "accountDescription": "Imię, nazwisko, e-mail, data urodzenia oraz język",
+    "dietTitle": "Profil dietetyczny",
+    "dietDescription": "Zapotrzebowanie kaloryczne, makroskładniki i wykluczenia",
+    "deleteTitle": "Usuń konto",
+    "deleteDescription": "Trwale usuń konto oraz wszystkie zapisane dane i profil dietetyczny",
+    "confirmTitle": "Czy na pewno chcesz usunąć konto?",
+    "confirmDescription": "Tej operacji nie można cofnąć. Stracisz wszystkie swoje dane, posiłki i profil dietetyczny.",
+    "confirmYes": "Tak, usuń bezpowrotnie",
+    "deleteError": "Wystąpił błąd podczas usuwania konta."
+  },
+  "targets": {
+    "title": "Cele żywieniowe",
+    "updated": "Aktualizacja: {{date}}",
+    "loading": "Ładowanie wyliczonego zapotrzebowania...",
+    "loadError": "Nie udało się pobrać celów żywieniowych.",
+    "emptyTitle": "Brak wyliczonego zapotrzebowania",
+    "emptyHint": "Uzupełnij swoje parametry w profilu dietetycznym, aby obliczyć dzienne cele kaloryczne i makroskładniki.",
+    "goToProfile": "Przejdź do profilu dietetycznego",
+    "dailyRequirement": "Dzienne zapotrzebowanie",
+    "protein": "Białko",
+    "fat": "Tłuszcze",
+    "carbohydrates": "Węglowodany",
+    "energyPercent": "{{percent}}% energii",
+    "vitaminsTitle": "Dzienne cele witaminowe",
+    "vitamin": "Witamina {{name}}",
+    "editProfile": "Edytuj parametry profilu dietetycznego →"
   }
 }
