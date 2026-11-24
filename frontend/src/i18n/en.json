@@ -243,5 +243,31 @@
     "errorInvalid": "Registration failed. Make sure the data is correct.",
     "errorNetwork": "Cannot connect to the server. Please try again later.",
     "errorServer": "A server error occurred. Please try again later."
+  },
+  "tags": {
+    "title": "Tags",
+    "newPlaceholder": "New tag name (2–30 characters)",
+    "add": "Add tag",
+    "filterPlaceholder": "Filter available tags...",
+    "empty": "No tags to display.",
+    "loadError": "Failed to load tags.",
+    "created": "Tag has been added.",
+    "createError": "Failed to add the tag. Check the name length (2–30 characters) or whether the tag already exists.",
+    "updated": "Tag has been updated.",
+    "updateError": "Failed to update the tag.",
+    "deleted": "Tag has been deleted.",
+    "deleteError": "Failed to delete the tag.",
+    "confirmDelete": "Delete?",
+    "yes": "Yes",
+    "no": "No",
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "tagSelector": {
+    "defaultLabel": "Select tags",
+    "searchPlaceholder": "Search tags...",
+    "loading": "Loading tags...",
+    "loadError": "Failed to load the tag list.",
+    "empty": "No matching tags."
   }
 }

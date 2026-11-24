@@ -243,5 +243,31 @@
     "errorInvalid": "Błąd rejestracji. Upewnij się, że dane są poprawne.",
     "errorNetwork": "Nie można połączyć się z serwerem. Spróbuj ponownie później.",
     "errorServer": "Wystąpił błąd serwera. Spróbuj ponownie później."
+  },
+  "tags": {
+    "title": "Tagi",
+    "newPlaceholder": "Nazwa nowego tagu (2–30 znaków)",
+    "add": "Dodaj tag",
+    "filterPlaceholder": "Filtruj dostępne tagi...",
+    "empty": "Brak tagów do wyświetlenia.",
+    "loadError": "Nie udało się pobrać tagów.",
+    "created": "Tag został dodany.",
+    "createError": "Nie udało się dodać tagu. Sprawdź długość nazwy (2–30 znaków) lub czy tag już nie istnieje.",
+    "updated": "Tag został zaktualizowany.",
+    "updateError": "Nie udało się zaktualizować tagu.",
+    "deleted": "Tag został usunięty.",
+    "deleteError": "Nie udało się usunąć tagu.",
+    "confirmDelete": "Usunąć?",
+    "yes": "Tak",
+    "no": "Nie",
+    "edit": "Edytuj",
+    "delete": "Usuń"
+  },
+  "tagSelector": {
+    "defaultLabel": "Wybierz tagi",
+    "searchPlaceholder": "Szukaj tagu...",
+    "loading": "Ładowanie tagów...",
+    "loadError": "Nie udało się pobrać listy tagów.",
+    "empty": "Brak pasujących tagów."
   }
 }

@@ -1,9 +1,11 @@
 import { useState, useEffect, useContext } from 'react';
+import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { AuthContext } from '../context/AuthContext';
 import type { Tag } from './TagSelector';
 
 export default function Tags() {
+    const { t } = useTranslation();
     const authContext = useContext(AuthContext);
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
@@ -22,7 +24,7 @@ export default function Tags() {
             const response = await axiosClient.get<Tag[]>('/tags');
             setTags(response.data);
         } catch {
-            setError('Nie udało się pobrać tagów.');
+            setError(t('tags.loadError'));
         }
     };
 
@@ -38,10 +40,10 @@ export default function Tags() {
         try {
             await axiosClient.post('/tags', { name: newTagName.trim() });
             setNewTagName('');
-            setSuccessMsg('Tag został dodany.');
+            setSuccessMsg(t('tags.created'));
             await fetchTags();
         } catch {
-            setError('Nie udało się dodać tagu. Sprawdź długość nazwy (2–30 znaków) lub czy tag już nie istnieje.');
+            setError(t('tags.createError'));
         }
     };
 
@@ -61,10 +63,10 @@ export default function Tags() {
             await axiosClient.put(`/tags/${id}`, { name: editingName.trim() });
             setEditingId(null);
             setEditingName('');
-            setSuccessMsg('Tag został zaktualizowany.');
+            setSuccessMsg(t('tags.updated'));
             await fetchTags();
         } catch {
-            setError('Nie udało się zaktualizować tagu.');
+            setError(t('tags.updateError'));
         }
     };
 
@@ -75,10 +77,10 @@ export default function Tags() {
         try {
             await axiosClient.delete(`/tags/${id}`);
             setDeletingId(null);
-            setSuccessMsg('Tag został usunięty.');
+            setSuccessMsg(t('tags.deleted'));
             await fetchTags();
         } catch {
-            setError('Nie udało się usunąć tagu.');
+            setError(t('tags.deleteError'));
         }
     };
 
@@ -88,12 +90,12 @@ export default function Tags() {
 
     return (
         <div className="max-w-3xl mx-auto mt-10 p-6 bg-white rounded-lg shadow-md flex flex-col gap-6">
-            <h2 className="text-2xl font-bold text-emerald-600">Tagi</h2>
+            <h2 className="text-2xl font-bold text-emerald-600">{t('tags.title')}</h2>
 
             <form onSubmit={handleCreate} className="flex gap-3">
                 <input
                     type="text"
-                    placeholder="Nazwa nowego tagu (2–30 znaków)"
+                    placeholder={t('tags.newPlaceholder')}
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
                     minLength={2}
@@ -105,7 +107,7 @@ export default function Tags() {
                     type="submit"
                     className="bg-emerald-600 text-white font-bold px-5 py-2 rounded hover:bg-emerald-700 transition"
                 >
-                    Dodaj tag
+                    {t('tags.add')}
                 </button>
             </form>
 
@@ -114,7 +116,7 @@ export default function Tags() {
 
             <input
                 type="text"
-                placeholder="Filtruj dostępne tagi..."
+                placeholder={t('tags.filterPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
@@ -122,7 +124,7 @@ export default function Tags() {
 
             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
                 {filteredTags.length === 0 ? (
-                    <p className="p-4 text-gray-500 text-sm text-center">Brak tagów do wyświetlenia.</p>
+                    <p className="p-4 text-gray-500 text-sm text-center">{t('tags.empty')}</p>
                 ) : (
                     filteredTags.map((tag) => (
                         <div
@@ -144,14 +146,14 @@ export default function Tags() {
                                         onClick={() => handleUpdate(tag.id)}
                                         className="bg-emerald-600 text-white text-sm px-3 py-1.5 rounded hover:bg-emerald-700 transition"
                                     >
-                                        Zapisz
+                                        {t('common.save')}
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setEditingId(null)}
                                         className="bg-gray-200 text-gray-700 text-sm px-3 py-1.5 rounded hover:bg-gray-300 transition"
                                     >
-                                        Anuluj
+                                        {t('common.cancel')}
                                     </button>
                                 </div>
                             ) : (
@@ -162,20 +164,22 @@ export default function Tags() {
                                         <div className="flex items-center gap-2">
                                             {deletingId === tag.id ? (
                                                 <>
-                                                    <span className="text-xs text-red-600 font-semibold">Usunąć?</span>
+                                                    <span className="text-xs text-red-600 font-semibold">
+                                                        {t('tags.confirmDelete')}
+                                                    </span>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDelete(tag.id)}
                                                         className="bg-red-600 text-white text-sm px-3 py-1 rounded hover:bg-red-700 transition"
                                                     >
-                                                        Tak
+                                                        {t('tags.yes')}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setDeletingId(null)}
                                                         className="bg-gray-200 text-gray-700 text-sm px-3 py-1 rounded hover:bg-gray-300 transition"
                                                     >
-                                                        Nie
+                                                        {t('tags.no')}
                                                     </button>
                                                 </>
                                             ) : (
@@ -185,14 +189,14 @@ export default function Tags() {
                                                         onClick={() => startEditing(tag)}
                                                         className="text-sm text-emerald-700 hover:underline font-medium"
                                                     >
-                                                        Edytuj
+                                                        {t('tags.edit')}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setDeletingId(tag.id)}
                                                         className="text-sm text-red-600 hover:underline font-medium"
                                                     >
-                                                        Usuń
+                                                        {t('tags.delete')}
                                                     </button>
                                                 </>
                                             )}
