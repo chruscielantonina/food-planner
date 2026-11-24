@@ -17,6 +17,7 @@ import java.util.UUID;
 public class MealResponse {
     private UUID id;
     private String name;
+    private int defaultServings;
     private UUID parentMealId;
 
     private UUID leadingIngredientId;

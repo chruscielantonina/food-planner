@@ -43,6 +43,11 @@ public class MealService {
     public MealResponse createMeal(MealRequest request, User currentUser) {
         Meal meal = new Meal();
         meal.setName(request.getName());
+        meal.setDefaultServings(
+                request.getDefaultServings() != null && request.getDefaultServings() > 0
+                        ? request.getDefaultServings()
+                        : 1
+        );
         meal.setUser(currentUser);
         boolean isAdmin = currentUser.getRole().name().equals("ADMIN");
         meal.setPublic(isAdmin);
@@ -87,6 +92,7 @@ public class MealService {
         return MealResponse.builder()
                 .id(meal.getId())
                 .name(meal.getName())
+                .defaultServings(meal.getDefaultServings())
                 .parentMealId(meal.getParentMeal() != null ? meal.getParentMeal().getId() : null)
                 .leadingIngredientId(meal.getLeadingIngredient() != null ? meal.getLeadingIngredient().getId() : null)
                 .leadingIngredientName(meal.getLeadingIngredient() != null ? meal.getLeadingIngredient().getName() : null)
@@ -124,6 +130,10 @@ public class MealService {
         }
 
         meal.setName(request.getName());
+
+        if (request.getDefaultServings() != null && request.getDefaultServings() > 0) {
+            meal.setDefaultServings(request.getDefaultServings());
+        }
 
         if (request.getParentMealId() != null) {
             meal.setParentMeal(mealRepository.getReferenceById(request.getParentMealId()));
@@ -297,6 +307,7 @@ public class MealService {
 
         Meal clonedMeal = new Meal();
         clonedMeal.setName(baseMeal.getName() + " (variant)");
+        clonedMeal.setDefaultServings(baseMeal.getDefaultServings());
         clonedMeal.setUser(currentUser);
         clonedMeal.setPublic(false);
         clonedMeal.setCreatedAt(java.time.LocalDateTime.now());

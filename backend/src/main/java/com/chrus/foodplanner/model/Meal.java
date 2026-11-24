@@ -41,6 +41,9 @@ public class Meal {
     @Column(name = "is_public", nullable = false)
     private boolean isPublic = false;
 
+    @Column(name = "default_servings", nullable = false)
+    private int defaultServings = 1;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
