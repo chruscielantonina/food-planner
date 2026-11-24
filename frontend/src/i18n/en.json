@@ -201,5 +201,47 @@
     "vitaminsTitle": "Daily vitamin targets",
     "vitamin": "Vitamin {{name}}",
     "editProfile": "Edit dietary profile details →"
+  },
+  "onboarding": {
+    "step": "Step {{step}} of 4",
+    "skip": "Skip",
+    "step1Title": "Basic details",
+    "step2Title": "Goal and lifestyle",
+    "step3Title": "Your meals",
+    "step4Title": "Dietary exclusions",
+    "intro": "Fill in a few details and we will automatically calculate your daily calorie requirement and macros. You can also do this later in your profile settings.",
+    "heightPlaceholder": "e.g. 168",
+    "weightPlaceholder": "e.g. 62.5",
+    "goalDesc": {
+      "LOSE_WEIGHT": "Gradual weight loss in a calorie deficit",
+      "MAINTAIN": "A balanced diet matched to your requirements",
+      "GAIN_WEIGHT": "A calorie surplus that supports muscle gain"
+    },
+    "dailyActivity": "Daily activity level",
+    "mealsIntro": "Choose the meals you want to see in your daily diary.",
+    "exclusionsIntro": "Select the tags you want to avoid (e.g. allergens or unwanted foods). This step is optional — if you have no exclusions, just save your profile.",
+    "heightError": "Enter a valid height between 100 and 250 cm.",
+    "weightError": "Enter a valid weight greater than zero.",
+    "saveError": "Failed to save your profile. Check that the data is correct and try again.",
+    "back": "Back",
+    "next": "Next",
+    "saving": "Saving...",
+    "submit": "Save and calculate targets"
+  },
+  "register": {
+    "title": "Sign up",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "E-mail address",
+    "dateOfBirth": "Date of birth",
+    "password": "Password (min. 8 characters)",
+    "submit": "Sign up",
+    "submitting": "Signing up...",
+    "haveAccount": "Already have an account?",
+    "loginLink": "Log in",
+    "errorEmailTaken": "This e-mail address is already registered.",
+    "errorInvalid": "Registration failed. Make sure the data is correct.",
+    "errorNetwork": "Cannot connect to the server. Please try again later.",
+    "errorServer": "A server error occurred. Please try again later."
   }
 }

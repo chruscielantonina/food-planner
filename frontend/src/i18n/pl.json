@@ -201,5 +201,47 @@
     "vitaminsTitle": "Dzienne cele witaminowe",
     "vitamin": "Witamina {{name}}",
     "editProfile": "Edytuj parametry profilu dietetycznego →"
+  },
+  "onboarding": {
+    "step": "Krok {{step}} z 4",
+    "skip": "Pomiń",
+    "step1Title": "Podstawowe parametry",
+    "step2Title": "Cel i tryb życia",
+    "step3Title": "Twoje posiłki",
+    "step4Title": "Wykluczenia dietetyczne",
+    "intro": "Uzupełnij kilka danych, a automatycznie wyliczymy Twoje dzienne zapotrzebowanie kaloryczne i makroskładniki. Możesz to też zrobić później w ustawieniach profilu.",
+    "heightPlaceholder": "np. 168",
+    "weightPlaceholder": "np. 62.5",
+    "goalDesc": {
+      "LOSE_WEIGHT": "Stopniowy spadek masy ciała w deficycie kalorycznym",
+      "MAINTAIN": "Zbilansowana dieta dopasowana do Twojego zapotrzebowania",
+      "GAIN_WEIGHT": "Nadwyżka kaloryczna wspierająca przyrost masy mięśniowej"
+    },
+    "dailyActivity": "Poziom aktywności na co dzień",
+    "mealsIntro": "Wybierz posiłki, które chcesz mieć widoczne w swoim codziennym dzienniku.",
+    "exclusionsIntro": "Zaznacz tagi, których chcesz unikać (np. alergeny lub niepożądane produkty). Ten krok jest opcjonalny — jeśli nie masz wykluczeń, od razu zapisz profil.",
+    "heightError": "Podaj poprawny wzrost w zakresie od 100 do 250 cm.",
+    "weightError": "Podaj poprawną wagę większą od zera.",
+    "saveError": "Nie udało się zapisać profilu. Sprawdź poprawność danych i spróbuj ponownie.",
+    "back": "Wstecz",
+    "next": "Dalej",
+    "saving": "Zapisywanie...",
+    "submit": "Zapisz i oblicz cele"
+  },
+  "register": {
+    "title": "Rejestracja",
+    "firstName": "Imię",
+    "lastName": "Nazwisko",
+    "email": "Adres e-mail",
+    "dateOfBirth": "Data urodzenia",
+    "password": "Hasło (min. 8 znaków)",
+    "submit": "Zarejestruj się",
+    "submitting": "Rejestrowanie...",
+    "haveAccount": "Masz już konto?",
+    "loginLink": "Zaloguj się",
+    "errorEmailTaken": "Ten adres e-mail jest już zarejestrowany.",
+    "errorInvalid": "Błąd rejestracji. Upewnij się, że dane są poprawne.",
+    "errorNetwork": "Nie można połączyć się z serwerem. Spróbuj ponownie później.",
+    "errorServer": "Wystąpił błąd serwera. Spróbuj ponownie później."
   }
 }

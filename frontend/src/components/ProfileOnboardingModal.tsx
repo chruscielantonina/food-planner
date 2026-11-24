@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import TagSelector from './TagSelector';
 import type { DietProfileSummary, MealType } from '../types/diary';
@@ -8,31 +9,14 @@ interface ProfileOnboardingModalProps {
     onSkip: () => void;
 }
 
-const GOALS = [
-    {
-        value: 'LOSE_WEIGHT',
-        label: 'Redukcja',
-        description: 'Stopniowy spadek masy ciała w deficycie kalorycznym',
-    },
-    {
-        value: 'MAINTAIN',
-        label: 'Utrzymanie wagi',
-        description: 'Zbilansowana dieta dopasowana do Twojego zapotrzebowania',
-    },
-    {
-        value: 'GAIN_WEIGHT',
-        label: 'Budowa masy',
-        description: 'Nadwyżka kaloryczna wspierająca przyrost masy mięśniowej',
-    },
-];
+const GENDERS = ['FEMALE', 'MALE'];
+const GOALS = ['LOSE_WEIGHT', 'MAINTAIN', 'GAIN_WEIGHT'];
+const ACTIVITIES = ['SEDENTARY', 'LIGHT', 'MODERATE', 'HIGH', 'VERY_HIGH'];
+const TRAININGS = ['NONE', 'ONE_TO_TWO', 'THREE_TO_FOUR', 'FIVE_PLUS'];
+const MEAL_VALUES: MealType[] = ['BREAKFAST', 'SECOND_BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
 
-const AVAILABLE_MEALS: { value: MealType; label: string }[] = [
-    { value: 'BREAKFAST', label: 'Śniadanie' },
-    { value: 'SECOND_BREAKFAST', label: 'Drugie śniadanie' },
-    { value: 'LUNCH', label: 'Obiad' },
-    { value: 'SNACK', label: 'Przekąska' },
-    { value: 'DINNER', label: 'Kolacja' },
-];
+const SELECT_CLASS =
+    'w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500 bg-white';
 
 type StepNumber = 1 | 2 | 3 | 4;
 
@@ -40,6 +24,8 @@ export default function ProfileOnboardingModal({
                                                    onComplete,
                                                    onSkip,
                                                }: ProfileOnboardingModalProps) {
+    const { t } = useTranslation();
+
     const [step, setStep] = useState<StepNumber>(1);
 
     const [gender, setGender] = useState('FEMALE');
@@ -72,11 +58,11 @@ export default function ProfileOnboardingModal({
             const parsedWeight = parseFloat(weightKg);
 
             if (Number.isNaN(parsedHeight) || parsedHeight < 100 || parsedHeight > 250) {
-                setError('Podaj poprawny wzrost w zakresie od 100 do 250 cm.');
+                setError(t('onboarding.heightError'));
                 return;
             }
             if (Number.isNaN(parsedWeight) || parsedWeight <= 0) {
-                setError('Podaj poprawną wagę większą od zera.');
+                setError(t('onboarding.weightError'));
                 return;
             }
             setStep(2);
@@ -130,11 +116,18 @@ export default function ProfileOnboardingModal({
 
             onComplete(response.data);
         } catch {
-            setError('Nie udało się zapisać profilu. Sprawdź poprawność danych i spróbuj ponownie.');
+            setError(t('onboarding.saveError'));
         } finally {
             setSaving(false);
         }
     };
+
+    const submitLabel =
+        step < 4
+            ? t('onboarding.next')
+            : saving
+                ? t('onboarding.saving')
+                : t('onboarding.submit');
 
     return (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
@@ -143,13 +136,10 @@ export default function ProfileOnboardingModal({
                     <div className="flex items-center justify-between gap-4">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                                Krok {step} z 4
+                                {t('onboarding.step', { step })}
                             </p>
                             <h2 className="text-xl font-bold text-gray-800 mt-0.5">
-                                {step === 1 && 'Podstawowe parametry'}
-                                {step === 2 && 'Cel i tryb życia'}
-                                {step === 3 && 'Twoje posiłki'}
-                                {step === 4 && 'Wykluczenia dietetyczne'}
+                                {t(`onboarding.step${step}Title`)}
                             </h2>
                         </div>
 
@@ -158,7 +148,7 @@ export default function ProfileOnboardingModal({
                             onClick={onSkip}
                             className="text-sm font-medium text-gray-400 hover:text-gray-700 transition cursor-pointer"
                         >
-                            Pomiń
+                            {t('onboarding.skip')}
                         </button>
                     </div>
 
@@ -177,29 +167,26 @@ export default function ProfileOnboardingModal({
                 <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex flex-col gap-5">
                     {step === 1 && (
                         <>
-                            <p className="text-sm text-gray-500">
-                                Uzupełnij kilka danych, a automatycznie wyliczymy Twoje dzienne zapotrzebowanie
-                                kaloryczne i makroskładniki. Możesz to też zrobić później w ustawieniach profilu.
-                            </p>
+                            <p className="text-sm text-gray-500">{t('onboarding.intro')}</p>
 
                             <div>
-                                <span className="block text-sm font-semibold text-gray-700 mb-2">Płeć</span>
+                                <span className="block text-sm font-semibold text-gray-700 mb-2">
+                                    {t('dietProfile.rowGender')}
+                                </span>
                                 <div className="grid grid-cols-2 gap-3">
-                                    {[
-                                        { value: 'FEMALE', label: 'Kobieta' },
-                                        { value: 'MALE', label: 'Mężczyzna' },
-                                    ].map((option) => (
+                                    {GENDERS.map((value) => (
                                         <button
-                                            key={option.value}
+                                            key={value}
                                             type="button"
-                                            onClick={() => setGender(option.value)}
+                                            onClick={() => setGender(value)}
+                                            aria-pressed={gender === value}
                                             className={`py-3 px-4 rounded-xl border text-sm font-semibold transition cursor-pointer ${
-                                                gender === option.value
+                                                gender === value
                                                     ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                                                     : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
                                             }`}
                                         >
-                                            {option.label}
+                                            {t(`gender.${value}`)}
                                         </button>
                                     ))}
                                 </div>
@@ -207,14 +194,14 @@ export default function ProfileOnboardingModal({
 
                             <div className="grid grid-cols-2 gap-3">
                                 <label>
-                  <span className="block text-sm font-semibold text-gray-700 mb-1">
-                    Wzrost (cm)
-                  </span>
+                                    <span className="block text-sm font-semibold text-gray-700 mb-1">
+                                        {t('dietProfile.fieldHeight')}
+                                    </span>
                                     <input
                                         type="number"
                                         min="100"
                                         max="250"
-                                        placeholder="np. 168"
+                                        placeholder={t('onboarding.heightPlaceholder')}
                                         value={heightCm}
                                         onChange={(e) => setHeightCm(e.target.value)}
                                         className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
@@ -223,14 +210,14 @@ export default function ProfileOnboardingModal({
                                 </label>
 
                                 <label>
-                  <span className="block text-sm font-semibold text-gray-700 mb-1">
-                    Waga (kg)
-                  </span>
+                                    <span className="block text-sm font-semibold text-gray-700 mb-1">
+                                        {t('dietProfile.fieldWeight')}
+                                    </span>
                                     <input
                                         type="number"
                                         step="0.1"
                                         min="1"
-                                        placeholder="np. 62.5"
+                                        placeholder={t('onboarding.weightPlaceholder')}
                                         value={weightKg}
                                         onChange={(e) => setWeightKg(e.target.value)}
                                         className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
@@ -244,64 +231,68 @@ export default function ProfileOnboardingModal({
                     {step === 2 && (
                         <>
                             <div>
-                <span className="block text-sm font-semibold text-gray-700 mb-2">
-                  Cel dietetyczny
-                </span>
+                                <span className="block text-sm font-semibold text-gray-700 mb-2">
+                                    {t('dietProfile.rowGoal')}
+                                </span>
                                 <div className="flex flex-col gap-2">
-                                    {GOALS.map((goal) => (
+                                    {GOALS.map((value) => (
                                         <button
-                                            key={goal.value}
+                                            key={value}
                                             type="button"
-                                            onClick={() => setDieteticGoal(goal.value)}
+                                            onClick={() => setDieteticGoal(value)}
+                                            aria-pressed={dieteticGoal === value}
                                             className={`w-full text-left px-4 py-3 rounded-xl border transition cursor-pointer ${
-                                                dieteticGoal === goal.value
+                                                dieteticGoal === value
                                                     ? 'border-emerald-600 bg-emerald-50'
                                                     : 'border-gray-200 bg-white hover:bg-gray-50'
                                             }`}
                                         >
-                      <span
-                          className={`block text-sm font-semibold ${
-                              dieteticGoal === goal.value ? 'text-emerald-800' : 'text-gray-800'
-                          }`}
-                      >
-                        {goal.label}
-                      </span>
-                                            <span className="block text-xs text-gray-500 mt-0.5">{goal.description}</span>
+                                            <span
+                                                className={`block text-sm font-semibold ${
+                                                    dieteticGoal === value ? 'text-emerald-800' : 'text-gray-800'
+                                                }`}
+                                            >
+                                                {t(`goal.${value}`)}
+                                            </span>
+                                            <span className="block text-xs text-gray-500 mt-0.5">
+                                                {t(`onboarding.goalDesc.${value}`)}
+                                            </span>
                                         </button>
                                     ))}
                                 </div>
                             </div>
 
                             <label>
-                <span className="block text-sm font-semibold text-gray-700 mb-1">
-                  Poziom aktywności na co dzień
-                </span>
+                                <span className="block text-sm font-semibold text-gray-700 mb-1">
+                                    {t('onboarding.dailyActivity')}
+                                </span>
                                 <select
                                     value={activityLevel}
                                     onChange={(e) => setActivityLevel(e.target.value)}
-                                    className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500 bg-white"
+                                    className={SELECT_CLASS}
                                 >
-                                    <option value="SEDENTARY">Siedzący</option>
-                                    <option value="LIGHT">Lekki</option>
-                                    <option value="MODERATE">Umiarkowany</option>
-                                    <option value="HIGH">Wysoki</option>
-                                    <option value="VERY_HIGH">Bardzo wysoki</option>
+                                    {ACTIVITIES.map((value) => (
+                                        <option key={value} value={value}>
+                                            {t(`activity.${value}`)}
+                                        </option>
+                                    ))}
                                 </select>
                             </label>
 
                             <label>
-                <span className="block text-sm font-semibold text-gray-700 mb-1">
-                  Ilość treningów w tygodniu
-                </span>
+                                <span className="block text-sm font-semibold text-gray-700 mb-1">
+                                    {t('dietProfile.rowTraining')}
+                                </span>
                                 <select
                                     value={trainingQuantity}
                                     onChange={(e) => setTrainingQuantity(e.target.value)}
-                                    className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500 bg-white"
+                                    className={SELECT_CLASS}
                                 >
-                                    <option value="NONE">Brak</option>
-                                    <option value="ONE_TO_TWO">1 - 2 razy</option>
-                                    <option value="THREE_TO_FOUR">3 - 4 razy</option>
-                                    <option value="FIVE_PLUS">5 i więcej razy</option>
+                                    {TRAININGS.map((value) => (
+                                        <option key={value} value={value}>
+                                            {t(`training.${value}`)}
+                                        </option>
+                                    ))}
                                 </select>
                             </label>
                         </>
@@ -309,27 +300,27 @@ export default function ProfileOnboardingModal({
 
                     {step === 3 && (
                         <>
-                            <p className="text-sm text-gray-500">
-                                Wybierz posiłki, które chcesz mieć widoczne w swoim codziennym dzienniku.
-                            </p>
+                            <p className="text-sm text-gray-500">{t('onboarding.mealsIntro')}</p>
 
                             <div className="flex flex-col gap-2">
-                                {AVAILABLE_MEALS.map((meal) => {
-                                    const checked = preferredMealTypes.includes(meal.value);
+                                {MEAL_VALUES.map((meal) => {
+                                    const checked = preferredMealTypes.includes(meal);
                                     return (
                                         <label
-                                            key={meal.value}
+                                            key={meal}
                                             className={`flex items-center justify-between px-4 py-3 rounded-xl border transition cursor-pointer ${
                                                 checked
                                                     ? 'border-emerald-600 bg-emerald-50/70'
                                                     : 'border-gray-200 bg-white hover:bg-gray-50'
                                             }`}
                                         >
-                                            <span className="text-sm font-medium text-gray-800">{meal.label}</span>
+                                            <span className="text-sm font-medium text-gray-800">
+                                                {t(`mealTypes.${meal}`)}
+                                            </span>
                                             <input
                                                 type="checkbox"
                                                 checked={checked}
-                                                onChange={() => handleMealToggle(meal.value)}
+                                                onChange={() => handleMealToggle(meal)}
                                                 className="accent-emerald-600 w-4 h-4"
                                             />
                                         </label>
@@ -341,15 +332,12 @@ export default function ProfileOnboardingModal({
 
                     {step === 4 && (
                         <>
-                            <p className="text-sm text-gray-500">
-                                Zaznacz tagi, których chcesz unikać (np. alergeny lub niepożądane produkty). Ten
-                                krok jest opcjonalny — jeśli nie masz wykluczeń, od razu zapisz profil.
-                            </p>
+                            <p className="text-sm text-gray-500">{t('onboarding.exclusionsIntro')}</p>
 
                             <TagSelector
                                 selectedTagIds={excludedTagIds}
                                 onChange={setExcludedTagIds}
-                                label="Wykluczone tagi"
+                                label={t('dietProfile.excludedTags')}
                                 variant="danger"
                             />
                         </>
@@ -366,7 +354,7 @@ export default function ProfileOnboardingModal({
                                 onClick={handleBack}
                                 className="px-4 py-2.5 rounded-xl text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
                             >
-                                Wstecz
+                                {t('onboarding.back')}
                             </button>
                         )}
 
@@ -375,7 +363,7 @@ export default function ProfileOnboardingModal({
                             disabled={saving}
                             className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer disabled:opacity-60"
                         >
-                            {step < 4 ? 'Dalej' : saving ? 'Zapisywanie...' : 'Zapisz i oblicz cele'}
+                            {submitLabel}
                         </button>
                     </div>
                 </form>
