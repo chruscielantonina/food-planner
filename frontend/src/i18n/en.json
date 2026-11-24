@@ -6,7 +6,8 @@
     "profile": "Dietary Profile",
     "settings": "Settings",
     "login": "Log in",
-    "logout": "Log out"
+    "logout": "Log out",
+    "diary": "Dziennik"
   },
   "login": {
     "title": "Login",
@@ -16,7 +17,8 @@
     "noAccount": "Don't have an account?",
     "registerLink": "Sign up",
     "errorInvalid": "Invalid e-mail or password.",
-    "errorNetwork": "Cannot connect to the server. Please try again later."
+    "errorNetwork": "Cannot connect to the server. Please try again later.",
+    "errorServer": "A server error occurred. Please try again later."
   },
   "common": {
     "cancel": "Cancel",
@@ -96,5 +98,78 @@
     "completeProfileTitle": "Complete your profile to see your targets",
     "eatenToday": "Eaten today:",
     "completeProfile": "Complete profile"
+  },
+  "gender": {
+    "FEMALE": "Female",
+    "MALE": "Male"
+  },
+  "goal": {
+    "LOSE_WEIGHT": "Weight loss",
+    "MAINTAIN": "Weight maintenance",
+    "GAIN_WEIGHT": "Muscle gain"
+  },
+  "activity": {
+    "SEDENTARY": "Sedentary",
+    "LIGHT": "Light",
+    "MODERATE": "Moderate",
+    "HIGH": "High",
+    "VERY_HIGH": "Very high"
+  },
+  "training": {
+    "NONE": "None",
+    "ONE_TO_TWO": "1 - 2 times per week",
+    "THREE_TO_FOUR": "3 - 4 times per week",
+    "FIVE_PLUS": "5 or more times per week"
+  },
+  "dietProfile": {
+    "title": "Dietary profile",
+    "loadError": "Failed to load your dietary profile.",
+    "noProfileTitle": "You haven't completed your dietary profile yet",
+    "noProfileHint": "Fill in all the details at once to calculate your calories and macros.",
+    "completeProfile": "Complete profile",
+    "targetsTitle": "Daily requirements and targets",
+    "notCalculated": "Not calculated",
+    "notSet": "Not set",
+    "noneSelected": "None selected",
+    "noExclusions": "No exclusions",
+    "rowGender": "Gender",
+    "rowHeight": "Height",
+    "rowWeight": "Weight",
+    "rowGoal": "Dietary goal",
+    "rowActivity": "Activity level",
+    "rowTraining": "Workouts",
+    "rowMeals": "Preferred meals",
+    "rowExclusions": "Hard dietary exclusions",
+    "fieldHeight": "Height (cm)",
+    "fieldWeight": "Weight (kg)",
+    "fieldTraining": "Workouts (per week)",
+    "setupTitle": "Complete your dietary profile",
+    "setupSubmit": "Save and calculate",
+    "setupExclusions": "Hard dietary exclusions (optional)",
+    "editGender": "Edit gender",
+    "editHeight": "Edit height",
+    "editWeight": "Edit weight",
+    "editGoal": "Edit dietary goal",
+    "editActivity": "Edit activity level",
+    "editTraining": "Edit workouts",
+    "editMeals": "Edit preferred meals",
+    "created": "Dietary profile has been created.",
+    "genderUpdated": "Gender has been updated.",
+    "heightUpdated": "Height has been updated.",
+    "weightUpdated": "Weight has been updated.",
+    "goalUpdated": "Dietary goal has been updated.",
+    "activityUpdated": "Activity level has been updated.",
+    "trainingUpdated": "Workouts have been updated.",
+    "mealsUpdated": "Preferred meals have been updated.",
+    "savedIncomplete": "Saved. Fill in your height and weight to calculate your requirements.",
+    "saveError": "Failed to save changes. Check that the data is correct.",
+    "exclusionsHint": "Click a tag to add it to your exclusions or remove it from the list. Changes are saved automatically.",
+    "excludedTags": "Excluded tags",
+    "exclusionLoadError": "Failed to load exclusions.",
+    "exclusionAdded": "Exclusion added.",
+    "exclusionRemoved": "Exclusion removed.",
+    "exclusionAddError": "Failed to add the exclusion.",
+    "exclusionRemoveError": "Failed to remove the exclusion.",
+    "done": "Done"
   }
 }

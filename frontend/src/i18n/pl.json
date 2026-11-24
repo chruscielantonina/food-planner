@@ -6,7 +6,8 @@
     "profile": "Profil Dietetyczny",
     "settings": "Ustawienia",
     "login": "Zaloguj",
-    "logout": "Wyloguj"
+    "logout": "Wyloguj",
+    "diary": "Diary"
   },
   "login": {
     "title": "Logowanie",
@@ -16,7 +17,8 @@
     "noAccount": "Nie masz konta?",
     "registerLink": "Zarejestruj się",
     "errorInvalid": "Nieprawidłowy e-mail lub hasło.",
-    "errorNetwork": "Nie można połączyć się z serwerem. Spróbuj ponownie później."
+    "errorNetwork": "Nie można połączyć się z serwerem. Spróbuj ponownie później.",
+    "errorServer": "Wystąpił błąd serwera. Spróbuj ponownie później."
   },
   "common": {
     "cancel": "Anuluj",
@@ -96,5 +98,78 @@
     "completeProfileTitle": "Uzupełnij profil, żeby zobaczyć swoje cele",
     "eatenToday": "Zjedzono dziś:",
     "completeProfile": "Uzupełnij profil"
+  },
+  "gender": {
+    "FEMALE": "Kobieta",
+    "MALE": "Mężczyzna"
+  },
+  "goal": {
+    "LOSE_WEIGHT": "Redukcja",
+    "MAINTAIN": "Utrzymanie wagi",
+    "GAIN_WEIGHT": "Budowa masy"
+  },
+  "activity": {
+    "SEDENTARY": "Siedzący",
+    "LIGHT": "Lekki",
+    "MODERATE": "Umiarkowany",
+    "HIGH": "Wysoki",
+    "VERY_HIGH": "Bardzo wysoki"
+  },
+  "training": {
+    "NONE": "Brak",
+    "ONE_TO_TWO": "1 - 2 razy w tygodniu",
+    "THREE_TO_FOUR": "3 - 4 razy w tygodniu",
+    "FIVE_PLUS": "5 i więcej razy w tygodniu"
+  },
+  "dietProfile": {
+    "title": "Profil dietetyczny",
+    "loadError": "Nie udało się pobrać profilu dietetycznego.",
+    "noProfileTitle": "Nie masz jeszcze uzupełnionego profilu dietetycznego",
+    "noProfileHint": "Uzupełnij wszystkie parametry za jednym razem, aby wyliczyć kalorie i makroskładniki.",
+    "completeProfile": "Uzupełnij profil",
+    "targetsTitle": "Dzienne zapotrzebowanie i cele",
+    "notCalculated": "Nie obliczono",
+    "notSet": "Nie ustawiono",
+    "noneSelected": "Nie wybrano",
+    "noExclusions": "Brak wykluczeń",
+    "rowGender": "Płeć",
+    "rowHeight": "Wzrost",
+    "rowWeight": "Waga",
+    "rowGoal": "Cel dietetyczny",
+    "rowActivity": "Poziom aktywności",
+    "rowTraining": "Ilość treningów",
+    "rowMeals": "Preferowane posiłki",
+    "rowExclusions": "Twarde wykluczenia dietetyczne",
+    "fieldHeight": "Wzrost (cm)",
+    "fieldWeight": "Waga (kg)",
+    "fieldTraining": "Ilość treningów (w tygodniu)",
+    "setupTitle": "Uzupełnij profil dietetyczny",
+    "setupSubmit": "Zapisz i oblicz",
+    "setupExclusions": "Twarde wykluczenia dietetyczne (opcjonalnie)",
+    "editGender": "Edytuj płeć",
+    "editHeight": "Edytuj wzrost",
+    "editWeight": "Edytuj wagę",
+    "editGoal": "Edytuj cel dietetyczny",
+    "editActivity": "Edytuj poziom aktywności",
+    "editTraining": "Edytuj ilość treningów",
+    "editMeals": "Edytuj preferowane posiłki",
+    "created": "Profil dietetyczny został utworzony.",
+    "genderUpdated": "Płeć została zaktualizowana.",
+    "heightUpdated": "Wzrost został zaktualizowany.",
+    "weightUpdated": "Waga została zaktualizowana.",
+    "goalUpdated": "Cel dietetyczny został zaktualizowany.",
+    "activityUpdated": "Poziom aktywności został zaktualizowany.",
+    "trainingUpdated": "Ilość treningów została zaktualizowana.",
+    "mealsUpdated": "Preferowane posiłki zostały zaktualizowane.",
+    "savedIncomplete": "Zapisano. Uzupełnij jeszcze wzrost i wagę, aby obliczyć zapotrzebowanie.",
+    "saveError": "Nie udało się zapisać zmian. Sprawdź poprawność danych.",
+    "exclusionsHint": "Kliknij tag, aby dodać go do wykluczeń lub usunąć z listy. Zmiany zapisują się automatycznie.",
+    "excludedTags": "Wykluczone tagi",
+    "exclusionLoadError": "Nie udało się pobrać wykluczeń.",
+    "exclusionAdded": "Dodano wykluczenie.",
+    "exclusionRemoved": "Usunięto wykluczenie.",
+    "exclusionAddError": "Nie udało się dodać wykluczenia.",
+    "exclusionRemoveError": "Nie udało się usunąć wykluczenia.",
+    "done": "Gotowe"
   }
 }
