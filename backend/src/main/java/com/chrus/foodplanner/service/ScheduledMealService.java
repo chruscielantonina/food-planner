@@ -1,0 +1,220 @@
+package com.chrus.foodplanner.service;
+
+import com.chrus.foodplanner.dto.ScheduledMealRequest;
+import com.chrus.foodplanner.dto.ScheduledMealResponse;
+import com.chrus.foodplanner.dto.ScheduledMealUpdateRequest;
+import com.chrus.foodplanner.model.*;
+import com.chrus.foodplanner.repository.IngredientRepository;
+import com.chrus.foodplanner.repository.MealPrepBatchRepository;
+import com.chrus.foodplanner.repository.MealRepository;
+import com.chrus.foodplanner.repository.ScheduledMealRepository;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ScheduledMealService {
+
+    private final ScheduledMealRepository scheduledMealRepository;
+    private final MealRepository mealRepository;
+    private final IngredientRepository ingredientRepository;
+    private final MealPrepBatchRepository mealPrepBatchRepository;
+
+    public List<ScheduledMealResponse> getScheduleForDate(LocalDate date, User currentUser) {
+        return scheduledMealRepository
+                .findByUserIdAndScheduledDateOrderByCreatedAtAsc(currentUser.getId(), date)
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    public List<ScheduledMealResponse> getScheduleForRange(LocalDate from, LocalDate to, User currentUser) {
+        return scheduledMealRepository
+                .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(currentUser.getId(), from, to)
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public ScheduledMealResponse createScheduledMeal(ScheduledMealRequest request, User currentUser) {
+        boolean hasMeal = request.getMealId() != null;
+        boolean hasIngredient = request.getIngredientId() != null;
+
+        if (hasMeal == hasIngredient) {
+            throw new IllegalArgumentException("Provide either mealId or ingredientId, not both.");
+        }
+
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setUser(currentUser);
+        entry.setScheduledDate(request.getScheduledDate());
+        entry.setScheduledTime(request.getScheduledTime());
+        entry.setMealType(request.getMealType());
+        entry.setServings(request.getServings());
+        entry.setEaten(false);
+        entry.setPrepDay(false);
+
+        if (hasMeal) {
+            Meal meal = mealRepository.findById(request.getMealId())
+                    .orElseThrow(() -> new IllegalArgumentException("Meal not found: " + request.getMealId()));
+            entry.setMeal(meal);
+        } else {
+            Ingredient ingredient = ingredientRepository.findById(request.getIngredientId())
+                    .orElseThrow(() -> new IllegalArgumentException("Ingredient not found: " + request.getIngredientId()));
+            entry.setIngredient(ingredient);
+        }
+
+        ScheduledMeal saved = scheduledMealRepository.save(entry);
+        return mapToResponse(saved);
+    }
+
+    @Transactional
+    public ScheduledMealResponse updateScheduledMeal(UUID id, ScheduledMealUpdateRequest request, User currentUser) {
+        ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Scheduled meal not found: " + id));
+
+        if (request.getMealId() != null && request.getIngredientId() != null) {
+            throw new IllegalArgumentException("Provide either mealId or ingredientId, not both.");
+        }
+
+        if (request.getMealId() != null || request.getIngredientId() != null) {
+            if (entry.getBatch() != null) {
+                MealPrepBatch batch = entry.getBatch();
+                double restored = Math.min(batch.getTotalServings(), batch.getRemainingServings() + entry.getServings());
+                batch.setRemainingServings(round1(restored));
+                mealPrepBatchRepository.save(batch);
+                entry.setBatch(null);
+                entry.setPrepDay(false);
+            }
+
+            if (request.getMealId() != null) {
+                Meal newMeal = mealRepository.findById(request.getMealId())
+                        .orElseThrow(() -> new IllegalArgumentException("Meal not found: " + request.getMealId()));
+                entry.setMeal(newMeal);
+                entry.setIngredient(null);
+            } else {
+                Ingredient newIngredient = ingredientRepository.findById(request.getIngredientId())
+                        .orElseThrow(() -> new IllegalArgumentException("Ingredient not found: " + request.getIngredientId()));
+                entry.setIngredient(newIngredient);
+                entry.setMeal(null);
+            }
+        }
+
+        if (request.getServings() != null) {
+            double diff = request.getServings() - entry.getServings();
+            if (entry.getBatch() != null && diff != 0) {
+                MealPrepBatch batch = entry.getBatch();
+                double nextRemaining = batch.getRemainingServings() - diff;
+                if (nextRemaining < 0) {
+                    throw new IllegalArgumentException("Not enough remaining servings in this batch.");
+                }
+                batch.setRemainingServings(round1(nextRemaining));
+                mealPrepBatchRepository.save(batch);
+            }
+            entry.setServings(request.getServings());
+        }
+
+        if (request.getIsEaten() != null) {
+            entry.setEaten(request.getIsEaten());
+        }
+        if (request.getMealType() != null) {
+            entry.setMealType(request.getMealType());
+        }
+        if (request.getScheduledDate() != null) {
+            entry.setScheduledDate(request.getScheduledDate());
+        }
+        if (request.getScheduledTime() != null) {
+            entry.setScheduledTime(request.getScheduledTime());
+        }
+
+        ScheduledMeal updated = scheduledMealRepository.save(entry);
+        return mapToResponse(updated);
+    }
+
+    @Transactional
+    public void deleteScheduledMeal(UUID id, User currentUser) {
+        ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Scheduled meal not found: " + id));
+
+        if (entry.getBatch() != null) {
+            MealPrepBatch batch = entry.getBatch();
+            double restored = Math.min(batch.getTotalServings(), batch.getRemainingServings() + entry.getServings());
+            batch.setRemainingServings(round1(restored));
+            mealPrepBatchRepository.save(batch);
+        }
+
+        scheduledMealRepository.delete(entry);
+    }
+
+    public ScheduledMealResponse mapToResponse(ScheduledMeal entry) {
+        double calories = 0;
+        double protein = 0;
+        double fats = 0;
+        double carbs = 0;
+        String name;
+        String unit;
+
+        if (entry.getMeal() != null) {
+            Meal meal = entry.getMeal();
+            name = meal.getName();
+            unit = "porcja";
+
+            int defaultServings = Math.max(1, meal.getDefaultServings());
+            double factor = entry.getServings() / defaultServings;
+
+            if (meal.getIngredients() != null) {
+                for (MealIngredient mi : meal.getIngredients()) {
+                    Ingredient ing = mi.getIngredient();
+                    double ingFactor = (mi.getWeightG() / 100.0) * factor;
+                    calories += safe(ing.getCalories100g()) * ingFactor;
+                    protein += safe(ing.getProtein100g()) * ingFactor;
+                    fats += safe(ing.getFats100g()) * ingFactor;
+                    carbs += safe(ing.getCarbs100g()) * ingFactor;
+                }
+            }
+        } else {
+            Ingredient ing = entry.getIngredient();
+            name = ing.getName();
+            unit = "g";
+
+            double factor = entry.getServings() / 100.0;
+            calories = safe(ing.getCalories100g()) * factor;
+            protein = safe(ing.getProtein100g()) * factor;
+            fats = safe(ing.getFats100g()) * factor;
+            carbs = safe(ing.getCarbs100g()) * factor;
+        }
+
+        return ScheduledMealResponse.builder()
+                .id(entry.getId())
+                .mealId(entry.getMeal() != null ? entry.getMeal().getId() : null)
+                .ingredientId(entry.getIngredient() != null ? entry.getIngredient().getId() : null)
+                .batchId(entry.getBatch() != null ? entry.getBatch().getId() : null)
+                .name(name)
+                .unit(unit)
+                .scheduledDate(entry.getScheduledDate())
+                .scheduledTime(entry.getScheduledTime())
+                .mealType(entry.getMealType())
+                .servings(entry.getServings())
+                .isEaten(entry.isEaten())
+                .isPrepDay(entry.isPrepDay())
+                .calories(Math.round(calories))
+                .protein(round1(protein))
+                .fats(round1(fats))
+                .carbs(round1(carbs))
+                .build();
+    }
+
+    private double safe(Double value) {
+        return value != null ? value : 0.0;
+    }
+
+    private double round1(double value) {
+        return Math.round(value * 10.0) / 10.0;
+    }
+}
