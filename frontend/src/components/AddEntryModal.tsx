@@ -103,7 +103,6 @@ export default function AddEntryModal({
         };
 
         fetchCatalog();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const excludedTagIds = useMemo(
@@ -190,7 +189,7 @@ export default function AddEntryModal({
             sourceId: activeItem.id,
             name: activeItem.name,
             quantity: parsedQty,
-            unit: activeTab === 'MEAL' ? 'porcja' : 'g',
+            unit: activeTab === 'MEAL' ? 'portion' : 'g',
             baseQuantity: baseQty,
             baseCalories: activeItem.calories,
             baseProtein: activeItem.protein,

@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import axios from 'axios';
+import type { TFunction } from 'i18next';
 import axiosClient from '../api/axiosClient';
 import {
     addDiaryEntry,
@@ -23,14 +26,6 @@ const ALL_MEAL_TYPES: MealType[] = [
     'SNACK',
     'DINNER',
 ];
-
-const MEAL_LABELS: Record<MealType, string> = {
-    BREAKFAST: 'Śniadanie',
-    SECOND_BREAKFAST: 'Drugie śniadanie',
-    LUNCH: 'Obiad',
-    SNACK: 'Przekąska',
-    DINNER: 'Kolacja',
-};
 
 const ONBOARDING_SKIPPED_TOKEN_KEY = 'diet_onboarding_skipped_token';
 
@@ -93,24 +88,32 @@ function addDays(date: Date, delta: number): Date {
     return next;
 }
 
-function formatDateHeading(date: Date): string {
+function formatDateHeading(date: Date, locale: string, t: TFunction): string {
     const todayKey = toDateKey(new Date());
     const yesterdayKey = toDateKey(addDays(new Date(), -1));
     const tomorrowKey = toDateKey(addDays(new Date(), 1));
     const currentKey = toDateKey(date);
 
-    const formatted = new Intl.DateTimeFormat('pl-PL', {
+    const formatted = new Intl.DateTimeFormat(locale, {
         day: 'numeric',
         month: 'long',
     }).format(date);
 
-    if (currentKey === todayKey) return `Dziś, ${formatted}`;
-    if (currentKey === yesterdayKey) return `Wczoraj, ${formatted}`;
-    if (currentKey === tomorrowKey) return `Jutro, ${formatted}`;
+    if (currentKey === todayKey) return `${t('diary.today')}, ${formatted}`;
+    if (currentKey === yesterdayKey) return `${t('diary.yesterday')}, ${formatted}`;
+    if (currentKey === tomorrowKey) return `${t('diary.tomorrow')}, ${formatted}`;
     return formatted;
 }
 
+// Akceptuje zarówno stare 'porcja' (np. z diaryStub), jak i nowe 'portion'
+const isPortionUnit = (unit: string) => unit === 'porcja' || unit === 'portion';
+
 export default function Diary() {
+    const { t, i18n } = useTranslation();
+    const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
+
+    const unitLabel = (unit: string) => (isPortionUnit(unit) ? t('units.portion') : unit);
+
     const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
     const [entries, setEntries] = useState<DiaryEntry[]>([]);
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);
@@ -153,9 +156,9 @@ export default function Diary() {
                     setProfile(null);
                     maybeOpenOnboarding();
                 }
-            } catch (err: any) {
+            } catch (err) {
                 setProfile(null);
-                const status = err.response?.status;
+                const status = axios.isAxiosError(err) ? err.response?.status : undefined;
                 if (status && status !== 401 && status !== 403) {
                     maybeOpenOnboarding();
                 }
@@ -263,7 +266,7 @@ export default function Diary() {
                         type="button"
                         onClick={() => setSelectedDate((d) => addDays(d, -1))}
                         className="w-9 h-9 rounded-xl border border-gray-200 hover:bg-gray-50 hover:border-gray-300 flex items-center justify-center text-gray-600 transition cursor-pointer"
-                        aria-label="Poprzedni dzień"
+                        aria-label={t('diary.prevDay')}
                     >
                         <svg
                             className="w-4 h-4"
@@ -277,14 +280,14 @@ export default function Diary() {
                     </button>
 
                     <span className="text-base sm:text-lg font-bold text-gray-800 min-w-44 text-center">
-            {formatDateHeading(selectedDate)}
-          </span>
+                        {formatDateHeading(selectedDate, locale, t)}
+                    </span>
 
                     <button
                         type="button"
                         onClick={() => setSelectedDate((d) => addDays(d, 1))}
                         className="w-9 h-9 rounded-xl border border-gray-200 hover:bg-gray-50 hover:border-gray-300 flex items-center justify-center text-gray-600 transition cursor-pointer"
-                        aria-label="Następny dzień"
+                        aria-label={t('diary.nextDay')}
                     >
                         <svg
                             className="w-4 h-4"
@@ -305,7 +308,7 @@ export default function Diary() {
                             onClick={() => setSelectedDate(new Date())}
                             className="px-3 py-1.5 rounded-xl text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
                         >
-                            Dziś
+                            {t('diary.today')}
                         </button>
                     )}
                     <input
@@ -319,6 +322,7 @@ export default function Diary() {
 
             <div className="flex flex-col gap-3">
                 {visibleMealTypes.map((mealType) => {
+                    const mealLabel = t(`mealTypes.${mealType}`);
                     const sectionEntries = entries.filter((e) => e.mealType === mealType);
                     const hasEntries = sectionEntries.length > 0;
                     const isCollapsed = Boolean(collapsedSections[mealType]);
@@ -347,42 +351,42 @@ export default function Diary() {
                             >
                                 <div className="min-w-0">
                                     <h2 className="text-base font-bold text-gray-800 truncate">
-                                        {MEAL_LABELS[mealType]}
+                                        {mealLabel}
                                     </h2>
                                     <div className="flex sm:hidden items-center gap-2 text-xs text-gray-500 mt-0.5">
-                    <span className="font-bold text-emerald-700">
-                      {sectionTotals.calories} kcal
-                    </span>
+                                        <span className="font-bold text-emerald-700">
+                                            {sectionTotals.calories} kcal
+                                        </span>
                                         <span>·</span>
-                                        <span>B {Math.round(sectionTotals.protein)}g</span>
-                                        <span>T {Math.round(sectionTotals.fat)}g</span>
-                                        <span>W {Math.round(sectionTotals.carbs)}g</span>
+                                        <span>{t('macros.proteinShort')} {Math.round(sectionTotals.protein)}g</span>
+                                        <span>{t('macros.fatShort')} {Math.round(sectionTotals.fat)}g</span>
+                                        <span>{t('macros.carbsShort')} {Math.round(sectionTotals.carbs)}g</span>
                                     </div>
                                 </div>
 
                                 <div className="hidden sm:flex items-center gap-4 text-xs text-gray-500">
-                  <span className="text-sm font-bold text-emerald-700">
-                    {sectionTotals.calories} kcal
-                  </span>
+                                    <span className="text-sm font-bold text-emerald-700">
+                                        {sectionTotals.calories} kcal
+                                    </span>
                                     <div className="flex items-center gap-3">
-                    <span>
-                      B{' '}
-                        <strong className="text-gray-700 font-semibold">
-                        {Math.round(sectionTotals.protein)}g
-                      </strong>
-                    </span>
                                         <span>
-                      T{' '}
+                                            {t('macros.proteinShort')}{' '}
                                             <strong className="text-gray-700 font-semibold">
-                        {Math.round(sectionTotals.fat)}g
-                      </strong>
-                    </span>
+                                                {Math.round(sectionTotals.protein)}g
+                                            </strong>
+                                        </span>
                                         <span>
-                      W{' '}
+                                            {t('macros.fatShort')}{' '}
                                             <strong className="text-gray-700 font-semibold">
-                        {Math.round(sectionTotals.carbs)}g
-                      </strong>
-                    </span>
+                                                {Math.round(sectionTotals.fat)}g
+                                            </strong>
+                                        </span>
+                                        <span>
+                                            {t('macros.carbsShort')}{' '}
+                                            <strong className="text-gray-700 font-semibold">
+                                                {Math.round(sectionTotals.carbs)}g
+                                            </strong>
+                                        </span>
                                     </div>
                                 </div>
 
@@ -394,8 +398,8 @@ export default function Diary() {
                                             setModalMealType(mealType);
                                         }}
                                         className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition flex items-center justify-center cursor-pointer"
-                                        aria-label={`Dodaj do: ${MEAL_LABELS[mealType]}`}
-                                        title={`Dodaj do: ${MEAL_LABELS[mealType]}`}
+                                        aria-label={t('addEntry.title', { meal: mealLabel })}
+                                        title={t('addEntry.title', { meal: mealLabel })}
                                     >
                                         <svg
                                             className="w-5 h-5"
@@ -425,46 +429,46 @@ export default function Diary() {
                                                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                                                         <input
                                                             type="number"
-                                                            step={entry.unit === 'porcja' ? '0.5' : '1'}
-                                                            min={entry.unit === 'porcja' ? '0.1' : '1'}
+                                                            step={isPortionUnit(entry.unit) ? '0.5' : '1'}
+                                                            min={isPortionUnit(entry.unit) ? '0.1' : '1'}
                                                             value={editingQuantity}
                                                             onChange={(e) => setEditingQuantity(e.target.value)}
                                                             className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-emerald-500"
                                                         />
-                                                        <span className="text-xs text-gray-500">{entry.unit}</span>
+                                                        <span className="text-xs text-gray-500">{unitLabel(entry.unit)}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => saveEdit(entry.id)}
                                                             className="text-xs bg-emerald-600 text-white font-semibold px-2.5 py-1 rounded-lg hover:bg-emerald-700 cursor-pointer"
                                                         >
-                                                            Zapisz
+                                                            {t('common.save')}
                                                         </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => setEditingEntryId(null)}
                                                             className="text-xs bg-gray-100 text-gray-700 font-medium px-2.5 py-1 rounded-lg hover:bg-gray-200 cursor-pointer"
                                                         >
-                                                            Anuluj
+                                                            {t('common.cancel')}
                                                         </button>
                                                     </div>
                                                 ) : (
                                                     <div className="text-xs text-gray-500 mt-0.5">
-                                                        {entry.quantity} {entry.unit} · B {entry.protein}g · T {entry.fat}g · W{' '}
-                                                        {entry.carbs}g
+                                                        {entry.quantity} {unitLabel(entry.unit)} · {t('macros.proteinShort')} {entry.protein}g ·{' '}
+                                                        {t('macros.fatShort')} {entry.fat}g · {t('macros.carbsShort')} {entry.carbs}g
                                                     </div>
                                                 )}
                                             </div>
 
                                             <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-sm font-semibold text-gray-700 mr-1">
-                          {entry.calories} kcal
-                        </span>
+                                                <span className="text-sm font-semibold text-gray-700 mr-1">
+                                                    {entry.calories} kcal
+                                                </span>
                                                 <button
                                                     type="button"
                                                     onClick={() => startEdit(entry)}
                                                     className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
-                                                    title="Edytuj ilość"
-                                                    aria-label="Edytuj ilość"
+                                                    title={t('diary.editQuantity')}
+                                                    aria-label={t('diary.editQuantity')}
                                                 >
                                                     <svg
                                                         className="w-4 h-4"
@@ -484,8 +488,8 @@ export default function Diary() {
                                                     type="button"
                                                     onClick={() => handleDelete(entry.id)}
                                                     className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                                                    title="Usuń wpis"
-                                                    aria-label="Usuń wpis"
+                                                    title={t('diary.deleteEntry')}
+                                                    aria-label={t('diary.deleteEntry')}
                                                 >
                                                     <svg
                                                         className="w-4 h-4"
@@ -518,7 +522,7 @@ export default function Diary() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 <div>
                                     <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">Kalorie</span>
+                                        <span className="font-semibold text-gray-800">{t('diary.calories')}</span>
                                         <span
                                             className={
                                                 totals.calories > profile.targetCalories
@@ -526,8 +530,8 @@ export default function Diary() {
                                                     : ''
                                             }
                                         >
-                      {totals.calories}/{Math.round(profile.targetCalories)} kcal
-                    </span>
+                                            {totals.calories}/{Math.round(profile.targetCalories)} kcal
+                                        </span>
                                     </div>
                                     <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
                                         <div
@@ -543,10 +547,10 @@ export default function Diary() {
 
                                 <div>
                                     <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">Białko</span>
+                                        <span className="font-semibold text-gray-800">{t('diary.protein')}</span>
                                         <span>
-                      {Math.round(totals.protein)}/{Math.round(profile.targetProteinG)}g
-                    </span>
+                                            {Math.round(totals.protein)}/{Math.round(profile.targetProteinG)}g
+                                        </span>
                                     </div>
                                     <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
                                         <div
@@ -560,10 +564,10 @@ export default function Diary() {
 
                                 <div>
                                     <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">Tłuszcze</span>
+                                        <span className="font-semibold text-gray-800">{t('diary.fat')}</span>
                                         <span>
-                      {Math.round(totals.fat)}/{Math.round(profile.targetFatsG)}g
-                    </span>
+                                            {Math.round(totals.fat)}/{Math.round(profile.targetFatsG)}g
+                                        </span>
                                     </div>
                                     <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
                                         <div
@@ -577,10 +581,10 @@ export default function Diary() {
 
                                 <div>
                                     <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">Węgle</span>
+                                        <span className="font-semibold text-gray-800">{t('diary.carbs')}</span>
                                         <span>
-                      {Math.round(totals.carbs)}/{Math.round(profile.targetCarbsG)}g
-                    </span>
+                                            {Math.round(totals.carbs)}/{Math.round(profile.targetCarbsG)}g
+                                        </span>
                                     </div>
                                     <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
                                         <div
@@ -596,18 +600,19 @@ export default function Diary() {
                             <div className="flex flex-wrap items-center justify-between gap-3 py-1">
                                 <div>
                                     <p className="font-bold text-gray-800 text-sm">
-                                        Uzupełnij profil, żeby zobaczyć swoje cele
+                                        {t('diary.completeProfileTitle')}
                                     </p>
                                     <p className="text-xs text-gray-500">
-                                        Zjedzono dziś: {totals.calories} kcal (B {Math.round(totals.protein)}g · T{' '}
-                                        {Math.round(totals.fat)}g · W {Math.round(totals.carbs)}g)
+                                        {t('diary.eatenToday')} {totals.calories} kcal ({t('macros.proteinShort')}{' '}
+                                        {Math.round(totals.protein)}g · {t('macros.fatShort')} {Math.round(totals.fat)}g ·{' '}
+                                        {t('macros.carbsShort')} {Math.round(totals.carbs)}g)
                                     </p>
                                 </div>
                                 <Link
                                     to="/profile/diet"
                                     className="bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-emerald-700 transition"
                                 >
-                                    Uzupełnij profil
+                                    {t('diary.completeProfile')}
                                 </Link>
                             </div>
                         )}
@@ -625,7 +630,7 @@ export default function Diary() {
             {modalMealType && (
                 <AddEntryModal
                     mealType={modalMealType}
-                    mealLabel={MEAL_LABELS[modalMealType]}
+                    mealLabel={t(`mealTypes.${modalMealType}`)}
                     exclusions={exclusions}
                     onClose={() => setModalMealType(null)}
                     onAdd={handleAddEntry}

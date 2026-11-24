@@ -69,5 +69,32 @@
     "servings": "Servings",
     "amountGrams": "Amount (g)",
     "submit": "Add to diary"
+  },
+  "mealTypes": {
+    "BREAKFAST": "Breakfast",
+    "SECOND_BREAKFAST": "Second breakfast",
+    "LUNCH": "Lunch",
+    "SNACK": "Snack",
+    "DINNER": "Dinner"
+  },
+  "units": {
+    "portion": "serving",
+    "g": "g"
+  },
+  "diary": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "tomorrow": "Tomorrow",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "editQuantity": "Edit amount",
+    "deleteEntry": "Delete entry",
+    "calories": "Calories",
+    "protein": "Protein",
+    "fat": "Fat",
+    "carbs": "Carbs",
+    "completeProfileTitle": "Complete your profile to see your targets",
+    "eatenToday": "Eaten today:",
+    "completeProfile": "Complete profile"
   }
 }

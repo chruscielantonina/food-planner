@@ -69,5 +69,32 @@
     "servings": "Liczba porcji",
     "amountGrams": "Ilość (g)",
     "submit": "Dodaj do dziennika"
+  },
+  "mealTypes": {
+    "BREAKFAST": "Śniadanie",
+    "SECOND_BREAKFAST": "Drugie śniadanie",
+    "LUNCH": "Obiad",
+    "SNACK": "Przekąska",
+    "DINNER": "Kolacja"
+  },
+  "units": {
+    "portion": "porcja",
+    "g": "g"
+  },
+  "diary": {
+    "today": "Dziś",
+    "yesterday": "Wczoraj",
+    "tomorrow": "Jutro",
+    "prevDay": "Poprzedni dzień",
+    "nextDay": "Następny dzień",
+    "editQuantity": "Edytuj ilość",
+    "deleteEntry": "Usuń wpis",
+    "calories": "Kalorie",
+    "protein": "Białko",
+    "fat": "Tłuszcze",
+    "carbs": "Węgle",
+    "completeProfileTitle": "Uzupełnij profil, żeby zobaczyć swoje cele",
+    "eatenToday": "Zjedzono dziś:",
+    "completeProfile": "Uzupełnij profil"
   }
 }
