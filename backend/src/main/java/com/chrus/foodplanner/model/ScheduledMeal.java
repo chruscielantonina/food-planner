@@ -30,8 +30,17 @@ public class ScheduledMeal {
     private User user;
 
     @ManyToOne
-    @JoinColumn(name = "meal_id", nullable = false)
+    @JoinColumn(name = "meal_id")
     private Meal meal;
+
+    @ManyToOne
+    @JoinColumn(name = "ingredient_id")
+    private Ingredient ingredient;
+
+    @ManyToOne
+    @JoinColumn(name = "batch_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private MealPrepBatch batch;
 
     @Column(name = "scheduled_date", nullable = false)
     private LocalDate scheduledDate;
@@ -49,7 +58,23 @@ public class ScheduledMeal {
     @Column(name = "is_eaten", nullable = false)
     private boolean isEaten = false;
 
+    @Column(name = "is_prep_day", nullable = false)
+    private boolean isPrepDay = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @PrePersist
+    @PreUpdate
+    private void validateMealOrIngredient() {
+        boolean hasMeal = meal != null;
+        boolean hasIngredient = ingredient != null;
+
+        if (hasMeal == hasIngredient) {
+            throw new IllegalStateException(
+                    "ScheduledMeal must have either meal or ingredient set, but not both."
+            );
+        }
+    }
 }
