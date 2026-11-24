@@ -34,6 +34,39 @@ const MEAL_LABELS: Record<MealType, string> = {
 
 const ONBOARDING_SKIPPED_TOKEN_KEY = 'diet_onboarding_skipped_token';
 
+function isCurrentUserAdmin(): boolean {
+    const token = localStorage.getItem('jwt_token');
+    if (!token) return false;
+
+    try {
+        const payloadBase64 = token.split('.')[1];
+        const normalized = payloadBase64.replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(normalized)) as {
+            role?: string;
+            roles?: string[];
+            authorities?: (string | { authority?: string })[];
+        };
+
+        const isAdminValue = (val?: string) =>
+            val === 'ADMIN' || val === 'ROLE_ADMIN';
+
+        if (isAdminValue(payload.role)) return true;
+        if (Array.isArray(payload.roles) && payload.roles.some(isAdminValue)) return true;
+        if (
+            Array.isArray(payload.authorities) &&
+            payload.authorities.some((item) =>
+                typeof item === 'string' ? isAdminValue(item) : isAdminValue(item?.authority)
+            )
+        ) {
+            return true;
+        }
+
+        return false;
+    } catch {
+        return false;
+    }
+}
+
 function isOnboardingSkippedForCurrentLogin(): boolean {
     const currentToken = localStorage.getItem('jwt_token');
     if (!currentToken) return false;
@@ -105,7 +138,7 @@ export default function Diary() {
     useEffect(() => {
         const fetchUserContext = async () => {
             const maybeOpenOnboarding = () => {
-                if (!isOnboardingSkippedForCurrentLogin()) {
+                if (!isCurrentUserAdmin() && !isOnboardingSkippedForCurrentLogin()) {
                     setShowOnboarding(true);
                 }
             };

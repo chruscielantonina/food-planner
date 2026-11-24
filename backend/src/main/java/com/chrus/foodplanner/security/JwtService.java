@@ -1,5 +1,6 @@
 package com.chrus.foodplanner.security;
 
+import com.chrus.foodplanner.model.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -31,15 +32,16 @@ public class JwtService {
     /**
      * Generates a secure JWT fot the authenticated user.
      *
-     * @param email the user's email used as the token subject
+     * @param user the user's email used as the token subject
      * @return a signed JWT string
      */
-    public String generateToken(String email) {
+    public String generateToken(User user) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
-                .subject(email)
+                .subject(user.getEmail())
+                .claim("role", user.getRole().name())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(getSigningKey())
