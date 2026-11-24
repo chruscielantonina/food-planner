@@ -79,7 +79,7 @@ export default function UserMenu() {
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
                 className="w-10 h-10 rounded-full bg-white text-emerald-700 font-bold text-sm flex items-center justify-center shadow-sm hover:bg-emerald-50 ring-2 ring-emerald-400/60 transition cursor-pointer"
-                aria-label="Menu użytkownika"
+                aria-label={t('userMenu.ariaLabel')}
                 aria-expanded={open}
             >
                 {initials}
@@ -89,7 +89,7 @@ export default function UserMenu() {
                 <div className="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50 text-gray-800">
                     {email && (
                         <div className="px-4 py-2.5 border-b border-gray-100">
-                            <p className="text-xs text-gray-400">Zalogowano jako</p>
+                            <p className="text-xs text-gray-400">{t('userMenu.signedInAs')}</p>
                             <p className="text-sm font-semibold text-gray-800 truncate">{email}</p>
                         </div>
                     )}
@@ -100,7 +100,7 @@ export default function UserMenu() {
                             onClick={() => setOpen(false)}
                             className="block px-4 py-2 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
                         >
-                            Mój profil
+                            {t('myProfile.title')}
                         </Link>
                     </div>
 

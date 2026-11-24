@@ -269,5 +269,14 @@
     "loading": "Ładowanie tagów...",
     "loadError": "Nie udało się pobrać listy tagów.",
     "empty": "Brak pasujących tagów."
+  },
+  "userMenu": {
+    "ariaLabel": "Menu użytkownika",
+    "signedInAs": "Zalogowano jako"
+  },
+  "welcome": {
+    "title": "Witaj w FoodPlanner",
+    "description": "Planuj codzienne posiłki, kontroluj kalorie i makroskładniki oraz pilnuj swoich wykluczeń dietetycznych w jednym miejscu.",
+    "createAccount": "Załóż konto"
   }
 }

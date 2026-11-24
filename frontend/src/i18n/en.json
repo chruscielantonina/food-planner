@@ -269,5 +269,14 @@
     "loading": "Loading tags...",
     "loadError": "Failed to load the tag list.",
     "empty": "No matching tags."
+  },
+  "userMenu": {
+    "ariaLabel": "User menu",
+    "signedInAs": "Signed in as"
+  },
+  "welcome": {
+    "title": "Welcome to FoodPlanner",
+    "description": "Plan your daily meals, track calories and macros, and keep an eye on your dietary exclusions, all in one place.",
+    "createAccount": "Create account"
   }
 }
