@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import java.util.Map;
 
 import java.util.List;
 import java.util.UUID;
@@ -100,5 +101,17 @@ public class PantryController {
             @AuthenticationPrincipal User currentUser) {
         pantryService.deleteItem(itemId, currentUser);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Permanently deletes all expired items from the authenticated user's pantry.
+     *
+     * @param currentUser the currently authenticated user
+     * @return HTTP 200 OK containing a JSON object with the number of removed items ({@code deletedCount})
+     */
+    @DeleteMapping("/items/expired")
+    public ResponseEntity<Object> deleteExpiredItems(@AuthenticationPrincipal User currentUser) {
+        int deletedCount = pantryService.deleteExpiredItems(currentUser);
+        return ResponseEntity.ok(Map.of("deletedCount", deletedCount));
     }
 }

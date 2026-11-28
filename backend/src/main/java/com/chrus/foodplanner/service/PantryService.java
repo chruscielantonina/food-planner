@@ -217,6 +217,32 @@ public class PantryService {
     }
 
     /**
+     * Permanently removes all expired items (with an expiration date strictly before today)
+     * from the authenticated user's pantry in a single operation.
+     * Updates the pantry's last-modified timestamp if at least one item was removed.
+     *
+     * @param currentUser the currently authenticated user
+     * @return the number of expired items deleted from the pantry
+     */
+    @Transactional
+    public int deleteExpiredItems(User currentUser) {
+        Optional<Pantry> pantryOpt = pantryRepository.findByUserId(currentUser.getId());
+        if (pantryOpt.isEmpty()) {
+            return 0;
+        }
+
+        Pantry pantry = pantryOpt.get();
+        int deletedCount = pantryItemRepository.deleteExpiredByPantryId(pantry.getId(), LocalDate.now());
+
+        if (deletedCount > 0) {
+            pantry.setUpdatedAt(LocalDateTime.now());
+            pantryRepository.save(pantry);
+        }
+
+        return deletedCount;
+    }
+
+    /**
      * Retrieves the pantry assigned to the given user, or lazily creates and persists
      * a new empty pantry if the user has not initialized one yet.
      *
