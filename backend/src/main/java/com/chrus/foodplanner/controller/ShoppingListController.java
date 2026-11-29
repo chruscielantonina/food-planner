@@ -165,4 +165,20 @@ public class ShoppingListController {
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(shoppingListService.transferBoughtToPantry(listId, request, currentUser));
     }
+
+    /**
+     * Updates the name of an existing shopping list.
+     *
+     * @param listId      the unique identifier of the shopping list to rename
+     * @param request     the validated DTO containing the new list name
+     * @param currentUser the currently authenticated user
+     * @return HTTP 200 OK containing the updated {@link ShoppingListResponse}
+     */
+    @PatchMapping("/{listId}")
+    public ResponseEntity<ShoppingListResponse> updateShoppingList(
+            @PathVariable UUID listId,
+            @Valid @RequestBody ShoppingListUpdateRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(shoppingListService.updateShoppingList(listId, request, currentUser));
+    }
 }

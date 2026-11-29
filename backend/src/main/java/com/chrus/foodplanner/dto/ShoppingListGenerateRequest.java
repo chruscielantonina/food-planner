@@ -8,6 +8,8 @@ import java.time.LocalDate;
 @Data
 public class ShoppingListGenerateRequest {
 
+    private String name;
+
     @NotNull(message = "dateFrom is required")
     private LocalDate dateFrom;
 

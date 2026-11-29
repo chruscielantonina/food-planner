@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -23,6 +24,7 @@ public class ShoppingListService {
 
     private static final String DEFAULT_INGREDIENT_UNIT = "g";
     private static final String DEFAULT_CUSTOM_UNIT = "szt";
+    private static final DateTimeFormatter LIST_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final ShoppingListRepository shoppingListRepository;
     private final ShoppingListItemRepository shoppingListItemRepository;
@@ -38,7 +40,7 @@ public class ShoppingListService {
      * portions, batch-cooked meals are counted once on their prep day for the whole batch,
      * and non-expired pantry stock can optionally be subtracted automatically.
      *
-     * @param request     the generation parameters including date range and pantry subtraction flag
+     * @param request     the generation parameters including date range, optional name, and pantry subtraction flag
      * @param currentUser the currently authenticated user
      * @return the newly created {@link ShoppingListResponse} with calculated items
      * @throws IllegalArgumentException if {@code dateFrom} is after {@code dateTo}
@@ -97,6 +99,12 @@ public class ShoppingListService {
         shoppingList.setUser(currentUser);
         shoppingList.setDateFrom(request.getDateFrom());
         shoppingList.setDateTo(request.getDateTo());
+
+        String resolvedName = (request.getName() != null && !request.getName().isBlank())
+                ? request.getName().trim()
+                : buildDefaultName(request.getDateFrom(), request.getDateTo());
+        shoppingList.setName(resolvedName);
+
         ShoppingList savedList = shoppingListRepository.saveAndFlush(shoppingList);
 
         List<ShoppingListItem> itemsToSave = new ArrayList<>();
@@ -116,6 +124,30 @@ public class ShoppingListService {
 
         List<ShoppingListItem> savedItems = shoppingListItemRepository.saveAll(itemsToSave);
         return buildListResponse(savedList, savedItems, activePantryItems);
+    }
+
+    /**
+     * Updates the display name of an existing shopping list after verifying ownership.
+     *
+     * @param listId      the unique identifier of the shopping list to rename
+     * @param request     the DTO containing the new non-blank list name
+     * @param currentUser the currently authenticated user
+     * @return the updated {@link ShoppingListResponse}
+     * @throws IllegalArgumentException if the shopping list does not exist or does not belong to the user
+     */
+    @Transactional
+    public ShoppingListResponse updateShoppingList(
+            UUID listId,
+            ShoppingListUpdateRequest request,
+            User currentUser) {
+        ShoppingList list = findOwnedList(listId, currentUser);
+        list.setName(request.getName().trim());
+        ShoppingList updated = shoppingListRepository.save(list);
+
+        List<ShoppingListItem> items = shoppingListItemRepository
+                .findByShoppingListIdOrderByIsBoughtAscIdAsc(updated.getId());
+        List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
+        return buildListResponse(updated, items, activePantryItems);
     }
 
     /**
@@ -507,7 +539,7 @@ public class ShoppingListService {
     }
 
     /*
-     * Assembles the complete ShoppingListResponse DTO with item counters and pantry stock hints.
+     * Assembles the complete ShoppingListResponse DTO with display name, item counters, and pantry stock hints.
      */
     private ShoppingListResponse buildListResponse(
             ShoppingList list,
@@ -521,8 +553,13 @@ public class ShoppingListService {
                 .filter(ShoppingListItemResponse::isBought)
                 .count();
 
+        String displayName = (list.getName() != null && !list.getName().isBlank())
+                ? list.getName()
+                : buildDefaultName(list.getDateFrom(), list.getDateTo());
+
         return ShoppingListResponse.builder()
                 .id(list.getId())
+                .name(displayName)
                 .dateFrom(list.getDateFrom())
                 .dateTo(list.getDateTo())
                 .createdAt(list.getCreatedAt())
@@ -550,6 +587,18 @@ public class ShoppingListService {
                 .isBought(item.isBought())
                 .inPantryAmount(inPantry)
                 .build();
+    }
+
+    /*
+     * Generates a default human-readable shopping list name from its date range
+     * (e.g. "30.11.2026 - 06.12.2026", or a single date if dateFrom equals dateTo).
+     */
+    private String buildDefaultName(LocalDate dateFrom, LocalDate dateTo) {
+        String fromFormatted = dateFrom.format(LIST_NAME_DATE_FORMAT);
+        if (dateFrom.equals(dateTo)) {
+            return fromFormatted;
+        }
+        return fromFormatted + " - " + dateTo.format(LIST_NAME_DATE_FORMAT);
     }
 
     /*

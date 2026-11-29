@@ -28,6 +28,9 @@ public class ShoppingList {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private User user;
 
+    @Column(name = "name")
+    private String name;
+
     @Column(name = "date_from", nullable = false)
     private LocalDate dateFrom;
 

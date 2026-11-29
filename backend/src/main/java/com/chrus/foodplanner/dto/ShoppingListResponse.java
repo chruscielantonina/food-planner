@@ -12,6 +12,7 @@ import java.util.UUID;
 @Builder
 public class ShoppingListResponse {
     private UUID id;
+    private String name;
     private LocalDate dateFrom;
     private LocalDate dateTo;
     private LocalDateTime createdAt;
