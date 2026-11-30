@@ -42,4 +42,6 @@ public interface UserExclusionRepository extends JpaRepository<UserExclusion, UU
      * @return true if the exclusion exists, false otherwise
      */
     boolean existsByUserAndTagId(User user, UUID tagId);
+
+    List<UserExclusion> findByUserId(UUID userId);
 }

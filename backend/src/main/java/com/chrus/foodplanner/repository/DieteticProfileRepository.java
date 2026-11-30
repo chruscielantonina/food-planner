@@ -28,4 +28,6 @@ public interface DieteticProfileRepository extends JpaRepository<DieteticProfile
      * @return true if the user already has a dietetic profile, false otherwise
      */
     boolean existsByUser(User user);
+
+    Optional<DieteticProfile> findByUserId(UUID userId);
 }
