@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Represents a single recommended meal assigned to a specific meal slot in a generated plan preview,
- * including its nutritional breakdown and scoring details.
+ * including its scaled ingredients, nutritional breakdown, and scoring details.
  */
 @Data
 @Builder
@@ -34,4 +34,5 @@ public class GeneratedMealSlotResponse {
 
     private List<String> matchedPantryIngredients;
     private List<String> expiringSoonIngredients;
+    private List<ScaledIngredientDto> ingredients;
 }

@@ -35,6 +35,15 @@ public class SingleMealRecommendationRequest {
      */
     private List<UUID> excludeMealIds;
 
+    /**
+     * When true (default), candidate servings are automatically scaled within [0.5, 2.5] (0.1 step)
+     * to fit the slot's remaining calorie target, rounded according to the user's DieteticGoalEnum.
+     */
+    private Boolean autoScaleServings = true;
+
+    /**
+     * Fixed servings count used when {@code autoScaleServings} is false (defaults to 1.0).
+     */
     @Positive(message = "servings must be positive")
     private Double servings = 1.0;
 

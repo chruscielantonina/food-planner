@@ -29,7 +29,15 @@ public class MealPlanGenerateRequest {
     private List<MealTypeEnum> mealTypes;
 
     /**
-     * Number of servings to plan for each generated meal slot (defaults to 1.0).
+     * When true (default), each meal's servings are automatically scaled within [0.5, 2.5] (0.1 step)
+     * to fit the slot's calorie target, rounded according to the user's DieteticGoalEnum.
+     * When false, fixed {@code servingsPerMeal} is used for every slot.
+     */
+    private Boolean autoScaleServings = true;
+
+    /**
+     * Fixed number of servings per meal slot used when {@code autoScaleServings} is false
+     * (or as fallback when a meal has 0 kcal). Defaults to 1.0.
      */
     @Positive(message = "servingsPerMeal must be positive")
     private Double servingsPerMeal = 1.0;
