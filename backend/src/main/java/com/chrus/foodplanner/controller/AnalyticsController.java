@@ -1,6 +1,7 @@
 package com.chrus.foodplanner.controller;
 
 import com.chrus.foodplanner.dto.DailyBalanceResponse;
+import com.chrus.foodplanner.dto.VitaminAnalyticsResponse;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.service.AnalyticsService;
 import lombok.RequiredArgsConstructor;
@@ -37,5 +38,22 @@ public class AnalyticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(analyticsService.getDailyBalance(date, currentUser));
+    }
+
+    /**
+     * Retrieves cumulative vitamin intake (A, C, D, E, B12), daily averages, RWS realization
+     * percentages, and deficiency flags for a single day or date range.
+     *
+     * @param dateFrom    optional start date (YYYY-MM-DD); defaults to today if both dates are omitted
+     * @param dateTo      optional end date (YYYY-MM-DD); defaults to {@code dateFrom} for single-day analysis
+     * @param currentUser the currently authenticated user
+     * @return HTTP 200 OK containing {@link VitaminAnalyticsResponse}
+     */
+    @GetMapping("/vitamins")
+    public ResponseEntity<VitaminAnalyticsResponse> getVitaminAnalytics(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(analyticsService.getVitaminAnalytics(dateFrom, dateTo, currentUser));
     }
 }
