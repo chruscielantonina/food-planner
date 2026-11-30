@@ -10,19 +10,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Service responsible for nutritional analytics, including daily caloric and macronutrient
- * balance monitoring (UC-6.1) and vitamin intake / RWS deficiency tracking (UC-6.2).
+ * balance monitoring (UC-6.1), vitamin intake and RWS deficiency tracking (UC-6.2),
+ * and multi-day period summaries (UC-6.3).
  */
 @Service
 @RequiredArgsConstructor
 public class AnalyticsService {
 
     private static final int MAX_ANALYTICS_DAYS = 90;
+    private static final int DEFAULT_PERIOD_DAYS = 7;
 
     private static final double DEFAULT_CALORIES = 2000.0;
     private static final double DEFAULT_PROTEIN_G = 120.0;
@@ -43,7 +43,7 @@ public class AnalyticsService {
     private final ScheduledMealService scheduledMealService;
 
     /**
-     * Computes the daily energy and macronutrient balance for the specified date.
+     * Computes the daily energy and macronutrient balance for the specified date (UC-6.1).
      * Aggregates both eaten and planned entries from the user's schedule, compares them
      * against {@link DieteticProfile} targets, and calculates remaining-to-consume indicators
      * and completion percentages.
@@ -58,20 +58,7 @@ public class AnalyticsService {
 
         Optional<DieteticProfile> profileOpt = dieteticProfileRepository.findByUserId(currentUser.getId());
         boolean profileConfigured = profileOpt.isPresent() && profileOpt.get().getTargetCalories() > 0;
-
-        MacroTotalsDto targets = profileConfigured
-                ? MacroTotalsDto.builder()
-                .calories(profileOpt.get().getTargetCalories())
-                .protein(round1(profileOpt.get().getTargetProteinG()))
-                .fats(round1(profileOpt.get().getTargetFatsG()))
-                .carbs(round1(profileOpt.get().getTargetCarbsG()))
-                .build()
-                : MacroTotalsDto.builder()
-                .calories(DEFAULT_CALORIES)
-                .protein(DEFAULT_PROTEIN_G)
-                .fats(DEFAULT_FATS_G)
-                .carbs(DEFAULT_CARBS_G)
-                .build();
+        MacroTotalsDto targets = resolveMacroTargets(profileOpt);
 
         List<ScheduledMeal> entries = scheduledMealRepository
                 .findByUserIdAndScheduledDateOrderByCreatedAtAsc(currentUser.getId(), targetDate);
@@ -135,7 +122,7 @@ public class AnalyticsService {
 
     /**
      * Computes cumulative vitamin intake (A, C, D, E, B12), daily averages, RWS realization
-     * percentages, and deficiency flags across a single day or date range.
+     * percentages, and deficiency flags across a single day or date range (UC-6.2).
      *
      * @param dateFrom    start of the analyzed range (defaults to today when both dates are null)
      * @param dateTo      end of the analyzed range (defaults to {@code dateFrom} when omitted)
@@ -150,24 +137,10 @@ public class AnalyticsService {
             User currentUser) {
         LocalDate resolvedFrom = dateFrom != null ? dateFrom : (dateTo != null ? dateTo : LocalDate.now());
         LocalDate resolvedTo = dateTo != null ? dateTo : resolvedFrom;
-
-        if (resolvedFrom.isAfter(resolvedTo)) {
-            throw new IllegalArgumentException("dateFrom cannot be after dateTo.");
-        }
-
-        long totalDays = ChronoUnit.DAYS.between(resolvedFrom, resolvedTo) + 1;
-        if (totalDays > MAX_ANALYTICS_DAYS) {
-            throw new IllegalArgumentException("Analytics range cannot exceed " + MAX_ANALYTICS_DAYS + " days.");
-        }
+        long totalDays = validateAndCountDays(resolvedFrom, resolvedTo);
 
         Optional<DieteticProfile> profileOpt = dieteticProfileRepository.findByUserId(currentUser.getId());
         boolean profileConfigured = profileOpt.isPresent() && hasConfiguredVitaminTargets(profileOpt.get());
-
-        double targetA = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminAMcg).orElse(0.0), DEFAULT_VITAMIN_A_MCG);
-        double targetC = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminCMg).orElse(0.0), DEFAULT_VITAMIN_C_MG);
-        double targetD = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminDMcg).orElse(0.0), DEFAULT_VITAMIN_D_MCG);
-        double targetE = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminEMg).orElse(0.0), DEFAULT_VITAMIN_E_MG);
-        double targetB12 = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminB12Mcg).orElse(0.0), DEFAULT_VITAMIN_B12_MCG);
 
         List<ScheduledMeal> entries = scheduledMealRepository
                 .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
@@ -175,6 +148,229 @@ public class AnalyticsService {
                         resolvedFrom,
                         resolvedTo
                 );
+
+        List<VitaminStatusDto> vitamins = computeVitaminStatuses(profileOpt, entries, totalDays);
+
+        List<String> eatenDeficiencies = vitamins.stream()
+                .filter(VitaminStatusDto::isEatenDeficient)
+                .map(VitaminStatusDto::getName)
+                .toList();
+
+        List<String> plannedDeficiencies = vitamins.stream()
+                .filter(VitaminStatusDto::isPlannedDeficient)
+                .map(VitaminStatusDto::getName)
+                .toList();
+
+        return VitaminAnalyticsResponse.builder()
+                .dateFrom(resolvedFrom)
+                .dateTo(resolvedTo)
+                .totalDays((int) totalDays)
+                .profileConfigured(profileConfigured)
+                .deficiencyThresholdPercent(DEFICIENCY_THRESHOLD_PERCENT)
+                .vitamins(vitamins)
+                .eatenDeficiencies(eatenDeficiencies)
+                .plannedDeficiencies(plannedDeficiencies)
+                .build();
+    }
+
+    /**
+     * Generates a period nutritional summary for a chosen date range (UC-6.3), including average
+     * daily calories and macronutrients, target realization percentages, vitamin RWS coverage,
+     * deficiency alerts, and a day-by-day breakdown for chart visualization.
+     * Defaults to the last {@value #DEFAULT_PERIOD_DAYS} days ending today when both dates are omitted.
+     *
+     * @param dateFrom    optional start date of the period (inclusive)
+     * @param dateTo      optional end date of the period (inclusive)
+     * @param currentUser the currently authenticated user
+     * @return a {@link PeriodSummaryResponse} containing aggregated averages, vitamins, and daily points
+     * @throws IllegalArgumentException if {@code dateFrom} is after {@code dateTo} or range exceeds {@value #MAX_ANALYTICS_DAYS} days
+     */
+    @Transactional(readOnly = true)
+    public PeriodSummaryResponse getPeriodSummary(
+            LocalDate dateFrom,
+            LocalDate dateTo,
+            User currentUser) {
+        LocalDate resolvedTo;
+        LocalDate resolvedFrom;
+        if (dateFrom == null && dateTo == null) {
+            resolvedTo = LocalDate.now();
+            resolvedFrom = resolvedTo.minusDays(DEFAULT_PERIOD_DAYS - 1L);
+        } else if (dateFrom != null && dateTo == null) {
+            resolvedFrom = dateFrom;
+            resolvedTo = dateFrom;
+        } else if (dateFrom == null) {
+            resolvedTo = dateTo;
+            resolvedFrom = resolvedTo.minusDays(DEFAULT_PERIOD_DAYS - 1L);
+        } else {
+            resolvedFrom = dateFrom;
+            resolvedTo = dateTo;
+        }
+
+        long totalDays = validateAndCountDays(resolvedFrom, resolvedTo);
+
+        Optional<DieteticProfile> profileOpt = dieteticProfileRepository.findByUserId(currentUser.getId());
+        boolean profileConfigured = profileOpt.isPresent() && profileOpt.get().getTargetCalories() > 0;
+        MacroTotalsDto dailyTargets = resolveMacroTargets(profileOpt);
+
+        List<ScheduledMeal> entries = scheduledMealRepository
+                .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                        currentUser.getId(),
+                        resolvedFrom,
+                        resolvedTo
+                );
+
+        // Pre-initialize accumulator for every calendar day so charts have no date gaps
+        Map<LocalDate, DayAccumulator> dailyMap = new LinkedHashMap<>();
+        for (LocalDate d = resolvedFrom; !d.isAfter(resolvedTo); d = d.plusDays(1)) {
+            dailyMap.put(d, new DayAccumulator());
+        }
+
+        double totalPlannedCal = 0.0, totalPlannedPro = 0.0, totalPlannedFat = 0.0, totalPlannedCarb = 0.0;
+        double totalEatenCal = 0.0, totalEatenPro = 0.0, totalEatenFat = 0.0, totalEatenCarb = 0.0;
+
+        for (ScheduledMeal entry : entries) {
+            MacroValues values = computeExactMacros(entry);
+            DayAccumulator acc = dailyMap.get(entry.getScheduledDate());
+
+            totalPlannedCal += values.calories;
+            totalPlannedPro += values.protein;
+            totalPlannedFat += values.fats;
+            totalPlannedCarb += values.carbs;
+
+            if (acc != null) {
+                acc.plannedMealsCount++;
+                acc.plannedCal += values.calories;
+                acc.plannedPro += values.protein;
+                acc.plannedFat += values.fats;
+                acc.plannedCarb += values.carbs;
+            }
+
+            if (entry.isEaten()) {
+                totalEatenCal += values.calories;
+                totalEatenPro += values.protein;
+                totalEatenFat += values.fats;
+                totalEatenCarb += values.carbs;
+
+                if (acc != null) {
+                    acc.eatenMealsCount++;
+                    acc.eatenCal += values.calories;
+                    acc.eatenPro += values.protein;
+                    acc.eatenFat += values.fats;
+                    acc.eatenCarb += values.carbs;
+                }
+            }
+        }
+
+        int daysWithPlanned = 0;
+        int daysWithEaten = 0;
+        List<DailySummaryPointDto> dailyBreakdown = new ArrayList<>((int) totalDays);
+
+        for (Map.Entry<LocalDate, DayAccumulator> mapEntry : dailyMap.entrySet()) {
+            DayAccumulator acc = mapEntry.getValue();
+            if (acc.plannedMealsCount > 0) {
+                daysWithPlanned++;
+            }
+            if (acc.eatenMealsCount > 0) {
+                daysWithEaten++;
+            }
+
+            dailyBreakdown.add(DailySummaryPointDto.builder()
+                    .date(mapEntry.getKey())
+                    .plannedMealsCount(acc.plannedMealsCount)
+                    .eatenMealsCount(acc.eatenMealsCount)
+                    .planned(buildRoundedTotals(acc.plannedCal, acc.plannedPro, acc.plannedFat, acc.plannedCarb))
+                    .eaten(buildRoundedTotals(acc.eatenCal, acc.eatenPro, acc.eatenFat, acc.eatenCarb))
+                    .build());
+        }
+
+        double avgPlannedCal = totalPlannedCal / totalDays;
+        double avgPlannedPro = totalPlannedPro / totalDays;
+        double avgPlannedFat = totalPlannedFat / totalDays;
+        double avgPlannedCarb = totalPlannedCarb / totalDays;
+
+        double avgEatenCal = totalEatenCal / totalDays;
+        double avgEatenPro = totalEatenPro / totalDays;
+        double avgEatenFat = totalEatenFat / totalDays;
+        double avgEatenCarb = totalEatenCarb / totalDays;
+
+        List<VitaminStatusDto> vitamins = computeVitaminStatuses(profileOpt, entries, totalDays);
+        List<String> plannedDeficiencies = vitamins.stream()
+                .filter(VitaminStatusDto::isPlannedDeficient)
+                .map(VitaminStatusDto::getName)
+                .toList();
+        List<String> eatenDeficiencies = vitamins.stream()
+                .filter(VitaminStatusDto::isEatenDeficient)
+                .map(VitaminStatusDto::getName)
+                .toList();
+
+        return PeriodSummaryResponse.builder()
+                .dateFrom(resolvedFrom)
+                .dateTo(resolvedTo)
+                .totalDays((int) totalDays)
+                .daysWithPlannedMeals(daysWithPlanned)
+                .daysWithEatenMeals(daysWithEaten)
+                .profileConfigured(profileConfigured)
+                .dailyTargets(dailyTargets)
+                .plannedTotals(buildRoundedTotals(totalPlannedCal, totalPlannedPro, totalPlannedFat, totalPlannedCarb))
+                .eatenTotals(buildRoundedTotals(totalEatenCal, totalEatenPro, totalEatenFat, totalEatenCarb))
+                .plannedDailyAverage(buildRoundedTotals(avgPlannedCal, avgPlannedPro, avgPlannedFat, avgPlannedCarb))
+                .eatenDailyAverage(buildRoundedTotals(avgEatenCal, avgEatenPro, avgEatenFat, avgEatenCarb))
+                .plannedTargetPercent(buildPercentTotals(avgPlannedCal, avgPlannedPro, avgPlannedFat, avgPlannedCarb, dailyTargets))
+                .eatenTargetPercent(buildPercentTotals(avgEatenCal, avgEatenPro, avgEatenFat, avgEatenCarb, dailyTargets))
+                .vitamins(vitamins)
+                .plannedDeficiencies(plannedDeficiencies)
+                .eatenDeficiencies(eatenDeficiencies)
+                .dailyBreakdown(dailyBreakdown)
+                .build();
+    }
+
+    /*
+     * Validates that the date range is chronologically valid and within MAX_ANALYTICS_DAYS.
+     */
+    private long validateAndCountDays(LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("dateFrom cannot be after dateTo.");
+        }
+        long totalDays = ChronoUnit.DAYS.between(from, to) + 1;
+        if (totalDays > MAX_ANALYTICS_DAYS) {
+            throw new IllegalArgumentException("Analytics range cannot exceed " + MAX_ANALYTICS_DAYS + " days.");
+        }
+        return totalDays;
+    }
+
+    /*
+     * Resolves daily calorie and macronutrient targets from DieteticProfile, falling back to defaults.
+     */
+    private MacroTotalsDto resolveMacroTargets(Optional<DieteticProfile> profileOpt) {
+        if (profileOpt.isPresent() && profileOpt.get().getTargetCalories() > 0) {
+            DieteticProfile p = profileOpt.get();
+            return MacroTotalsDto.builder()
+                    .calories(p.getTargetCalories())
+                    .protein(round1(p.getTargetProteinG()))
+                    .fats(round1(p.getTargetFatsG()))
+                    .carbs(round1(p.getTargetCarbsG()))
+                    .build();
+        }
+        return MacroTotalsDto.builder()
+                .calories(DEFAULT_CALORIES)
+                .protein(DEFAULT_PROTEIN_G)
+                .fats(DEFAULT_FATS_G)
+                .carbs(DEFAULT_CARBS_G)
+                .build();
+    }
+
+    /*
+     * Aggregates vitamin intake across the provided scheduled meals and builds RWS status DTOs.
+     */
+    private List<VitaminStatusDto> computeVitaminStatuses(
+            Optional<DieteticProfile> profileOpt,
+            List<ScheduledMeal> entries,
+            long totalDays) {
+        double targetA = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminAMcg).orElse(0.0), DEFAULT_VITAMIN_A_MCG);
+        double targetC = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminCMg).orElse(0.0), DEFAULT_VITAMIN_C_MG);
+        double targetD = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminDMcg).orElse(0.0), DEFAULT_VITAMIN_D_MCG);
+        double targetE = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminEMg).orElse(0.0), DEFAULT_VITAMIN_E_MG);
+        double targetB12 = resolveTarget(profileOpt.map(DieteticProfile::getTargetVitaminB12Mcg).orElse(0.0), DEFAULT_VITAMIN_B12_MCG);
 
         double plannedA = 0.0, plannedC = 0.0, plannedD = 0.0, plannedE = 0.0, plannedB12 = 0.0;
         double eatenA = 0.0, eatenC = 0.0, eatenD = 0.0, eatenE = 0.0, eatenB12 = 0.0;
@@ -197,34 +393,13 @@ public class AnalyticsService {
             }
         }
 
-        List<VitaminStatusDto> vitamins = List.of(
+        return List.of(
                 buildVitaminStatus("VITAMIN_A", "Witamina A", "mcg", targetA, plannedA, eatenA, totalDays),
                 buildVitaminStatus("VITAMIN_C", "Witamina C", "mg", targetC, plannedC, eatenC, totalDays),
                 buildVitaminStatus("VITAMIN_D", "Witamina D", "mcg", targetD, plannedD, eatenD, totalDays),
                 buildVitaminStatus("VITAMIN_E", "Witamina E", "mg", targetE, plannedE, eatenE, totalDays),
                 buildVitaminStatus("VITAMIN_B12", "Witamina B12", "mcg", targetB12, plannedB12, eatenB12, totalDays)
         );
-
-        List<String> eatenDeficiencies = vitamins.stream()
-                .filter(VitaminStatusDto::isEatenDeficient)
-                .map(VitaminStatusDto::getName)
-                .toList();
-
-        List<String> plannedDeficiencies = vitamins.stream()
-                .filter(VitaminStatusDto::isPlannedDeficient)
-                .map(VitaminStatusDto::getName)
-                .toList();
-
-        return VitaminAnalyticsResponse.builder()
-                .dateFrom(resolvedFrom)
-                .dateTo(resolvedTo)
-                .totalDays((int) totalDays)
-                .profileConfigured(profileConfigured)
-                .deficiencyThresholdPercent(DEFICIENCY_THRESHOLD_PERCENT)
-                .vitamins(vitamins)
-                .eatenDeficiencies(eatenDeficiencies)
-                .plannedDeficiencies(plannedDeficiencies)
-                .build();
     }
 
     /*
@@ -415,5 +590,12 @@ public class AnalyticsService {
     }
 
     private record VitaminValues(double vitA, double vitC, double vitD, double vitE, double vitB12) {
+    }
+
+    private static class DayAccumulator {
+        int plannedMealsCount = 0;
+        int eatenMealsCount = 0;
+        double plannedCal = 0.0, plannedPro = 0.0, plannedFat = 0.0, plannedCarb = 0.0;
+        double eatenCal = 0.0, eatenPro = 0.0, eatenFat = 0.0, eatenCarb = 0.0;
     }
 }

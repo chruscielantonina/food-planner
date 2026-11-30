@@ -1,6 +1,7 @@
 package com.chrus.foodplanner.controller;
 
 import com.chrus.foodplanner.dto.DailyBalanceResponse;
+import com.chrus.foodplanner.dto.PeriodSummaryResponse;
 import com.chrus.foodplanner.dto.VitaminAnalyticsResponse;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.service.AnalyticsService;
@@ -16,7 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 /**
- * REST controller exposing daily nutritional balance and vitamin analytics endpoints.
+ * REST controller exposing daily nutritional balance, vitamin analytics,
+ * and period summary endpoints.
  */
 @RestController
 @RequestMapping("/api/analytics")
@@ -27,7 +29,7 @@ public class AnalyticsController {
 
     /**
      * Retrieves the daily caloric and macronutrient balance for the specified date
-     * (or today if omitted), including eaten/planned totals, targets, and remaining values.
+     * (or today if omitted), including eaten/planned totals, targets, and remaining values (UC-6.1).
      *
      * @param date        optional date in ISO format (YYYY-MM-DD); defaults to current date
      * @param currentUser the currently authenticated user
@@ -42,7 +44,7 @@ public class AnalyticsController {
 
     /**
      * Retrieves cumulative vitamin intake (A, C, D, E, B12), daily averages, RWS realization
-     * percentages, and deficiency flags for a single day or date range.
+     * percentages, and deficiency flags for a single day or date range (UC-6.2).
      *
      * @param dateFrom    optional start date (YYYY-MM-DD); defaults to today if both dates are omitted
      * @param dateTo      optional end date (YYYY-MM-DD); defaults to {@code dateFrom} for single-day analysis
@@ -55,5 +57,23 @@ public class AnalyticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(analyticsService.getVitaminAnalytics(dateFrom, dateTo, currentUser));
+    }
+
+    /**
+     * Retrieves a period summary containing average daily calories, macronutrients, vitamin RWS
+     * coverage, deficiency alerts, and a day-by-day breakdown for the selected date range (UC-6.3).
+     * Defaults to the last 7 days ending today when both dates are omitted.
+     *
+     * @param dateFrom    optional start date (YYYY-MM-DD)
+     * @param dateTo      optional end date (YYYY-MM-DD)
+     * @param currentUser the currently authenticated user
+     * @return HTTP 200 OK containing {@link PeriodSummaryResponse}
+     */
+    @GetMapping("/period-summary")
+    public ResponseEntity<PeriodSummaryResponse> getPeriodSummary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(analyticsService.getPeriodSummary(dateFrom, dateTo, currentUser));
     }
 }
