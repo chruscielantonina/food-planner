@@ -1,9 +1,6 @@
 package com.chrus.foodplanner.service;
 
-import com.chrus.foodplanner.dto.GeneratedDayPlanResponse;
-import com.chrus.foodplanner.dto.GeneratedMealSlotResponse;
-import com.chrus.foodplanner.dto.GeneratedPlanResponse;
-import com.chrus.foodplanner.dto.MealPlanGenerateRequest;
+import com.chrus.foodplanner.dto.*;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
@@ -17,13 +14,9 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Service responsible for generating automatic meal plan previews using a 6-step recommendation pipeline:
- * 1) Hard filtering of meals containing excluded user ingredients or tags, and slot matching via meal-type tags.
- * 2) Splitting daily calorie and macronutrient targets from the user's dietetic profile across meal slots.
- * 3) Scoring candidate meals by nutrition fit, Zero Waste pantry usage (prioritizing expiring items), and recency.
- * 4) Retaining the Top-K highest-scoring candidates per meal slot.
- * 5) Searching daily combinations to maximize total score while enforcing distinct leading ingredients and calorie tolerance.
- * 6) Iterating day by day while updating recency history and simulated pantry consumption so subsequent days remain varied.
+ * Service responsible for generating automatic meal plan previews, persisting approved plans
+ * to the user's schedule, and recommending single meals or replacements tailored to remaining
+ * daily calories, Zero Waste pantry stock, and dietary constraints.
  */
 @Service
 @RequiredArgsConstructor
@@ -198,7 +191,6 @@ public class RecommendationService {
             for (ScoredCandidate chosen : dayResult.chosenCandidates()) {
                 Meal meal = chosen.meal();
                 MacroSummary m = chosen.macros();
-                Ingredient leading = chosen.leadingIngredient();
 
                 dayCalories += m.calories();
                 dayProtein += m.protein();
@@ -211,24 +203,7 @@ public class RecommendationService {
                     consumeSimulatedPantry(meal, servingsPerMeal, simulatedPantry);
                 }
 
-                slotResponses.add(GeneratedMealSlotResponse.builder()
-                        .mealType(chosen.slotType())
-                        .mealId(meal.getId())
-                        .mealName(meal.getName())
-                        .servings(servingsPerMeal)
-                        .leadingIngredientId(leading != null ? leading.getId() : null)
-                        .leadingIngredientName(leading != null ? leading.getName() : null)
-                        .calories(round1(m.calories()))
-                        .protein(round1(m.protein()))
-                        .fats(round1(m.fats()))
-                        .carbs(round1(m.carbs()))
-                        .totalScore(round1(chosen.totalScore()))
-                        .nutritionScore(round1(chosen.nutritionScore()))
-                        .pantryScore(round1(chosen.pantryScore()))
-                        .recencyScore(round1(chosen.recencyScore()))
-                        .matchedPantryIngredients(chosen.matchedPantryIngredients())
-                        .expiringSoonIngredients(chosen.expiringSoonIngredients())
-                        .build());
+                slotResponses.add(mapToSlotResponse(chosen, servingsPerMeal));
             }
 
             generatedDays.add(GeneratedDayPlanResponse.builder()
@@ -249,6 +224,395 @@ public class RecommendationService {
                 .totalDays((int) totalDays)
                 .days(generatedDays)
                 .warnings(warnings)
+                .build();
+    }
+
+    /**
+     * Persists an approved meal plan preview into the user's {@link ScheduledMeal} calendar
+     * within a single transaction. Validates that every referenced meal is accessible to the user,
+     * and either skips or replaces existing entries in occupied (date, mealType) slots based on
+     * {@code overwriteExisting}.
+     *
+     * @param request     the validated plan items and overwrite flag
+     * @param currentUser the currently authenticated user
+     * @return an {@link ApplyMealPlanResponse} summarizing saved, replaced, and skipped entries
+     * @throws IllegalArgumentException if any referenced meal does not exist or is not accessible to the user
+     */
+    @Transactional
+    public ApplyMealPlanResponse applyGeneratedPlan(ApplyMealPlanRequest request, User currentUser) {
+        List<ApplyMealPlanRequest.PlannedMealItem> items = request.getItems();
+        boolean overwriteExisting = Boolean.TRUE.equals(request.getOverwriteExisting());
+
+        Map<UUID, Meal> availableMealsById = mealRepository.findAllAvailableForUser(currentUser)
+                .stream()
+                .collect(Collectors.toMap(Meal::getId, m -> m, (a, b) -> a));
+
+        LocalDate minDate = items.stream()
+                .map(ApplyMealPlanRequest.PlannedMealItem::getDate)
+                .min(LocalDate::compareTo)
+                .orElseThrow(() -> new IllegalArgumentException("Plan items cannot be empty."));
+        LocalDate maxDate = items.stream()
+                .map(ApplyMealPlanRequest.PlannedMealItem::getDate)
+                .max(LocalDate::compareTo)
+                .orElse(minDate);
+
+        List<ScheduledMeal> existingEntries = scheduledMealRepository
+                .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                        currentUser.getId(),
+                        minDate,
+                        maxDate
+                );
+
+        Map<SlotKey, List<ScheduledMeal>> existingBySlot = new HashMap<>();
+        for (ScheduledMeal entry : existingEntries) {
+            SlotKey key = new SlotKey(entry.getScheduledDate(), entry.getMealType());
+            existingBySlot.computeIfAbsent(key, k -> new ArrayList<>()).add(entry);
+        }
+
+        List<ScheduledMeal> entriesToDelete = new ArrayList<>();
+        List<ScheduledMeal> entriesToSave = new ArrayList<>();
+        Set<SlotKey> clearedSlots = new HashSet<>();
+        int replacedCount = 0;
+        int skippedCount = 0;
+
+        for (ApplyMealPlanRequest.PlannedMealItem item : items) {
+            Meal meal = availableMealsById.get(item.getMealId());
+            if (meal == null) {
+                throw new IllegalArgumentException("Meal not found or not accessible: " + item.getMealId());
+            }
+
+            SlotKey key = new SlotKey(item.getDate(), item.getMealType());
+            List<ScheduledMeal> existingInSlot = existingBySlot.get(key);
+
+            if (existingInSlot != null && !existingInSlot.isEmpty()) {
+                if (!overwriteExisting) {
+                    skippedCount++;
+                    continue;
+                }
+                if (clearedSlots.add(key)) {
+                    entriesToDelete.addAll(existingInSlot);
+                    replacedCount += existingInSlot.size();
+                }
+            }
+
+            ScheduledMeal scheduledMeal = new ScheduledMeal();
+            scheduledMeal.setUser(currentUser);
+            scheduledMeal.setMeal(meal);
+            scheduledMeal.setScheduledDate(item.getDate());
+            scheduledMeal.setScheduledTime(item.getScheduledTime());
+            scheduledMeal.setMealType(item.getMealType());
+            scheduledMeal.setServings(item.getServings() != null ? item.getServings() : 1.0);
+            entriesToSave.add(scheduledMeal);
+        }
+
+        if (!entriesToDelete.isEmpty()) {
+            scheduledMealRepository.deleteAll(entriesToDelete);
+            scheduledMealRepository.flush();
+        }
+
+        List<ScheduledMeal> saved = scheduledMealRepository.saveAll(entriesToSave);
+
+        List<ApplyMealPlanResponse.AppliedMealEntry> savedEntries = saved.stream()
+                .map(entry -> ApplyMealPlanResponse.AppliedMealEntry.builder()
+                        .scheduledMealId(entry.getId())
+                        .date(entry.getScheduledDate())
+                        .scheduledTime(entry.getScheduledTime())
+                        .mealType(entry.getMealType())
+                        .mealId(entry.getMeal().getId())
+                        .mealName(entry.getMeal().getName())
+                        .servings(entry.getServings())
+                        .build())
+                .collect(Collectors.toList());
+
+        return ApplyMealPlanResponse.builder()
+                .savedCount(savedEntries.size())
+                .replacedCount(replacedCount)
+                .skippedCount(skippedCount)
+                .savedEntries(savedEntries)
+                .build();
+    }
+
+    /**
+     * Recommends top-ranked meal candidates for a single day slot (either filling an empty slot
+     * or suggesting replacements for an existing scheduled meal). Dynamically calculates remaining
+     * daily calories and macronutrients from the user's schedule, enforces user exclusions, avoids
+     * repeating leading ingredients already scheduled on the same day, and prioritizes pantry items.
+     *
+     * @param request     the validated single-meal recommendation parameters
+     * @param currentUser the currently authenticated user
+     * @return a {@link SingleMealRecommendationResponse} with daily calorie context and ranked candidates
+     * @throws IllegalArgumentException if {@code replaceScheduledMealId} is invalid or not owned by the user,
+     *                                  or if no eligible meals remain after exclusion filtering
+     */
+    @Transactional(readOnly = true)
+    public SingleMealRecommendationResponse recommendSingleMeal(
+            SingleMealRecommendationRequest request,
+            User currentUser) {
+        LocalDate date = request.getDate();
+        MealTypeEnum slotType = request.getMealType();
+        double servings = request.getServings() != null ? request.getServings() : 1.0;
+        boolean prioritizePantry = !Boolean.FALSE.equals(request.getPrioritizePantry());
+        int limit = request.getLimit() != null ? request.getLimit() : 5;
+
+        List<String> warnings = new ArrayList<>();
+
+        // Validate optional replaced entry and collect meals/leading ingredients already scheduled today
+        Set<UUID> excludedMealIds = new HashSet<>();
+        if (request.getExcludeMealIds() != null) {
+            request.getExcludeMealIds().stream()
+                    .filter(Objects::nonNull)
+                    .forEach(excludedMealIds::add);
+        }
+
+        UUID replaceId = request.getReplaceScheduledMealId();
+        if (replaceId != null) {
+            ScheduledMeal toReplace = scheduledMealRepository.findById(replaceId)
+                    .filter(sm -> sm.getUser().getId().equals(currentUser.getId()))
+                    .orElseThrow(() -> new IllegalArgumentException("Scheduled meal not found: " + replaceId));
+            if (toReplace.getMeal() != null) {
+                excludedMealIds.add(toReplace.getMeal().getId());
+            }
+        }
+
+        // Step 1: Hard filtering by user exclusions
+        List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
+        if (availableMeals.isEmpty()) {
+            throw new IllegalArgumentException("No available meals found to recommend.");
+        }
+        List<Meal> eligibleMeals = filterExcludedMeals(availableMeals, currentUser);
+        if (eligibleMeals.isEmpty()) {
+            throw new IllegalArgumentException("No eligible meals remain after applying user exclusions.");
+        }
+
+        // Load daily targets and existing schedule for the target date
+        Optional<DieteticProfile> profileOpt = dieteticProfileRepository.findByUserId(currentUser.getId());
+        MacroSummary dailyTargets = resolveDailyTargets(profileOpt, warnings);
+        List<MealTypeEnum> preferredSlots = resolveMealTypes(null, profileOpt);
+
+        List<ScheduledMeal> dayEntries = scheduledMealRepository
+                .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                        currentUser.getId(),
+                        date,
+                        date
+                );
+
+        double alreadyCalories = 0.0;
+        double alreadyProtein = 0.0;
+        double alreadyFats = 0.0;
+        double alreadyCarbs = 0.0;
+
+        Set<UUID> usedMealIdsToday = new HashSet<>();
+        Set<UUID> usedLeadingIdsToday = new HashSet<>();
+        Set<MealTypeEnum> filledSlotsToday = EnumSet.noneOf(MealTypeEnum.class);
+
+        for (ScheduledMeal entry : dayEntries) {
+            if (replaceId != null && entry.getId().equals(replaceId)) {
+                continue;
+            }
+            MacroSummary entryMacros = calculateScheduledEntryMacros(entry);
+            alreadyCalories += entryMacros.calories();
+            alreadyProtein += entryMacros.protein();
+            alreadyFats += entryMacros.fats();
+            alreadyCarbs += entryMacros.carbs();
+            filledSlotsToday.add(entry.getMealType());
+
+            if (entry.getMeal() != null) {
+                usedMealIdsToday.add(entry.getMeal().getId());
+                Ingredient leading = resolveEffectiveLeadingIngredient(entry.getMeal());
+                if (leading != null) {
+                    usedLeadingIdsToday.add(leading.getId());
+                }
+            } else if (entry.getIngredient() != null) {
+                usedLeadingIdsToday.add(entry.getIngredient().getId());
+            }
+        }
+
+        MacroSummary remainingDaily = new MacroSummary(
+                Math.max(0.0, dailyTargets.calories() - alreadyCalories),
+                Math.max(0.0, dailyTargets.protein() - alreadyProtein),
+                Math.max(0.0, dailyTargets.fats() - alreadyFats),
+                Math.max(0.0, dailyTargets.carbs() - alreadyCarbs)
+        );
+
+        MacroSummary slotTarget = computeDynamicSlotTarget(
+                slotType,
+                dailyTargets,
+                remainingDaily,
+                preferredSlots,
+                filledSlotsToday,
+                request.getTargetCaloriesOverride()
+        );
+
+        // Filter candidates by slot tags, exclusions/duplicates today, and distinct leading ingredient
+        Map<UUID, Ingredient> leadingByMealId = new HashMap<>();
+        Map<UUID, Set<MealTypeEnum>> allowedSlotsByMealId = new HashMap<>();
+        for (Meal meal : eligibleMeals) {
+            leadingByMealId.put(meal.getId(), resolveEffectiveLeadingIngredient(meal));
+            allowedSlotsByMealId.put(meal.getId(), resolveAllowedMealTypesFromTags(meal));
+        }
+
+        List<Meal> slotTaggedPool = eligibleMeals.stream()
+                .filter(meal -> {
+                    Set<MealTypeEnum> allowed = allowedSlotsByMealId.get(meal.getId());
+                    return allowed == null || allowed.isEmpty() || allowed.contains(slotType);
+                })
+                .collect(Collectors.toList());
+
+        if (slotTaggedPool.isEmpty()) {
+            warnings.add("No meals matched tags for slot " + slotType + "; falling back to all eligible meals.");
+            slotTaggedPool = eligibleMeals;
+        }
+
+        List<Meal> withoutExcluded = slotTaggedPool.stream()
+                .filter(meal -> !excludedMealIds.contains(meal.getId()))
+                .filter(meal -> !usedMealIdsToday.contains(meal.getId()))
+                .collect(Collectors.toList());
+
+        List<Meal> candidatePool;
+        if (!withoutExcluded.isEmpty()) {
+            List<Meal> distinctLeading = withoutExcluded.stream()
+                    .filter(meal -> {
+                        Ingredient leading = leadingByMealId.get(meal.getId());
+                        return leading == null || !usedLeadingIdsToday.contains(leading.getId());
+                    })
+                    .collect(Collectors.toList());
+
+            if (!distinctLeading.isEmpty()) {
+                candidatePool = distinctLeading;
+            } else {
+                warnings.add("All alternative meals share a leading ingredient with meals already scheduled today.");
+                candidatePool = withoutExcluded;
+            }
+        } else {
+            warnings.add("No unused alternative meals available for slot " + slotType + "; showing all slot-matching meals.");
+            candidatePool = slotTaggedPool;
+        }
+
+        Map<UUID, PantryStockInfo> activePantry = prioritizePantry
+                ? loadActivePantryStock(currentUser)
+                : new HashMap<>();
+        Map<UUID, LocalDate> recentHistory = loadRecentMealHistory(currentUser, date);
+
+        List<ScoredCandidate> scored = new ArrayList<>();
+        for (Meal meal : candidatePool) {
+            MacroSummary mealMacros = calculateScaledMacros(meal, servings);
+            scored.add(scoreCandidate(
+                    meal,
+                    slotType,
+                    mealMacros,
+                    leadingByMealId.get(meal.getId()),
+                    slotTarget,
+                    activePantry,
+                    prioritizePantry,
+                    recentHistory,
+                    date
+            ));
+        }
+
+        scored.sort(Comparator.comparingDouble(ScoredCandidate::totalScore).reversed());
+
+        List<GeneratedMealSlotResponse> recommendations = scored.stream()
+                .limit(limit)
+                .map(c -> mapToSlotResponse(c, servings))
+                .collect(Collectors.toList());
+
+        return SingleMealRecommendationResponse.builder()
+                .date(date)
+                .mealType(slotType)
+                .dailyTargetCalories(round1(dailyTargets.calories()))
+                .alreadyScheduledCalories(round1(alreadyCalories))
+                .remainingDailyCalories(round1(dailyTargets.calories() - alreadyCalories))
+                .slotTargetCalories(round1(slotTarget.calories()))
+                .recommendations(recommendations)
+                .warnings(warnings)
+                .build();
+    }
+
+    /*
+     * Computes the calorie and macro target for a single meal slot:
+     * - Uses targetCaloriesOverride if explicitly provided by the user (scaling macros proportionally).
+     * - Otherwise distributes remaining daily calories/macros across remaining unfilled preferred slots
+     *   (so if this is the last meal of the day, it targets 100% of remaining daily calories).
+     */
+    private MacroSummary computeDynamicSlotTarget(
+            MealTypeEnum slotType,
+            MacroSummary dailyTargets,
+            MacroSummary remainingDaily,
+            List<MealTypeEnum> preferredSlots,
+            Set<MealTypeEnum> filledSlotsToday,
+            Double targetCaloriesOverride) {
+
+        if (targetCaloriesOverride != null && targetCaloriesOverride > 0) {
+            double share = dailyTargets.calories() > 0
+                    ? targetCaloriesOverride / dailyTargets.calories()
+                    : 0.25;
+            return new MacroSummary(
+                    targetCaloriesOverride,
+                    dailyTargets.protein() * share,
+                    dailyTargets.fats() * share,
+                    dailyTargets.carbs() * share
+            );
+        }
+
+        List<MealTypeEnum> unfilledSlots = new ArrayList<>();
+        for (MealTypeEnum slot : preferredSlots) {
+            if (!filledSlotsToday.contains(slot) || slot == slotType) {
+                unfilledSlots.add(slot);
+            }
+        }
+        if (!unfilledSlots.contains(slotType)) {
+            unfilledSlots.add(slotType);
+        }
+
+        Map<MealTypeEnum, MacroSummary> distributed = distributeTargetsAcrossSlots(remainingDaily, unfilledSlots);
+        return distributed.get(slotType);
+    }
+
+    /*
+     * Computes calories and macros for an existing ScheduledMeal entry (either a recipe or a standalone ingredient).
+     */
+    private MacroSummary calculateScheduledEntryMacros(ScheduledMeal entry) {
+        if (entry.getMeal() != null) {
+            return calculateScaledMacros(entry.getMeal(), entry.getServings());
+        }
+        if (entry.getIngredient() != null) {
+            Ingredient ing = entry.getIngredient();
+            double factor100g = entry.getServings() / 100.0;
+            return new MacroSummary(
+                    safeDouble(ing.getCalories100g()) * factor100g,
+                    safeDouble(ing.getProtein100g()) * factor100g,
+                    safeDouble(ing.getFats100g()) * factor100g,
+                    safeDouble(ing.getCarbs100g()) * factor100g
+            );
+        }
+        return new MacroSummary(0, 0, 0, 0);
+    }
+
+    /*
+     * Maps an internal ScoredCandidate to the public GeneratedMealSlotResponse DTO.
+     */
+    private GeneratedMealSlotResponse mapToSlotResponse(ScoredCandidate candidate, double servings) {
+        Meal meal = candidate.meal();
+        MacroSummary m = candidate.macros();
+        Ingredient leading = candidate.leadingIngredient();
+
+        return GeneratedMealSlotResponse.builder()
+                .mealType(candidate.slotType())
+                .mealId(meal.getId())
+                .mealName(meal.getName())
+                .servings(servings)
+                .leadingIngredientId(leading != null ? leading.getId() : null)
+                .leadingIngredientName(leading != null ? leading.getName() : null)
+                .calories(round1(m.calories()))
+                .protein(round1(m.protein()))
+                .fats(round1(m.fats()))
+                .carbs(round1(m.carbs()))
+                .totalScore(round1(candidate.totalScore()))
+                .nutritionScore(round1(candidate.nutritionScore()))
+                .pantryScore(round1(candidate.pantryScore()))
+                .recencyScore(round1(candidate.recencyScore()))
+                .matchedPantryIngredients(candidate.matchedPantryIngredients())
+                .expiringSoonIngredients(candidate.expiringSoonIngredients())
                 .build();
     }
 
@@ -673,7 +1037,7 @@ public class RecommendationService {
                 continue;
             }
             if (pi.getExpirationDate() != null && pi.getExpirationDate().isBefore(today)) {
-                continue; // Never recommend expired items
+                continue;
             }
 
             UUID ingId = pi.getIngredient().getId();
@@ -720,12 +1084,12 @@ public class RecommendationService {
     }
 
     /*
-     * Loads the most recent scheduled date for each meal over the past 7 days prior to dateFrom,
+     * Loads the most recent scheduled date for each meal over the past 7 days prior to targetDate,
      * allowing the recency score to account for meals the user already ate recently.
      */
-    private Map<UUID, LocalDate> loadRecentMealHistory(User currentUser, LocalDate dateFrom) {
-        LocalDate lookbackStart = dateFrom.minusDays(RECENCY_LOOKBACK_DAYS);
-        LocalDate lookbackEnd = dateFrom.minusDays(1);
+    private Map<UUID, LocalDate> loadRecentMealHistory(User currentUser, LocalDate targetDate) {
+        LocalDate lookbackStart = targetDate.minusDays(RECENCY_LOOKBACK_DAYS);
+        LocalDate lookbackEnd = targetDate.minusDays(1);
 
         List<ScheduledMeal> recentEntries = scheduledMealRepository
                 .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
@@ -813,6 +1177,9 @@ public class RecommendationService {
 
     private double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
+    }
+
+    private record SlotKey(LocalDate date, MealTypeEnum mealType) {
     }
 
     private record MacroSummary(double calories, double protein, double fats, double carbs) {
