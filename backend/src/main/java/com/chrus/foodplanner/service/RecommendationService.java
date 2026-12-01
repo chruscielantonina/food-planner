@@ -8,6 +8,7 @@ import com.chrus.foodplanner.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -253,7 +254,8 @@ public class RecommendationService {
      * @param request     the validated plan items and overwrite flag
      * @param currentUser the currently authenticated user
      * @return an {@link ApplyMealPlanResponse} summarizing saved, replaced, and skipped entries
-     * @throws IllegalArgumentException if any referenced meal does not exist or is not accessible to the user
+     * @throws IllegalArgumentException  if the plan items list is empty
+     * @throws ResourceNotFoundException if any referenced meal does not exist or is not accessible to the user
      */
     @Transactional
     public ApplyMealPlanResponse applyGeneratedPlan(ApplyMealPlanRequest request, User currentUser) {
@@ -295,7 +297,7 @@ public class RecommendationService {
         for (ApplyMealPlanRequest.PlannedMealItem item : items) {
             Meal meal = availableMealsById.get(item.getMealId());
             if (meal == null) {
-                throw new IllegalArgumentException("Meal not found or not accessible: " + item.getMealId());
+                throw new ResourceNotFoundException("Meal not found or not accessible: " + item.getMealId());
             }
 
             SlotKey key = new SlotKey(item.getDate(), item.getMealType());
@@ -359,8 +361,8 @@ public class RecommendationService {
      * @param request     the validated single-meal recommendation parameters
      * @param currentUser the currently authenticated user
      * @return a {@link SingleMealRecommendationResponse} with daily calorie context and ranked candidates
-     * @throws IllegalArgumentException if {@code replaceScheduledMealId} is invalid or not owned by the user,
-     *                                  or if no eligible meals remain after exclusion filtering
+     * @throws ResourceNotFoundException if {@code replaceScheduledMealId} does not exist or is not owned by the user
+     * @throws IllegalArgumentException  if no available or eligible meals remain after exclusion filtering
      */
     @Transactional(readOnly = true)
     public SingleMealRecommendationResponse recommendSingleMeal(
@@ -387,7 +389,7 @@ public class RecommendationService {
         if (replaceId != null) {
             ScheduledMeal toReplace = scheduledMealRepository.findById(replaceId)
                     .filter(sm -> sm.getUser().getId().equals(currentUser.getId()))
-                    .orElseThrow(() -> new IllegalArgumentException("Scheduled meal not found: " + replaceId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Scheduled meal not found: " + replaceId));
             if (toReplace.getMeal() != null) {
                 excludedMealIds.add(toReplace.getMeal().getId());
             }

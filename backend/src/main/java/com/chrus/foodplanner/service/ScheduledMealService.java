@@ -3,14 +3,15 @@ package com.chrus.foodplanner.service;
 import com.chrus.foodplanner.dto.ScheduledMealRequest;
 import com.chrus.foodplanner.dto.ScheduledMealResponse;
 import com.chrus.foodplanner.dto.ScheduledMealUpdateRequest;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.IngredientRepository;
 import com.chrus.foodplanner.repository.MealPrepBatchRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.ScheduledMealRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,6 +27,7 @@ public class ScheduledMealService {
     private final IngredientRepository ingredientRepository;
     private final MealPrepBatchRepository mealPrepBatchRepository;
 
+    @Transactional(readOnly = true)
     public List<ScheduledMealResponse> getScheduleForDate(LocalDate date, User currentUser) {
         return scheduledMealRepository
                 .findByUserIdAndScheduledDateOrderByCreatedAtAsc(currentUser.getId(), date)
@@ -34,6 +36,7 @@ public class ScheduledMealService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public List<ScheduledMealResponse> getScheduleForRange(LocalDate from, LocalDate to, User currentUser) {
         return scheduledMealRepository
                 .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(currentUser.getId(), from, to)
@@ -62,11 +65,11 @@ public class ScheduledMealService {
 
         if (hasMeal) {
             Meal meal = mealRepository.findById(request.getMealId())
-                    .orElseThrow(() -> new IllegalArgumentException("Meal not found: " + request.getMealId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + request.getMealId()));
             entry.setMeal(meal);
         } else {
             Ingredient ingredient = ingredientRepository.findById(request.getIngredientId())
-                    .orElseThrow(() -> new IllegalArgumentException("Ingredient not found: " + request.getIngredientId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + request.getIngredientId()));
             entry.setIngredient(ingredient);
         }
 
@@ -77,7 +80,7 @@ public class ScheduledMealService {
     @Transactional
     public ScheduledMealResponse updateScheduledMeal(UUID id, ScheduledMealUpdateRequest request, User currentUser) {
         ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Scheduled meal not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Scheduled meal not found: " + id));
 
         if (request.getMealId() != null && request.getIngredientId() != null) {
             throw new IllegalArgumentException("Provide either mealId or ingredientId, not both.");
@@ -95,12 +98,12 @@ public class ScheduledMealService {
 
             if (request.getMealId() != null) {
                 Meal newMeal = mealRepository.findById(request.getMealId())
-                        .orElseThrow(() -> new IllegalArgumentException("Meal not found: " + request.getMealId()));
+                        .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + request.getMealId()));
                 entry.setMeal(newMeal);
                 entry.setIngredient(null);
             } else {
                 Ingredient newIngredient = ingredientRepository.findById(request.getIngredientId())
-                        .orElseThrow(() -> new IllegalArgumentException("Ingredient not found: " + request.getIngredientId()));
+                        .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + request.getIngredientId()));
                 entry.setIngredient(newIngredient);
                 entry.setMeal(null);
             }
@@ -140,7 +143,7 @@ public class ScheduledMealService {
     @Transactional
     public void deleteScheduledMeal(UUID id, User currentUser) {
         ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Scheduled meal not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Scheduled meal not found: " + id));
 
         if (entry.getBatch() != null) {
             MealPrepBatch batch = entry.getBatch();
