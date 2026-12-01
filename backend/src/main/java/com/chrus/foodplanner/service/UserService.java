@@ -3,13 +3,17 @@ package com.chrus.foodplanner.service;
 import com.chrus.foodplanner.dto.LoginRequest;
 import com.chrus.foodplanner.dto.RegisterRequest;
 import com.chrus.foodplanner.dto.UserUpdateRequest;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.model.enums.RoleEnum;
 import com.chrus.foodplanner.repository.UserRepository;
 import com.chrus.foodplanner.security.JwtService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -33,8 +37,9 @@ public class UserService {
      * @return the saved {@link User} entity
      * @throws IllegalArgumentException if the email is already in use
      */
+    @Transactional
     public User register(RegisterRequest request) {
-        if(userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already in use");
         }
         User user = new User();
@@ -53,14 +58,15 @@ public class UserService {
      *
      * @param request the login request containing email and password
      * @return a signed JWT token string
-     * @throws IllegalArgumentException if the email is not found or password does not match
+     * @throws BadCredentialsException if the email is not found or password does not match
      */
+    @Transactional(readOnly = true)
     public String login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new IllegalArgumentException("Invalid email or password");
+            throw new BadCredentialsException("Invalid email or password");
         }
 
         return jwtService.generateToken(user);
@@ -73,6 +79,7 @@ public class UserService {
      * @param currentUser the currently authenticated user
      * @param request     the data transfer object containing fields to update
      */
+    @Transactional
     public void updateAccount(User currentUser, UserUpdateRequest request) {
         currentUser.setFirstName(request.getFirstName());
         currentUser.setLastName(request.getLastName());
@@ -86,6 +93,7 @@ public class UserService {
      *
      * @param currentUser the user entity to be deleted
      */
+    @Transactional
     public void deleteCurrentUser(User currentUser) {
         if (currentUser.getRole() == RoleEnum.ADMIN) {
             throw new IllegalStateException("System administrator account cannot be deleted.");
@@ -98,15 +106,19 @@ public class UserService {
      * Protects administrator accounts from being deleted.
      *
      * @param currentUser the currently authenticated user performing the action
-     * @param userId the UUID of the user to be deleted
+     * @param userId      the UUID of the user to be deleted
+     * @throws AccessDeniedException     if the current user is not an administrator
+     * @throws ResourceNotFoundException if the target user does not exist
+     * @throws IllegalStateException     if the target user is an administrator
      */
+    @Transactional
     public void deleteUserByAdmin(User currentUser, UUID userId) {
         if (currentUser.getRole() != RoleEnum.ADMIN) {
-            throw new IllegalStateException("Only administrators can delete other users.");
+            throw new AccessDeniedException("Only administrators can delete other users.");
         }
 
         User userToDelete = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
 
         if (userToDelete.getRole() == RoleEnum.ADMIN) {
             throw new IllegalStateException("System administrator account cannot be deleted.");

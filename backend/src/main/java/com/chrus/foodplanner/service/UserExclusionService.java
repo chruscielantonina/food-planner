@@ -2,6 +2,7 @@ package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.UserExclusionRequest;
 import com.chrus.foodplanner.dto.UserExclusionResponse;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.Ingredient;
 import com.chrus.foodplanner.model.Tag;
 import com.chrus.foodplanner.model.User;
@@ -10,7 +11,9 @@ import com.chrus.foodplanner.repository.IngredientRepository;
 import com.chrus.foodplanner.repository.TagRepository;
 import com.chrus.foodplanner.repository.UserExclusionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -33,9 +36,12 @@ public class UserExclusionService {
      * Validates that exactly one exclusion type (ingredient or tag) is provided.
      *
      * @param currentUser the user creating the exclusion
-     * @param request the request containing either ingredientId or tagId
+     * @param request     the request containing either ingredientId or tagId
      * @return the newly created exclusion as a flattened response DTO
+     * @throws IllegalArgumentException  if validation fails or the item is already excluded
+     * @throws ResourceNotFoundException if the referenced ingredient or tag does not exist
      */
+    @Transactional
     public UserExclusionResponse create(User currentUser, UserExclusionRequest request) {
         boolean hasIngredient = request.getIngredientId() != null;
         boolean hasTag = request.getTagId() != null;
@@ -55,7 +61,7 @@ public class UserExclusionService {
                 throw new IllegalArgumentException("This ingredient is already excluded.");
             }
             Ingredient ingredient = ingredientRepository.findById(request.getIngredientId())
-                    .orElseThrow(() -> new IllegalArgumentException("Ingredient not found."));
+                    .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found."));
             exclusion.setIngredient(ingredient);
         }
 
@@ -64,7 +70,7 @@ public class UserExclusionService {
                 throw new IllegalArgumentException("This tag is already excluded.");
             }
             Tag tag = tagRepository.findById(request.getTagId())
-                    .orElseThrow(() -> new IllegalArgumentException("Tag not found."));
+                    .orElseThrow(() -> new ResourceNotFoundException("Tag not found."));
             exclusion.setTag(tag);
         }
 
@@ -78,6 +84,7 @@ public class UserExclusionService {
      * @param currentUser the user whose exclusions are to be fetched
      * @return a list of flattened {@link UserExclusionResponse} objects representing the user's excluded ingredients and tags
      */
+    @Transactional(readOnly = true)
     public List<UserExclusionResponse> getAllMyExclusions(User currentUser) {
         return userExclusionRepository.findAllByUser(currentUser)
                 .stream()
@@ -103,14 +110,17 @@ public class UserExclusionService {
      * Ensures that users can only delete their own exclusions.
      *
      * @param currentUser the user attempting to delete the exclusion
-     * @param id the UUID of the exclusion to be deleted
+     * @param id          the UUID of the exclusion to be deleted
+     * @throws ResourceNotFoundException if the exclusion does not exist
+     * @throws AccessDeniedException     if the exclusion belongs to another user
      */
+    @Transactional
     public void delete(User currentUser, UUID id) {
         UserExclusion exclusion = userExclusionRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Exclusion not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Exclusion not found."));
 
         if (!exclusion.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("You do not have permission to delete this exclusion.");
+            throw new AccessDeniedException("You do not have permission to delete this exclusion.");
         }
 
         userExclusionRepository.delete(exclusion);
