@@ -2,12 +2,13 @@ package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.DieteticProfileRequest;
 import com.chrus.foodplanner.dto.DieteticProfileResponse;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.DieteticProfile;
 import com.chrus.foodplanner.model.User;
-import com.chrus.foodplanner.model.enums.GenderEnum;
 import com.chrus.foodplanner.repository.DieteticProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -25,10 +26,11 @@ public class DieteticProfileService {
      * Creates a new dietetic profile for the current user and calculates nutritional targets.
      *
      * @param currentUser the user for whom the profile is being created
-     * @param request the data transfer object containing physical and lifestyle details
+     * @param request     the data transfer object containing physical and lifestyle details
      * @return the created {@link DieteticProfileResponse} with calculated targets
      * @throws IllegalStateException if the user already has a profile
      */
+    @Transactional
     public DieteticProfileResponse create(User currentUser, DieteticProfileRequest request) {
         if (dieteticProfileRepository.existsByUser(currentUser)) {
             throw new IllegalStateException("Profile already exists for this user");
@@ -38,6 +40,7 @@ public class DieteticProfileService {
         profile.setUser(currentUser);
         applyRequestToProfile(profile, request);
         computeAndSetTargets(profile);
+        profile.setUpdatedAt(LocalDateTime.now());
 
         DieteticProfile saved = dieteticProfileRepository.save(profile);
         return toResponse(saved);
@@ -48,11 +51,12 @@ public class DieteticProfileService {
      *
      * @param currentUser the currently authenticated user
      * @return the user's {@link DieteticProfileResponse}
-     * @throws IllegalStateException if the profile does not exist
+     * @throws ResourceNotFoundException if the profile does not exist
      */
+    @Transactional(readOnly = true)
     public DieteticProfileResponse getMyProfile(User currentUser) {
         DieteticProfile profile = dieteticProfileRepository.findByUser(currentUser)
-                .orElseThrow(() -> new IllegalStateException("Profile not found for this user"));
+                .orElseThrow(() -> new ResourceNotFoundException("Profile not found for this user"));
 
         return toResponse(profile);
     }
@@ -61,13 +65,14 @@ public class DieteticProfileService {
      * Updates an existing dietetic profile and recalculates nutritional targets.
      *
      * @param currentUser the currently authenticated user
-     * @param request the new profile data
+     * @param request     the new profile data
      * @return the updated {@link DieteticProfileResponse}
-     * @throws IllegalStateException if the profile does not exist
+     * @throws ResourceNotFoundException if the profile does not exist
      */
+    @Transactional
     public DieteticProfileResponse update(User currentUser, DieteticProfileRequest request) {
         DieteticProfile profile = dieteticProfileRepository.findByUser(currentUser)
-                .orElseThrow(() -> new IllegalStateException("Profile not found for this user"));
+                .orElseThrow(() -> new ResourceNotFoundException("Profile not found for this user"));
 
         applyRequestToProfile(profile, request);
         computeAndSetTargets(profile);
@@ -124,5 +129,4 @@ public class DieteticProfileService {
 
         profile.applyVitaminTargets();
     }
-
 }

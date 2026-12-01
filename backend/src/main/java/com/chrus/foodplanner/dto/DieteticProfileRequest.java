@@ -28,7 +28,8 @@ public class DieteticProfileRequest {
     private Integer heightCm;
 
     @NotNull(message = "Weight is required")
-    @Positive(message = "Weight must be a positive number")
+    @DecimalMin(value = "30.0", message = "Weight must be at least 30 kg")
+    @DecimalMax(value = "300.0", message = "Weight must be at most 300 kg")
     private Double weightKg;
 
     @NotNull(message = "Activity level is required")
@@ -37,5 +38,5 @@ public class DieteticProfileRequest {
     @NotNull(message = "Training quantity is required")
     private TrainingQuantityEnum trainingQuantity;
 
-    private List<MealTypeEnum> preferredMealTypes;
+    private List<@NotNull(message = "Meal type cannot be null") MealTypeEnum> preferredMealTypes;
 }
