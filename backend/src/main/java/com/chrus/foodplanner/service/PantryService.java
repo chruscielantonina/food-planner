@@ -4,6 +4,7 @@ import com.chrus.foodplanner.dto.PantryItemRequest;
 import com.chrus.foodplanner.dto.PantryItemResponse;
 import com.chrus.foodplanner.dto.PantryItemUpdateRequest;
 import com.chrus.foodplanner.dto.PantryResponse;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.Ingredient;
 import com.chrus.foodplanner.model.Pantry;
 import com.chrus.foodplanner.model.PantryItem;
@@ -11,9 +12,9 @@ import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.repository.IngredientRepository;
 import com.chrus.foodplanner.repository.PantryItemRepository;
 import com.chrus.foodplanner.repository.PantryRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -83,6 +84,7 @@ public class PantryService {
      * @param currentUser the currently authenticated user
      * @return a list of {@link PantryItemResponse} objects expiring on or before the threshold date
      */
+    @Transactional(readOnly = true)
     public List<PantryItemResponse> getExpiringItems(int days, User currentUser) {
         LocalDate threshold = LocalDate.now().plusDays(Math.max(0, days));
         return pantryItemRepository.findExpiringItems(currentUser.getId(), threshold)
@@ -99,8 +101,8 @@ public class PantryService {
      * @param request     the DTO containing product reference/name, quantity, unit, and optional expiration date
      * @param currentUser the currently authenticated user
      * @return the created or updated {@link PantryItemResponse}
-     * @throws IllegalArgumentException if neither {@code ingredientId} nor {@code customName} is provided,
-     *                                  or if the referenced ingredient does not exist
+     * @throws IllegalArgumentException  if neither {@code ingredientId} nor {@code customName} is provided
+     * @throws ResourceNotFoundException if the referenced ingredient does not exist
      */
     @Transactional
     public PantryItemResponse addItem(PantryItemRequest request, User currentUser) {
@@ -121,7 +123,7 @@ public class PantryService {
 
         if (hasIngredient) {
             ingredient = ingredientRepository.findById(request.getIngredientId())
-                    .orElseThrow(() -> new IllegalArgumentException("Ingredient not found: " + request.getIngredientId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + request.getIngredientId()));
         } else {
             cleanCustomName = request.getCustomName().trim();
         }
@@ -165,12 +167,12 @@ public class PantryService {
      * @param request     the DTO containing fields to modify
      * @param currentUser the currently authenticated user
      * @return the updated {@link PantryItemResponse}
-     * @throws IllegalArgumentException if the item does not exist or does not belong to the user
+     * @throws ResourceNotFoundException if the item does not exist or does not belong to the user
      */
     @Transactional
     public PantryItemResponse updateItem(UUID itemId, PantryItemUpdateRequest request, User currentUser) {
         PantryItem item = pantryItemRepository.findByIdAndPantryUserId(itemId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Pantry item not found: " + itemId));
+                .orElseThrow(() -> new ResourceNotFoundException("Pantry item not found: " + itemId));
 
         if (request.getAmount() != null) {
             item.setAmount(round2(request.getAmount()));
@@ -202,12 +204,12 @@ public class PantryService {
      *
      * @param itemId      the unique identifier of the pantry item to remove
      * @param currentUser the currently authenticated user
-     * @throws IllegalArgumentException if the item does not exist or does not belong to the user
+     * @throws ResourceNotFoundException if the item does not exist or does not belong to the user
      */
     @Transactional
     public void deleteItem(UUID itemId, User currentUser) {
         PantryItem item = pantryItemRepository.findByIdAndPantryUserId(itemId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Pantry item not found: " + itemId));
+                .orElseThrow(() -> new ResourceNotFoundException("Pantry item not found: " + itemId));
 
         Pantry pantry = item.getPantry();
         pantryItemRepository.delete(item);

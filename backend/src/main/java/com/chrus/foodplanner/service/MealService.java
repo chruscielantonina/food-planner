@@ -1,15 +1,16 @@
 package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.*;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.IngredientRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.TagRepository;
 import com.chrus.foodplanner.repository.UserExclusionRepository;
-
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Set;
@@ -28,6 +29,7 @@ public class MealService {
     /**
      * Retrieves all meals available to the current user (public meals + their own private meals).
      */
+    @Transactional(readOnly = true)
     public List<MealResponse> getAllMeals(User currentUser) {
         List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
 
@@ -122,11 +124,11 @@ public class MealService {
     @Transactional
     public MealResponse updateMeal(java.util.UUID id, MealRequest request, User currentUser) {
         Meal meal = mealRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found with ID: " + id));
 
         boolean isAdmin = currentUser.getRole().name().equals("ADMIN");
         if (!meal.getUser().getId().equals(currentUser.getId()) && !isAdmin) {
-            throw new IllegalArgumentException("You don't have permission to edit this meal");
+            throw new AccessDeniedException("You don't have permission to edit this meal");
         }
 
         meal.setName(request.getName());
@@ -196,11 +198,11 @@ public class MealService {
     @Transactional
     public void deleteMeal(UUID id, User currentUser) {
         Meal meal = mealRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found with ID: " + id));
 
         boolean isAdmin = currentUser.getRole().name().equals("ADMIN");
         if (!meal.getUser().getId().equals(currentUser.getId()) && !isAdmin) {
-            throw new IllegalArgumentException("You don't have permission to delete this meal");
+            throw new AccessDeniedException("You don't have permission to delete this meal");
         }
 
         mealRepository.delete(meal);
@@ -212,10 +214,10 @@ public class MealService {
     @Transactional
     public MealResponse publishMeal(UUID id, User currentUser) {
         Meal meal = mealRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found with ID: " + id));
 
         if (!meal.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("You don't have permission to publish this meal");
+            throw new AccessDeniedException("You don't have permission to publish this meal");
         }
 
         meal.setPublic(true);
@@ -227,6 +229,7 @@ public class MealService {
     /**
      * Searches for meals by a partial name match, ensuring the user has access to them.
      */
+    @Transactional(readOnly = true)
     public List<MealResponse> searchMealsByName(String name, User currentUser) {
         List<Meal> foundMeals = mealRepository.searchAvailableByName(name, currentUser);
 
@@ -238,6 +241,7 @@ public class MealService {
     /**
      * Advanced filtering by tags and user exclusions.
      */
+    @Transactional(readOnly = true)
     public List<MealResponse> filterMeals(List<UUID> tagIds, boolean filterExclusions, User currentUser) {
         List<Meal> meals = mealRepository.findAllAvailableForUser(currentUser);
 
@@ -299,10 +303,10 @@ public class MealService {
     @Transactional
     public MealResponse cloneMeal(UUID baseMealId, User currentUser) {
         Meal baseMeal = mealRepository.findById(baseMealId)
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found with ID: " + baseMealId));
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found with ID: " + baseMealId));
 
         if (!baseMeal.isPublic() && !baseMeal.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("You don't have permission to clone this meal");
+            throw new AccessDeniedException("You don't have permission to clone this meal");
         }
 
         Meal clonedMeal = new Meal();
