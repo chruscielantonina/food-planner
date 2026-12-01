@@ -4,13 +4,14 @@ import com.chrus.foodplanner.dto.MealPrepAssignRequest;
 import com.chrus.foodplanner.dto.MealPrepBatchResponse;
 import com.chrus.foodplanner.dto.MealPrepRequest;
 import com.chrus.foodplanner.dto.ScheduledMealResponse;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.MealPrepBatchRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.ScheduledMealRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,8 +29,10 @@ public class MealPrepService {
 
     @Transactional
     public MealPrepBatchResponse createBatch(MealPrepRequest request, User currentUser) {
-        Meal meal = mealRepository.findById(request.getMealId())
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found: " + request.getMealId()));
+        Meal meal = mealRepository.findAllAvailableForUser(currentUser).stream()
+                .filter(m -> m.getId().equals(request.getMealId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + request.getMealId()));
 
         List<MealPrepRequest.BatchScheduleSlot> slots =
                 request.getScheduleSlots() != null ? request.getScheduleSlots() : List.of();
@@ -71,6 +74,7 @@ public class MealPrepService {
         return mapToResponse(savedBatch, savedEntries);
     }
 
+    @Transactional(readOnly = true)
     public List<MealPrepBatchResponse> getActiveBatches(User currentUser) {
         return mealPrepBatchRepository
                 .findByUserIdAndRemainingServingsGreaterThanOrderByCookedDateDesc(currentUser.getId(), 0.0)
@@ -79,6 +83,7 @@ public class MealPrepService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public List<MealPrepBatchResponse> getAllBatches(User currentUser) {
         return mealPrepBatchRepository
                 .findByUserIdOrderByCookedDateDesc(currentUser.getId())
@@ -90,7 +95,7 @@ public class MealPrepService {
     @Transactional
     public ScheduledMealResponse assignFromBatch(UUID batchId, MealPrepAssignRequest request, User currentUser) {
         MealPrepBatch batch = mealPrepBatchRepository.findByIdAndUserId(batchId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Meal prep batch not found: " + batchId));
+                .orElseThrow(() -> new ResourceNotFoundException("Meal prep batch not found: " + batchId));
 
         if (request.getServings() > batch.getRemainingServings()) {
             throw new IllegalArgumentException("Not enough remaining servings in this batch.");
@@ -117,7 +122,7 @@ public class MealPrepService {
     @Transactional
     public void deleteBatch(UUID batchId, boolean deleteScheduledMeals, User currentUser) {
         MealPrepBatch batch = mealPrepBatchRepository.findByIdAndUserId(batchId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Meal prep batch not found: " + batchId));
+                .orElseThrow(() -> new ResourceNotFoundException("Meal prep batch not found: " + batchId));
 
         List<ScheduledMeal> linkedEntries = scheduledMealRepository.findByBatchIdAndUserId(batchId, currentUser.getId());
         if (deleteScheduledMeals) {
@@ -144,6 +149,9 @@ public class MealPrepService {
         if (meal.getIngredients() != null) {
             for (MealIngredient mi : meal.getIngredients()) {
                 Ingredient ing = mi.getIngredient();
+                if (ing == null) {
+                    continue;
+                }
                 double factor = (mi.getWeightG() / 100.0) / defaultServings;
                 calories += safe(ing.getCalories100g()) * factor;
                 protein += safe(ing.getProtein100g()) * factor;

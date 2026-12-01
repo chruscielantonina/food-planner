@@ -2,12 +2,15 @@ package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.IngredientRequest;
 import com.chrus.foodplanner.dto.IngredientResponse;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.Ingredient;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.model.enums.RoleEnum;
 import com.chrus.foodplanner.repository.IngredientRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -29,12 +32,14 @@ public class IngredientService {
      * if admin true, allowing community members to contribute to the shared database.
      *
      * @param currentUser the currently authenticated user creating the ingredient
-     * @param request the data transfer object containing ingredient details
+     * @param request     the data transfer object containing ingredient details
      * @return the created {@link IngredientResponse}
      * @throws IllegalStateException if an ingredient with the provided barcode already exists
      */
+    @Transactional
     public IngredientResponse create(User currentUser, IngredientRequest request) {
-        if (request.getBarcode() != null && !request.getBarcode().isBlank() && ingredientRepository.existsByBarcode(request.getBarcode())) {
+        if (request.getBarcode() != null && !request.getBarcode().isBlank()
+                && ingredientRepository.existsByBarcode(request.getBarcode())) {
             throw new IllegalStateException("Ingredient with this barcode already exists");
         }
 
@@ -43,7 +48,6 @@ public class IngredientService {
 
         boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
         ingredient.setVerified(isAdmin);
-
         ingredient.setHidden(false);
 
         applyRequestToIngredient(ingredient, request);
@@ -58,6 +62,7 @@ public class IngredientService {
      *
      * @return a list of {@link IngredientResponse} objects
      */
+    @Transactional(readOnly = true)
     public List<IngredientResponse> getIngredients() {
         return ingredientRepository.findAllByHiddenFalseOrderByVerifiedDesc()
                 .stream()
@@ -71,6 +76,7 @@ public class IngredientService {
      * @param name the text to search for within ingredient names
      * @return a list of matching {@link IngredientResponse} objects
      */
+    @Transactional(readOnly = true)
     public List<IngredientResponse> searchByName(String name) {
         return ingredientRepository.findByNameContainingIgnoreCaseAndHiddenFalseOrderByVerifiedDesc(name)
                 .stream()
@@ -83,20 +89,22 @@ public class IngredientService {
      * If the ingredient is marked as hidden, access is restricted to its author or an administrator.
      *
      * @param currentUser the currently authenticated user requesting access
-     * @param id the unique identifier of the ingredient
+     * @param id          the unique identifier of the ingredient
      * @return the requested {@link IngredientResponse}
-     * @throws IllegalStateException if the ingredient is not found or is hidden from the user
+     * @throws ResourceNotFoundException if the ingredient is not found
+     * @throws AccessDeniedException     if the ingredient is hidden and the user has no access to it
      */
+    @Transactional(readOnly = true)
     public IngredientResponse getById(User currentUser, UUID id) {
         Ingredient ingredient = ingredientRepository.findById(id)
-                .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found"));
 
         if (ingredient.isHidden()) {
             boolean isOwner = ingredient.getUser() != null && ingredient.getUser().getId().equals(currentUser.getId());
             boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
 
             if (!isOwner && !isAdmin) {
-                throw new IllegalStateException("You do not have access to this hidden ingredient");
+                throw new AccessDeniedException("You do not have access to this hidden ingredient");
             }
         }
 
@@ -109,11 +117,14 @@ public class IngredientService {
      * records are locked and can only be modified by administrators.
      *
      * @param currentUser the currently authenticated user
-     * @param id the unique identifier of the ingredient to update
-     * @param request the new ingredient data
+     * @param id          the unique identifier of the ingredient to update
+     * @param request     the new ingredient data
      * @return the updated {@link IngredientResponse}
-     * @throws IllegalStateException if the ingredient is not found or is locked from editing
+     * @throws ResourceNotFoundException if the ingredient is not found
+     * @throws IllegalStateException     if the ingredient is hidden
+     * @throws AccessDeniedException     if the ingredient is verified and the user is not an administrator
      */
+    @Transactional
     public IngredientResponse update(User currentUser, UUID id, IngredientRequest request) {
         Ingredient ingredient = findEditable(currentUser, id);
         applyRequestToIngredient(ingredient, request);
@@ -127,9 +138,11 @@ public class IngredientService {
      * It ensures that only the original author or an administrator can hide the record from public view.
      *
      * @param currentUser the currently authenticated user
-     * @param id the unique identifier of the ingredient to delete
-     * @throws IllegalStateException if the ingredient is not found or cannot be deleted by the user
+     * @param id          the unique identifier of the ingredient to delete
+     * @throws ResourceNotFoundException if the ingredient is not found
+     * @throws AccessDeniedException     if the user is not authorized to delete the ingredient
      */
+    @Transactional
     public void delete(User currentUser, UUID id) {
         Ingredient ingredient = findDeletable(currentUser, id);
         ingredient.setHidden(true);
@@ -142,17 +155,19 @@ public class IngredientService {
      * Only users with administrator privileges can perform this action.
      *
      * @param currentUser the currently authenticated user
-     * @param id the unique identifier of the ingredient to verify
+     * @param id          the unique identifier of the ingredient to verify
      * @return the updated {@link IngredientResponse}
-     * @throws IllegalStateException if the user is not an admin or the ingredient is not found
+     * @throws AccessDeniedException     if the user is not an admin
+     * @throws ResourceNotFoundException if the ingredient is not found
      */
+    @Transactional
     public IngredientResponse verify(User currentUser, UUID id) {
         if (currentUser.getRole() != RoleEnum.ADMIN) {
-            throw new IllegalStateException("Only administrators can verify ingredients");
+            throw new AccessDeniedException("Only administrators can verify ingredients");
         }
 
         Ingredient ingredient = ingredientRepository.findById(id)
-                .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found"));
 
         ingredient.setVerified(true);
         Ingredient saved = ingredientRepository.save(ingredient);
@@ -162,7 +177,7 @@ public class IngredientService {
 
     private Ingredient findEditable(User currentUser, UUID id) {
         Ingredient ingredient = ingredientRepository.findById(id)
-                .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found"));
 
         if (ingredient.isHidden()) {
             throw new IllegalStateException("Cannot edit a hidden ingredient");
@@ -171,7 +186,7 @@ public class IngredientService {
         boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
 
         if (ingredient.isVerified() && !isAdmin) {
-            throw new IllegalStateException("This ingredient has been verified and can only be edited by an administrator");
+            throw new AccessDeniedException("This ingredient has been verified and can only be edited by an administrator");
         }
 
         return ingredient;
@@ -179,17 +194,17 @@ public class IngredientService {
 
     private Ingredient findDeletable(User currentUser, UUID id) {
         Ingredient ingredient = ingredientRepository.findById(id)
-                .orElseThrow(() -> new IllegalStateException("Ingredient not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found"));
 
         boolean isAdmin = currentUser.getRole() == RoleEnum.ADMIN;
         boolean isOwner = ingredient.getUser() != null && ingredient.getUser().getId().equals(currentUser.getId());
 
         if (!isAdmin && !isOwner) {
-            throw new IllegalStateException("You can only delete your own ingredients");
+            throw new AccessDeniedException("You can only delete your own ingredients");
         }
 
         if (ingredient.isVerified() && !isAdmin) {
-            throw new IllegalStateException("This ingredient has been verified and can only be deleted by an administrator");
+            throw new AccessDeniedException("This ingredient has been verified and can only be deleted by an administrator");
         }
 
         return ingredient;
