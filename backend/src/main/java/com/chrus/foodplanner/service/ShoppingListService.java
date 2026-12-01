@@ -1,11 +1,12 @@
 package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.*;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.*;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -133,7 +134,7 @@ public class ShoppingListService {
      * @param request     the DTO containing the new non-blank list name
      * @param currentUser the currently authenticated user
      * @return the updated {@link ShoppingListResponse}
-     * @throws IllegalArgumentException if the shopping list does not exist or does not belong to the user
+     * @throws ResourceNotFoundException if the shopping list does not exist or does not belong to the user
      */
     @Transactional
     public ShoppingListResponse updateShoppingList(
@@ -156,6 +157,7 @@ public class ShoppingListService {
      * @param currentUser the currently authenticated user
      * @return a list of {@link ShoppingListResponse} DTOs
      */
+    @Transactional(readOnly = true)
     public List<ShoppingListResponse> getUserShoppingLists(User currentUser) {
         List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
         return shoppingListRepository.findByUserIdOrderByCreatedAtDesc(currentUser.getId())
@@ -174,8 +176,9 @@ public class ShoppingListService {
      * @param listId      the unique identifier of the shopping list
      * @param currentUser the currently authenticated user
      * @return the populated {@link ShoppingListResponse}
-     * @throws IllegalArgumentException if the shopping list does not exist or does not belong to the user
+     * @throws ResourceNotFoundException if the shopping list does not exist or does not belong to the user
      */
+    @Transactional(readOnly = true)
     public ShoppingListResponse getShoppingList(UUID listId, User currentUser) {
         ShoppingList list = findOwnedList(listId, currentUser);
         List<ShoppingListItem> items = shoppingListItemRepository
@@ -189,7 +192,7 @@ public class ShoppingListService {
      *
      * @param listId      the unique identifier of the shopping list to remove
      * @param currentUser the currently authenticated user
-     * @throws IllegalArgumentException if the shopping list does not exist or does not belong to the user
+     * @throws ResourceNotFoundException if the shopping list does not exist or does not belong to the user
      */
     @Transactional
     public void deleteShoppingList(UUID listId, User currentUser) {
@@ -206,8 +209,8 @@ public class ShoppingListService {
      * @param request     the DTO describing the item to add
      * @param currentUser the currently authenticated user
      * @return the created or updated {@link ShoppingListItemResponse}
-     * @throws IllegalArgumentException if neither {@code ingredientId} nor {@code customName} is provided,
-     *                                  or if the list or ingredient does not exist
+     * @throws IllegalArgumentException  if neither {@code ingredientId} nor {@code customName} is provided
+     * @throws ResourceNotFoundException if the shopping list or referenced ingredient does not exist
      */
     @Transactional
     public ShoppingListItemResponse addItem(UUID listId, ShoppingListItemRequest request, User currentUser) {
@@ -226,7 +229,7 @@ public class ShoppingListService {
 
         if (hasIngredient) {
             ingredient = ingredientRepository.findById(request.getIngredientId())
-                    .orElseThrow(() -> new IllegalArgumentException("Ingredient not found: " + request.getIngredientId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + request.getIngredientId()));
             resolvedUnit = (request.getUnit() != null && !request.getUnit().isBlank())
                     ? request.getUnit().trim()
                     : DEFAULT_INGREDIENT_UNIT;
@@ -276,7 +279,7 @@ public class ShoppingListService {
      * @param request     the DTO containing the fields to update
      * @param currentUser the currently authenticated user
      * @return the updated {@link ShoppingListItemResponse}
-     * @throws IllegalArgumentException if the item does not exist or does not belong to the user's list
+     * @throws ResourceNotFoundException if the item does not exist or does not belong to the user's list
      */
     @Transactional
     public ShoppingListItemResponse updateItem(
@@ -286,7 +289,7 @@ public class ShoppingListService {
             User currentUser) {
         ShoppingListItem item = shoppingListItemRepository
                 .findByIdAndShoppingListIdAndShoppingListUserId(itemId, listId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Shopping list item not found: " + itemId));
+                .orElseThrow(() -> new ResourceNotFoundException("Shopping list item not found: " + itemId));
 
         if (request.getAmount() != null) {
             item.setAmount(round2(request.getAmount()));
@@ -313,13 +316,13 @@ public class ShoppingListService {
      * @param listId      the unique identifier of the parent shopping list
      * @param itemId      the unique identifier of the item to remove
      * @param currentUser the currently authenticated user
-     * @throws IllegalArgumentException if the item does not exist or does not belong to the user's list
+     * @throws ResourceNotFoundException if the item does not exist or does not belong to the user's list
      */
     @Transactional
     public void deleteItem(UUID listId, UUID itemId, User currentUser) {
         ShoppingListItem item = shoppingListItemRepository
                 .findByIdAndShoppingListIdAndShoppingListUserId(itemId, listId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Shopping list item not found: " + itemId));
+                .orElseThrow(() -> new ResourceNotFoundException("Shopping list item not found: " + itemId));
 
         shoppingListItemRepository.delete(item);
     }
@@ -332,6 +335,7 @@ public class ShoppingListService {
      * @param listId      the unique identifier of the shopping list to synchronize
      * @param currentUser the currently authenticated user
      * @return the updated {@link ShoppingListResponse} after subtracting pantry stock
+     * @throws ResourceNotFoundException if the shopping list does not exist or does not belong to the user
      */
     @Transactional
     public ShoppingListResponse deductPantryItems(UUID listId, User currentUser) {
@@ -372,6 +376,7 @@ public class ShoppingListService {
      * @param request     optional DTO specifying per-item or default expiration dates for transferred items
      * @param currentUser the currently authenticated user
      * @return a {@link TransferToPantryResponse} summarizing how many items were moved and their pantry records
+     * @throws ResourceNotFoundException if the shopping list does not exist or does not belong to the user
      */
     @Transactional
     public TransferToPantryResponse transferBoughtToPantry(
@@ -458,7 +463,7 @@ public class ShoppingListService {
      */
     private ShoppingList findOwnedList(UUID listId, User currentUser) {
         return shoppingListRepository.findByIdAndUserId(listId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Shopping list not found: " + listId));
+                .orElseThrow(() -> new ResourceNotFoundException("Shopping list not found: " + listId));
     }
 
     /*
