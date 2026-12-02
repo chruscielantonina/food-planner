@@ -11,7 +11,8 @@ import java.time.LocalDate;
  * Enforces strict validation rules on personal details, email format, and password
  * strength to ensure data integrity before creating a new account.
  */
-@Getter @Setter
+@Getter
+@Setter
 public class RegisterRequest {
 
     @NotBlank(message = "First name is required")
@@ -21,7 +22,10 @@ public class RegisterRequest {
     private String lastName;
 
     @NotBlank(message = "Email is required")
-    @Email(message = "Please provide a valid email address")
+    @Email(
+            regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+            message = "Please provide a valid email address"
+    )
     private String email;
 
     @NotNull(message = "Date of birth is required")
@@ -29,6 +33,10 @@ public class RegisterRequest {
     private LocalDate dateOfBirth;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters long")
+    @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters long")
+    @Pattern(
+            regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&._\\-#]).+$",
+            message = "Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character (@$!%*?&._-#)"
+    )
     private String password;
 }
