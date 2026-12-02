@@ -1,0 +1,314 @@
+package com.chrus.foodplanner.service;
+
+import com.chrus.foodplanner.dto.*;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
+import com.chrus.foodplanner.model.*;
+import com.chrus.foodplanner.repository.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.*;
+
+/**
+ * Unit tests for {@link ShoppingListService}, verifying ingredient aggregation,
+ * pantry stock subtraction, item merging, pantry deduction, and transfer of bought items.
+ */
+@ExtendWith(MockitoExtension.class)
+class ShoppingListServiceTest {
+
+    @Mock
+    private ShoppingListRepository shoppingListRepository;
+
+    @Mock
+    private ShoppingListItemRepository shoppingListItemRepository;
+
+    @Mock
+    private ScheduledMealRepository scheduledMealRepository;
+
+    @Mock
+    private IngredientRepository ingredientRepository;
+
+    @Mock
+    private PantryRepository pantryRepository;
+
+    @Mock
+    private PantryItemRepository pantryItemRepository;
+
+    @Mock
+    private PantryService pantryService;
+
+    @InjectMocks
+    private ShoppingListService shoppingListService;
+
+    /**
+     * Verifies that generating a shopping list throws {@link IllegalArgumentException}
+     * when dateFrom is after dateTo.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenDateFromIsAfterDateTo() {
+        User user = createUser();
+        ShoppingListGenerateRequest request = new ShoppingListGenerateRequest();
+        request.setDateFrom(LocalDate.of(2026, 12, 10));
+        request.setDateTo(LocalDate.of(2026, 12, 5));
+
+        assertThatThrownBy(() -> shoppingListService.generateShoppingList(request, user))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("dateFrom cannot be after dateTo.");
+
+        verifyNoInteractions(shoppingListRepository);
+    }
+
+    /**
+     * Verifies that generating a shopping list aggregates scheduled meal ingredients,
+     * subtracts non-expired pantry stock, and omits ingredients fully covered by the pantry.
+     */
+    @Test
+    void shouldGenerateShoppingListAndSubtractActivePantryStock() {
+        User user = createUser();
+        LocalDate from = LocalDate.of(2026, 12, 2);
+        LocalDate to = LocalDate.of(2026, 12, 4);
+
+        Ingredient rice = createIngredient("Rice");
+        Ingredient chicken = createIngredient("Chicken");
+
+        Meal meal = new Meal();
+        meal.setId(UUID.randomUUID());
+        meal.setName("Chicken & Rice");
+        meal.setDefaultServings(1);
+
+        MealIngredient miRice = new MealIngredient();
+        miRice.setMeal(meal);
+        miRice.setIngredient(rice);
+        miRice.setWeightG(100.0);
+
+        MealIngredient miChicken = new MealIngredient();
+        miChicken.setMeal(meal);
+        miChicken.setIngredient(chicken);
+        miChicken.setWeightG(200.0);
+        meal.setIngredients(List.of(miRice, miChicken));
+
+        ScheduledMeal scheduled = new ScheduledMeal();
+        scheduled.setUser(user);
+        scheduled.setMeal(meal);
+        scheduled.setServings(2.0);
+
+        Pantry pantry = new Pantry();
+        pantry.setId(UUID.randomUUID());
+        pantry.setUser(user);
+
+        PantryItem pantryRice = new PantryItem();
+        pantryRice.setPantry(pantry);
+        pantryRice.setIngredient(rice);
+        pantryRice.setAmount(250.0);
+        pantryRice.setUnit("g");
+        pantryRice.setExpirationDate(LocalDate.now().plusDays(10));
+
+        PantryItem pantryChicken = new PantryItem();
+        pantryChicken.setPantry(pantry);
+        pantryChicken.setIngredient(chicken);
+        pantryChicken.setAmount(150.0);
+        pantryChicken.setUnit("g");
+        pantryChicken.setExpirationDate(LocalDate.now().plusDays(3));
+
+        ShoppingListGenerateRequest request = new ShoppingListGenerateRequest();
+        request.setDateFrom(from);
+        request.setDateTo(to);
+        request.setSubtractPantry(true);
+
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                user.getId(), from, to)).thenReturn(List.of(scheduled));
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.of(pantry));
+        when(pantryItemRepository.findAllByPantryIdOrderByExpirationDate(pantry.getId()))
+                .thenReturn(List.of(pantryRice, pantryChicken));
+        when(shoppingListRepository.saveAndFlush(any(ShoppingList.class))).thenAnswer(invocation -> {
+            ShoppingList list = invocation.getArgument(0);
+            list.setId(UUID.randomUUID());
+            return list;
+        });
+        when(shoppingListItemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ShoppingListResponse response = shoppingListService.generateShoppingList(request, user);
+
+        assertThat(response.getName()).isEqualTo("02.12.2026 - 04.12.2026");
+        assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getName()).isEqualTo("Chicken");
+        assertThat(response.getItems().get(0).getAmount()).isEqualTo(250.0);
+    }
+
+    /**
+     * Verifies that adding an unbought custom item that already exists on the list
+     * merges the quantities instead of creating a duplicate entry.
+     */
+    @Test
+    void shouldMergeQuantities_whenAddingMatchingUnboughtItem() {
+        User user = createUser();
+        ShoppingList list = createShoppingList(user);
+
+        ShoppingListItem existing = new ShoppingListItem();
+        existing.setId(UUID.randomUUID());
+        existing.setShoppingList(list);
+        existing.setCustomName("Paper Towels");
+        existing.setAmount(2.0);
+        existing.setUnit("szt");
+        existing.setBought(false);
+
+        ShoppingListItemRequest request = new ShoppingListItemRequest();
+        request.setCustomName("Paper Towels");
+        request.setAmount(3.0);
+        request.setUnit("szt");
+
+        when(shoppingListRepository.findByIdAndUserId(list.getId(), user.getId())).thenReturn(Optional.of(list));
+        when(shoppingListItemRepository.findByShoppingListIdOrderByIsBoughtAscIdAsc(list.getId()))
+                .thenReturn(List.of(existing));
+        when(shoppingListItemRepository.save(existing)).thenReturn(existing);
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+
+        ShoppingListItemResponse response = shoppingListService.addItem(list.getId(), request, user);
+
+        assertThat(response.getAmount()).isEqualTo(5.0);
+        verify(shoppingListItemRepository).save(existing);
+    }
+
+    /**
+     * Verifies that updating a non-existent shopping list item throws {@link ResourceNotFoundException}.
+     */
+    @Test
+    void shouldThrowResourceNotFoundException_whenUpdatingMissingItem() {
+        User user = createUser();
+        UUID listId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        ShoppingListItemUpdateRequest request = new ShoppingListItemUpdateRequest();
+        request.setIsBought(true);
+
+        when(shoppingListItemRepository.findByIdAndShoppingListIdAndShoppingListUserId(itemId, listId, user.getId()))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> shoppingListService.updateItem(listId, itemId, request, user))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Shopping list item not found: " + itemId);
+    }
+
+    /**
+     * Verifies that deducting pantry items deletes fully covered unbought items
+     * and reduces quantities of partially covered items.
+     */
+    @Test
+    void shouldDeductPantryItems_deletingFullyCoveredAndReducingPartiallyCovered() {
+        User user = createUser();
+        ShoppingList list = createShoppingList(user);
+        Ingredient oats = createIngredient("Oats");
+        Ingredient milk = createIngredient("Milk");
+
+        ShoppingListItem oatsItem = new ShoppingListItem();
+        oatsItem.setId(UUID.randomUUID());
+        oatsItem.setShoppingList(list);
+        oatsItem.setIngredient(oats);
+        oatsItem.setAmount(100.0);
+        oatsItem.setUnit("g");
+        oatsItem.setBought(false);
+
+        ShoppingListItem milkItem = new ShoppingListItem();
+        milkItem.setId(UUID.randomUUID());
+        milkItem.setShoppingList(list);
+        milkItem.setIngredient(milk);
+        milkItem.setAmount(500.0);
+        milkItem.setUnit("ml");
+        milkItem.setBought(false);
+
+        Pantry pantry = new Pantry();
+        pantry.setId(UUID.randomUUID());
+        pantry.setUser(user);
+
+        PantryItem pantryOats = new PantryItem();
+        pantryOats.setIngredient(oats);
+        pantryOats.setAmount(150.0);
+        pantryOats.setUnit("g");
+
+        PantryItem pantryMilk = new PantryItem();
+        pantryMilk.setIngredient(milk);
+        pantryMilk.setAmount(200.0);
+        pantryMilk.setUnit("ml");
+
+        when(shoppingListRepository.findByIdAndUserId(list.getId(), user.getId())).thenReturn(Optional.of(list));
+        when(shoppingListItemRepository.findByShoppingListIdOrderByIsBoughtAscIdAsc(list.getId()))
+                .thenReturn(List.of(oatsItem, milkItem))
+                .thenReturn(List.of(milkItem));
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.of(pantry));
+        when(pantryItemRepository.findAllByPantryIdOrderByExpirationDate(pantry.getId()))
+                .thenReturn(List.of(pantryOats, pantryMilk));
+
+        ShoppingListResponse response = shoppingListService.deductPantryItems(list.getId(), user);
+
+        verify(shoppingListItemRepository).delete(oatsItem);
+        assertThat(milkItem.getAmount()).isEqualTo(300.0);
+        verify(shoppingListItemRepository).save(milkItem);
+        assertThat(response.getItems()).hasSize(1);
+    }
+
+    /**
+     * Verifies that transferring bought items adds each item to the pantry via {@link PantryService}
+     * and deletes the transferred items from the shopping list.
+     */
+    @Test
+    void shouldTransferBoughtItemsToPantryAndDeleteThemFromList() {
+        User user = createUser();
+        ShoppingList list = createShoppingList(user);
+        Ingredient eggs = createIngredient("Eggs");
+
+        ShoppingListItem boughtItem = new ShoppingListItem();
+        boughtItem.setId(UUID.randomUUID());
+        boughtItem.setShoppingList(list);
+        boughtItem.setIngredient(eggs);
+        boughtItem.setAmount(6.0);
+        boughtItem.setUnit("szt");
+        boughtItem.setBought(true);
+
+        PantryItemResponse pantryResponse = PantryItemResponse.builder().name("Eggs").amount(6.0).build();
+
+        when(shoppingListRepository.findByIdAndUserId(list.getId(), user.getId())).thenReturn(Optional.of(list));
+        when(shoppingListItemRepository.findByShoppingListIdAndIsBoughtTrue(list.getId()))
+                .thenReturn(List.of(boughtItem));
+        when(pantryService.addItem(any(PantryItemRequest.class), eq(user))).thenReturn(pantryResponse);
+
+        TransferToPantryResponse response = shoppingListService.transferBoughtToPantry(list.getId(), null, user);
+
+        assertThat(response.getTransferredCount()).isEqualTo(1);
+        assertThat(response.getTransferredItems()).containsExactly(pantryResponse);
+        verify(shoppingListItemRepository).deleteAll(List.of(boughtItem));
+    }
+
+    private User createUser() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        return user;
+    }
+
+    private Ingredient createIngredient(String name) {
+        Ingredient ingredient = new Ingredient();
+        ingredient.setId(UUID.randomUUID());
+        ingredient.setName(name);
+        return ingredient;
+    }
+
+    private ShoppingList createShoppingList(User user) {
+        ShoppingList list = new ShoppingList();
+        list.setId(UUID.randomUUID());
+        list.setUser(user);
+        list.setName("Weekly Shopping");
+        list.setDateFrom(LocalDate.of(2026, 12, 2));
+        list.setDateTo(LocalDate.of(2026, 12, 8));
+        return list;
+    }
+}

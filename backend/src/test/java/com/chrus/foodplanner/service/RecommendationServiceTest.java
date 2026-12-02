@@ -1,0 +1,312 @@
+package com.chrus.foodplanner.service;
+
+import com.chrus.foodplanner.dto.*;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
+import com.chrus.foodplanner.model.*;
+import com.chrus.foodplanner.model.enums.DieteticGoalEnum;
+import com.chrus.foodplanner.model.enums.MealTypeEnum;
+import com.chrus.foodplanner.repository.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.*;
+
+/**
+ * Unit tests for {@link RecommendationService}, verifying meal plan preview generation,
+ * exclusion filtering, plan persistence with overwrite/skip behavior, and single-meal recommendations.
+ */
+@ExtendWith(MockitoExtension.class)
+class RecommendationServiceTest {
+
+    @Mock
+    private MealRepository mealRepository;
+
+    @Mock
+    private DieteticProfileRepository dieteticProfileRepository;
+
+    @Mock
+    private UserExclusionRepository userExclusionRepository;
+
+    @Mock
+    private PantryRepository pantryRepository;
+
+    @Mock
+    private PantryItemRepository pantryItemRepository;
+
+    @Mock
+    private ScheduledMealRepository scheduledMealRepository;
+
+    @InjectMocks
+    private RecommendationService recommendationService;
+
+    /**
+     * Verifies that generating a plan preview throws {@link IllegalArgumentException}
+     * when dateFrom is after dateTo.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenDateFromIsAfterDateTo() {
+        User user = createUser();
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(LocalDate.of(2026, 12, 10));
+        request.setDateTo(LocalDate.of(2026, 12, 5));
+
+        assertThatThrownBy(() -> recommendationService.generatePlanPreview(request, user))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("dateFrom cannot be after dateTo.");
+    }
+
+    /**
+     * Verifies that generating a plan preview throws {@link IllegalArgumentException}
+     * when the requested date range exceeds 14 days.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenPlanRangeExceeds14Days() {
+        User user = createUser();
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(LocalDate.of(2026, 12, 1));
+        request.setDateTo(LocalDate.of(2026, 12, 20));
+
+        assertThatThrownBy(() -> recommendationService.generatePlanPreview(request, user))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Plan generation range cannot exceed 14 days.");
+    }
+
+    /**
+     * Verifies that generating a plan preview throws {@link IllegalArgumentException}
+     * when all available meals are filtered out by user exclusions.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenAllMealsAreExcluded() {
+        User user = createUser();
+        Ingredient peanuts = createIngredient("Peanuts", 550.0, 25.0, 45.0, 15.0);
+        Meal meal = createMeal("Peanut Bowl", peanuts, 100.0);
+
+        UserExclusion exclusion = new UserExclusion();
+        exclusion.setUser(user);
+        exclusion.setIngredient(peanuts);
+
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(LocalDate.of(2026, 12, 2));
+        request.setDateTo(LocalDate.of(2026, 12, 2));
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(meal));
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of(exclusion));
+
+        assertThatThrownBy(() -> recommendationService.generatePlanPreview(request, user))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No eligible meals remain after applying user exclusions.");
+    }
+
+    /**
+     * Verifies that generating a one-day plan preview selects distinct meals across requested slots
+     * and adds a default-target warning when the user has no dietetic profile.
+     */
+    @Test
+    void shouldGeneratePlanPreviewWithDefaultTargetWarning_whenProfileMissing() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        Meal oatmeal = createMeal("Oatmeal", createIngredient("Oats", 350.0, 12.0, 7.0, 60.0), 150.0);
+        Meal chicken = createMeal("Chicken Bowl", createIngredient("Chicken", 200.0, 30.0, 5.0, 10.0), 300.0);
+
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(date);
+        request.setDateTo(date);
+        request.setMealTypes(List.of(MealTypeEnum.BREAKFAST, MealTypeEnum.LUNCH));
+        request.setPrioritizePantry(false);
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(oatmeal, chicken));
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                eq(user.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+
+        GeneratedPlanResponse response = recommendationService.generatePlanPreview(request, user);
+
+        assertThat(response.getTotalDays()).isEqualTo(1);
+        assertThat(response.getDays()).hasSize(1);
+        assertThat(response.getDays().get(0).getMeals()).hasSize(2);
+        assertThat(response.getWarnings())
+                .anyMatch(w -> w.contains("DieteticProfile not configured"));
+    }
+
+    /**
+     * Verifies that applying a generated plan skips occupied slots when overwriteExisting is false.
+     */
+    @Test
+    void shouldSkipOccupiedSlots_whenApplyingPlanWithoutOverwrite() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+        Meal meal = createMeal("Oatmeal", createIngredient("Oats", 350.0, 12.0, 7.0, 60.0), 100.0);
+
+        ScheduledMeal existing = new ScheduledMeal();
+        existing.setId(UUID.randomUUID());
+        existing.setUser(user);
+        existing.setMeal(meal);
+        existing.setScheduledDate(date);
+        existing.setMealType(MealTypeEnum.BREAKFAST);
+
+        ApplyMealPlanRequest.PlannedMealItem item = new ApplyMealPlanRequest.PlannedMealItem();
+        item.setDate(date);
+        item.setMealType(MealTypeEnum.BREAKFAST);
+        item.setMealId(meal.getId());
+        item.setServings(1.0);
+
+        ApplyMealPlanRequest request = new ApplyMealPlanRequest();
+        request.setOverwriteExisting(false);
+        request.setItems(List.of(item));
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(meal));
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                user.getId(), date, date)).thenReturn(List.of(existing));
+        when(scheduledMealRepository.saveAll(anyList())).thenReturn(List.of());
+
+        ApplyMealPlanResponse response = recommendationService.applyGeneratedPlan(request, user);
+
+        assertThat(response.getSavedCount()).isZero();
+        assertThat(response.getSkippedCount()).isEqualTo(1);
+        assertThat(response.getReplacedCount()).isZero();
+        verify(scheduledMealRepository, never()).deleteAll(anyList());
+    }
+
+    /**
+     * Verifies that applying a generated plan throws {@link ResourceNotFoundException}
+     * when a referenced meal is not accessible to the user.
+     */
+    @Test
+    void shouldThrowResourceNotFoundException_whenApplyingPlanWithMissingMeal() {
+        User user = createUser();
+        UUID missingMealId = UUID.randomUUID();
+
+        ApplyMealPlanRequest.PlannedMealItem item = new ApplyMealPlanRequest.PlannedMealItem();
+        item.setDate(LocalDate.of(2026, 12, 2));
+        item.setMealType(MealTypeEnum.LUNCH);
+        item.setMealId(missingMealId);
+
+        ApplyMealPlanRequest request = new ApplyMealPlanRequest();
+        request.setItems(List.of(item));
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of());
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                eq(user.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> recommendationService.applyGeneratedPlan(request, user))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Meal not found or not accessible: " + missingMealId);
+    }
+
+    /**
+     * Verifies that recommending a single meal throws {@link ResourceNotFoundException}
+     * when replaceScheduledMealId does not exist or belongs to another user.
+     */
+    @Test
+    void shouldThrowResourceNotFoundException_whenReplaceScheduledMealNotFound() {
+        User user = createUser();
+        UUID missingReplaceId = UUID.randomUUID();
+
+        SingleMealRecommendationRequest request = new SingleMealRecommendationRequest();
+        request.setDate(LocalDate.of(2026, 12, 2));
+        request.setMealType(MealTypeEnum.DINNER);
+        request.setReplaceScheduledMealId(missingReplaceId);
+
+        when(scheduledMealRepository.findById(missingReplaceId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> recommendationService.recommendSingleMeal(request, user))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Scheduled meal not found: " + missingReplaceId);
+    }
+
+    /**
+     * Verifies that recommending a single meal calculates remaining daily calories
+     * based on already scheduled meals and returns ranked candidates.
+     */
+    @Test
+    void shouldRecommendSingleMealBasedOnRemainingDailyCalories() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        DieteticProfile profile = new DieteticProfile();
+        profile.setUser(user);
+        profile.setDieteticGoal(DieteticGoalEnum.MAINTAIN);
+        profile.setTargetCalories(2000);
+        profile.setTargetProteinG(120.0);
+        profile.setTargetFatsG(65.0);
+        profile.setTargetCarbsG(230.0);
+        profile.setPreferredMealTypes(List.of(MealTypeEnum.BREAKFAST, MealTypeEnum.LUNCH));
+
+        Meal breakfast = createMeal("Oatmeal", createIngredient("Oats", 400.0, 12.0, 7.0, 60.0), 150.0);
+        Meal lunch = createMeal("Salmon", createIngredient("Salmon", 250.0, 22.0, 15.0, 5.0), 300.0);
+
+        ScheduledMeal alreadyScheduled = new ScheduledMeal();
+        alreadyScheduled.setId(UUID.randomUUID());
+        alreadyScheduled.setUser(user);
+        alreadyScheduled.setMeal(breakfast);
+        alreadyScheduled.setMealType(MealTypeEnum.BREAKFAST);
+        alreadyScheduled.setServings(1.0);
+
+        SingleMealRecommendationRequest request = new SingleMealRecommendationRequest();
+        request.setDate(date);
+        request.setMealType(MealTypeEnum.LUNCH);
+        request.setPrioritizePantry(false);
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(breakfast, lunch));
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                user.getId(), date, date)).thenReturn(List.of(alreadyScheduled));
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                user.getId(), date.minusDays(7), date.minusDays(1))).thenReturn(List.of());
+
+        SingleMealRecommendationResponse response = recommendationService.recommendSingleMeal(request, user);
+
+        assertThat(response.getDailyTargetCalories()).isEqualTo(2000.0);
+        assertThat(response.getAlreadyScheduledCalories()).isEqualTo(600.0);
+        assertThat(response.getRemainingDailyCalories()).isEqualTo(1400.0);
+        assertThat(response.getRecommendations()).hasSize(1);
+        assertThat(response.getRecommendations().get(0).getMealName()).isEqualTo("Salmon");
+    }
+
+    private User createUser() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        return user;
+    }
+
+    private Ingredient createIngredient(String name, double kcal, double protein, double fats, double carbs) {
+        Ingredient ing = new Ingredient();
+        ing.setId(UUID.randomUUID());
+        ing.setName(name);
+        ing.setCalories100g(kcal);
+        ing.setProtein100g(protein);
+        ing.setFats100g(fats);
+        ing.setCarbs100g(carbs);
+        return ing;
+    }
+
+    private Meal createMeal(String name, Ingredient ingredient, double weightG) {
+        Meal meal = new Meal();
+        meal.setId(UUID.randomUUID());
+        meal.setName(name);
+        meal.setDefaultServings(1);
+        meal.setLeadingIngredient(ingredient);
+
+        MealIngredient mi = new MealIngredient();
+        mi.setMeal(meal);
+        mi.setIngredient(ingredient);
+        mi.setWeightG(weightG);
+        meal.setIngredients(List.of(mi));
+        return meal;
+    }
+}
