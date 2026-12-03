@@ -7,6 +7,9 @@ import axiosClient from '../api/axiosClient';
 const INPUT_CLASS =
     'border border-gray-300 p-2 rounded focus:outline-none focus:border-emerald-500';
 
+const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&._\-#]).+$/;
+
 function todayKey(): string {
     const now = new Date();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -22,6 +25,7 @@ export default function Register() {
     const [email, setEmail] = useState('');
     const [dateOfBirth, setDateOfBirth] = useState('');
     const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
@@ -29,6 +33,39 @@ export default function Register() {
     const handleRegister = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+
+        if (
+            !firstName.trim() ||
+            !lastName.trim() ||
+            !email.trim() ||
+            !dateOfBirth ||
+            !password ||
+            !confirmPassword
+        ) {
+            setError(t('register.errorRequired'));
+            return;
+        }
+
+        if (!EMAIL_REGEX.test(email.trim())) {
+            setError(t('register.errorEmailInvalid'));
+            return;
+        }
+
+        if (dateOfBirth >= todayKey()) {
+            setError(t('register.errorDateOfBirth'));
+            return;
+        }
+
+        if (password.length < 8 || password.length > 72 || !PASSWORD_REGEX.test(password)) {
+            setError(t('register.errorPasswordWeak'));
+            return;
+        }
+
+        if (password !== confirmPassword) {
+            setError(t('register.errorPasswordMismatch'));
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -62,7 +99,7 @@ export default function Register() {
     return (
         <div className="flex flex-col items-center justify-center mt-10 mb-10">
             <h2 className="text-3xl font-bold mb-6 text-emerald-600">{t('register.title')}</h2>
-            <form onSubmit={handleRegister} className="flex flex-col gap-4 w-80">
+            <form onSubmit={handleRegister} noValidate className="flex flex-col gap-4 w-80">
                 <input
                     type="text"
                     placeholder={t('register.firstName')}
@@ -105,6 +142,15 @@ export default function Register() {
                     className={INPUT_CLASS}
                     required
                 />
+                <input
+                    type="password"
+                    placeholder={t('register.confirmPassword')}
+                    value={confirmPassword}
+                    minLength={8}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className={INPUT_CLASS}
+                    required
+                />
                 <button
                     type="submit"
                     disabled={loading}
@@ -113,7 +159,7 @@ export default function Register() {
                     {loading ? t('register.submitting') : t('register.submit')}
                 </button>
             </form>
-            {error && <p className="text-red-500 mt-4 text-center">{error}</p>}
+            {error && <p className="text-red-500 mt-4 text-center max-w-80">{error}</p>}
 
             <p className="mt-6 text-gray-600">
                 {t('register.haveAccount')}{' '}

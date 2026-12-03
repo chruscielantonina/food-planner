@@ -242,7 +242,13 @@
     "errorEmailTaken": "This e-mail address is already registered.",
     "errorInvalid": "Registration failed. Make sure the data is correct.",
     "errorNetwork": "Cannot connect to the server. Please try again later.",
-    "errorServer": "A server error occurred. Please try again later."
+    "errorServer": "A server error occurred. Please try again later.",
+    "confirmPassword": "Confirm password",
+    "errorPasswordMismatch": "Passwords do not match.",
+    "errorRequired": "Please fill in all fields.",
+    "errorEmailInvalid": "Please provide a valid email address.",
+    "errorDateOfBirth": "Please provide a valid date of birth.",
+    "errorPasswordWeak": "Password must be at least 8 characters long and contain an uppercase letter, a lowercase letter, a digit, and a special character (@$!%*?&._-#)."
   },
   "tags": {
     "title": "Tags",

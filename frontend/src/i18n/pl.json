@@ -242,7 +242,13 @@
     "errorEmailTaken": "Ten adres e-mail jest już zarejestrowany.",
     "errorInvalid": "Błąd rejestracji. Upewnij się, że dane są poprawne.",
     "errorNetwork": "Nie można połączyć się z serwerem. Spróbuj ponownie później.",
-    "errorServer": "Wystąpił błąd serwera. Spróbuj ponownie później."
+    "errorServer": "Wystąpił błąd serwera. Spróbuj ponownie później.",
+    "confirmPassword": "Powtórz hasło",
+    "errorPasswordMismatch": "Hasła nie są takie same.",
+    "errorRequired": "Wypełnij wszystkie pola.",
+    "errorEmailInvalid": "Podaj poprawny adres e-mail.",
+    "errorDateOfBirth": "Podaj poprawną datę urodzenia.",
+    "errorPasswordWeak": "Hasło musi przynajmniej 8 znaków oraz zawierać wielką literę, małą literę, cyfrę i znak specjalny (@$!%*?&._-#)."
   },
   "tags": {
     "title": "Tagi",
