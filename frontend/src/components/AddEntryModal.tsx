@@ -10,6 +10,8 @@ import type {
     MealType,
     UserExclusion,
 } from '../types/diary';
+import type { Ingredient } from '../types/ingredient';
+import IngredientFormModal from './IngredientFormModal';
 
 interface AddEntryModalProps {
     mealType: MealType;
@@ -18,6 +20,8 @@ interface AddEntryModalProps {
     onClose: () => void;
     onAdd: (entry: Omit<DiaryEntry, 'id'>) => void;
 }
+
+type ModalIngredient = CatalogIngredient & { verified?: boolean };
 
 function normalizeTags(rawTags: unknown): CatalogTag[] {
     if (!Array.isArray(rawTags)) return [];
@@ -46,15 +50,16 @@ function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
     };
 }
 
-function normalizeIngredient(raw: Record<string, unknown>): CatalogIngredient {
+function normalizeIngredient(raw: Record<string, unknown>): ModalIngredient {
     return {
         id: String(raw.id),
         name: String(raw.name ?? ''),
-        calories: Number(raw.calories ?? raw.caloriesPer100g ?? raw.kcal ?? 0),
-        protein: Number(raw.protein ?? raw.proteinPer100g ?? 0),
-        fat: Number(raw.fat ?? raw.fatPer100g ?? 0),
-        carbs: Number(raw.carbs ?? raw.carbsPer100g ?? 0),
+        calories: Number(raw.calories100g ?? raw.calories ?? raw.caloriesPer100g ?? raw.kcal ?? 0),
+        protein: Number(raw.protein100g ?? raw.protein ?? raw.proteinPer100g ?? 0),
+        fat: Number(raw.fats100g ?? raw.fat ?? raw.fatPer100g ?? 0),
+        carbs: Number(raw.carbs100g ?? raw.carbs ?? raw.carbsPer100g ?? 0),
         tags: normalizeTags(raw.tags),
+        verified: Boolean(raw.verified),
     };
 }
 
@@ -70,13 +75,14 @@ export default function AddEntryModal({
     const [activeTab, setActiveTab] = useState<EntrySourceType>('MEAL');
     const [search, setSearch] = useState('');
     const [meals, setMeals] = useState<CatalogMeal[]>([]);
-    const [ingredients, setIngredients] = useState<CatalogIngredient[]>([]);
+    const [ingredients, setIngredients] = useState<ModalIngredient[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
 
     const [selectedMeal, setSelectedMeal] = useState<CatalogMeal | null>(null);
-    const [selectedIngredient, setSelectedIngredient] = useState<CatalogIngredient | null>(null);
+    const [selectedIngredient, setSelectedIngredient] = useState<ModalIngredient | null>(null);
     const [quantity, setQuantity] = useState('1');
+    const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
 
     useEffect(() => {
         const fetchCatalog = async () => {
@@ -159,7 +165,7 @@ export default function AddEntryModal({
         setQuantity('1');
     };
 
-    const handleSelectIngredient = (ingredient: CatalogIngredient) => {
+    const handleSelectIngredient = (ingredient: ModalIngredient) => {
         setSelectedIngredient(ingredient);
         setSelectedMeal(null);
         setQuantity('100');
@@ -169,9 +175,9 @@ export default function AddEntryModal({
         m.name.toLowerCase().includes(search.toLowerCase())
     );
 
-    const filteredIngredients = ingredients.filter((i) =>
-        i.name.toLowerCase().includes(search.toLowerCase())
-    );
+    const filteredIngredients = ingredients
+        .filter((i) => i.name.toLowerCase().includes(search.toLowerCase()))
+        .sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)));
 
     const activeItem = activeTab === 'MEAL' ? selectedMeal : selectedIngredient;
     const activeWarnings = activeItem ? getExclusionWarnings(activeItem, activeTab) : [];
@@ -256,6 +262,16 @@ export default function AddEntryModal({
                         onChange={(e) => setSearch(e.target.value)}
                         className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
                     />
+
+                    {activeTab === 'INGREDIENT' && (
+                        <button
+                            type="button"
+                            onClick={() => setShowNewIngredientModal(true)}
+                            className="self-end text-xs font-semibold text-emerald-700 hover:underline"
+                        >
+                            + {t('ingredients.add')}
+                        </button>
+                    )}
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-5 py-3">
@@ -332,8 +348,13 @@ export default function AddEntryModal({
                                             }`}
                                         >
                                             <div>
-                                                <div className="font-medium text-gray-800 flex items-center gap-2">
+                                                <div className="font-medium text-gray-800 flex flex-wrap items-center gap-2">
                                                     <span>{ingredient.name}</span>
+                                                    {ingredient.verified && (
+                                                        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                                            ✓ {t('ingredients.verifiedBadge')}
+                                                        </span>
+                                                    )}
                                                     {warnings.length > 0 && (
                                                         <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
                                                             {t('addEntry.exclusionBadge')}
@@ -417,6 +438,20 @@ export default function AddEntryModal({
                     </form>
                 )}
             </div>
+
+            {showNewIngredientModal && (
+                <IngredientFormModal
+                    onClose={() => setShowNewIngredientModal(false)}
+                    onSaved={(created: Ingredient) => {
+                        const mapped = normalizeIngredient(
+                            created as unknown as Record<string, unknown>
+                        );
+                        setIngredients((prev) => [mapped, ...prev]);
+                        setShowNewIngredientModal(false);
+                        handleSelectIngredient(mapped);
+                    }}
+                />
+            )}
         </div>
     );
 }

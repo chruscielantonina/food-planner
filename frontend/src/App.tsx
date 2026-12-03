@@ -9,11 +9,11 @@ import MyProfile from './components/MyProfile';
 import AccountSettings from './components/AccountSettings';
 import DieteticProfile from './components/DieteticProfile';
 import Tags from './components/Tags';
+import Ingredients from './components/Ingredients';
 import Diary from './components/Diary';
 import Welcome from './components/Welcome';
 
 const Meals = () => <h1 className="text-2xl font-bold">Zarządzanie Posiłkami</h1>;
-const Ingredients = () => <h1 className="text-2xl font-bold">Baza Składników</h1>;
 const NotFound = () => <h1 className="text-2xl font-bold text-red-500">404 - Nie znaleziono</h1>;
 
 function HomePage() {

@@ -1,0 +1,419 @@
+import { useState, useEffect, useContext } from 'react';
+import { useTranslation } from 'react-i18next';
+import axios from 'axios';
+import axiosClient from '../api/axiosClient';
+import { AuthContext } from '../context/AuthContext';
+import type { Ingredient } from '../types/ingredient';
+import IngredientFormModal from './IngredientFormModal';
+
+function sortVerifiedFirst(list: Ingredient[]): Ingredient[] {
+    return [...list].sort((a, b) => {
+        if (a.verified !== b.verified) {
+            return Number(b.verified) - Number(a.verified);
+        }
+        return a.name.localeCompare(b.name);
+    });
+}
+
+function formatNumber(value: number | null | undefined): string {
+    if (value === null || value === undefined) return '0';
+    return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
+}
+
+export default function Ingredients() {
+    const { t } = useTranslation();
+    const authContext = useContext(AuthContext);
+    const isAdmin =
+        authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
+
+    const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+    const [search, setSearch] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [successMsg, setSuccessMsg] = useState('');
+
+    const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
+    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [editingIngredient, setEditingIngredient] = useState<Ingredient | null>(null);
+    const [hidingId, setHidingId] = useState<string | null>(null);
+
+    const fetchIngredients = async (query: string) => {
+        setLoading(true);
+        setError('');
+        try {
+            const trimmed = query.trim();
+            const response = trimmed
+                ? await axiosClient.get<Ingredient[]>('/ingredients/search', {
+                    params: { name: trimmed },
+                })
+                : await axiosClient.get<Ingredient[]>('/ingredients');
+
+            setIngredients(sortVerifiedFirst(response.data));
+        } catch {
+            setError(t('ingredients.loadError'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchIngredients(search);
+        }, 250);
+
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const handleSaved = (saved: Ingredient) => {
+        const wasEdit = Boolean(editingIngredient);
+        setShowCreateModal(false);
+        setEditingIngredient(null);
+        setError('');
+        setSuccessMsg(wasEdit ? t('ingredients.updated') : t('ingredients.created'));
+
+        setIngredients((prev) => {
+            const next = wasEdit
+                ? prev.map((item) => (item.id === saved.id ? saved : item))
+                : [...prev, saved];
+            return sortVerifiedFirst(next);
+        });
+    };
+
+    const handleHide = async (id: string) => {
+        setError('');
+        setSuccessMsg('');
+        try {
+            await axiosClient.delete(`/ingredients/${id}`);
+            setHidingId(null);
+            setSelectedIngredient((prev) => (prev?.id === id ? null : prev));
+            setIngredients((prev) => prev.filter((item) => item.id !== id));
+            setSuccessMsg(t('ingredients.hidden'));
+        } catch (err) {
+            setHidingId(null);
+            if (axios.isAxiosError(err) && err.response?.status === 403) {
+                setError(t('ingredients.hideForbidden'));
+            } else {
+                setError(t('ingredients.hideError'));
+            }
+        }
+    };
+
+    const handleVerify = async (id: string) => {
+        setError('');
+        setSuccessMsg('');
+        try {
+            const response = await axiosClient.patch<Ingredient>(`/ingredients/${id}/verify`);
+            setIngredients((prev) =>
+                sortVerifiedFirst(
+                    prev.map((item) => (item.id === id ? response.data : item))
+                )
+            );
+            setSuccessMsg(t('ingredients.verifiedSuccess'));
+        } catch {
+            setError(t('ingredients.verifyError'));
+        }
+    };
+
+    const selectedVitamins: { label: string; value: string }[] = [];
+    if (selectedIngredient) {
+        if (selectedIngredient.vitaminA100g != null) {
+            selectedVitamins.push({
+                label: t('ingredients.vitaminA'),
+                value: `${formatNumber(selectedIngredient.vitaminA100g)} µg`,
+            });
+        }
+        if (selectedIngredient.vitaminC100g != null) {
+            selectedVitamins.push({
+                label: t('ingredients.vitaminC'),
+                value: `${formatNumber(selectedIngredient.vitaminC100g)} mg`,
+            });
+        }
+        if (selectedIngredient.vitaminD100g != null) {
+            selectedVitamins.push({
+                label: t('ingredients.vitaminD'),
+                value: `${formatNumber(selectedIngredient.vitaminD100g)} µg`,
+            });
+        }
+        if (selectedIngredient.vitaminE100g != null) {
+            selectedVitamins.push({
+                label: t('ingredients.vitaminE'),
+                value: `${formatNumber(selectedIngredient.vitaminE100g)} mg`,
+            });
+        }
+        if (selectedIngredient.vitaminB12100g != null) {
+            selectedVitamins.push({
+                label: t('ingredients.vitaminB12'),
+                value: `${formatNumber(selectedIngredient.vitaminB12100g)} µg`,
+            });
+        }
+    }
+
+    return (
+        <div className="max-w-3xl mx-auto mt-10 mb-10 p-6 bg-white rounded-lg shadow-md flex flex-col gap-6">
+            <div className="flex items-center justify-between gap-4">
+                <h2 className="text-2xl font-bold text-emerald-600">
+                    {t('ingredients.title')}
+                </h2>
+                <button
+                    type="button"
+                    onClick={() => {
+                        setError('');
+                        setSuccessMsg('');
+                        setShowCreateModal(true);
+                    }}
+                    className="bg-emerald-600 text-white font-bold px-4 py-2 rounded hover:bg-emerald-700 transition text-sm"
+                >
+                    + {t('ingredients.add')}
+                </button>
+            </div>
+
+            {error && <p className="text-red-500 text-sm">{error}</p>}
+            {successMsg && <p className="text-emerald-600 text-sm font-bold">{successMsg}</p>}
+
+            <input
+                type="text"
+                placeholder={t('ingredients.searchPlaceholder')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
+            />
+
+            <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
+                {loading ? (
+                    <p className="p-4 text-gray-500 text-sm text-center">{t('common.loading')}</p>
+                ) : ingredients.length === 0 ? (
+                    <p className="p-4 text-gray-500 text-sm text-center">
+                        {t('ingredients.empty')}
+                    </p>
+                ) : (
+                    ingredients.map((ingredient) => (
+                        <div
+                            key={ingredient.id}
+                            onClick={() => setSelectedIngredient(ingredient)}
+                            className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-gray-50 transition"
+                        >
+                            <div className="flex flex-col gap-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-medium text-gray-800">
+                                        {ingredient.name}
+                                    </span>
+                                    {ingredient.verified && (
+                                        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                            ✓ {t('ingredients.verifiedBadge')}
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div className="text-xs text-gray-600">
+                                    <span className="font-semibold text-emerald-700">
+                                        {formatNumber(ingredient.calories100g)} kcal
+                                    </span>{' '}
+                                    / 100g · {t('macros.proteinShort')}:{' '}
+                                    {formatNumber(ingredient.protein100g)}g ·{' '}
+                                    {t('macros.fatShort')}: {formatNumber(ingredient.fats100g)}g ·{' '}
+                                    {t('macros.carbsShort')}: {formatNumber(ingredient.carbs100g)}g
+                                </div>
+                            </div>
+
+                            <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="flex items-center gap-3 self-end sm:self-center shrink-0"
+                            >
+                                {hidingId === ingredient.id ? (
+                                    <>
+                                        <span className="text-xs text-red-600 font-semibold">
+                                            {t('ingredients.confirmHide')}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleHide(ingredient.id)}
+                                            className="bg-red-600 text-white text-sm px-3 py-1 rounded hover:bg-red-700 transition"
+                                        >
+                                            {t('ingredients.yes')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setHidingId(null)}
+                                            className="bg-gray-200 text-gray-700 text-sm px-3 py-1 rounded hover:bg-gray-300 transition"
+                                        >
+                                            {t('ingredients.no')}
+                                        </button>
+                                    </>
+                                ) : (
+                                    <>
+                                        {isAdmin && !ingredient.verified && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleVerify(ingredient.id)}
+                                                className="text-sm text-blue-600 hover:underline font-medium"
+                                            >
+                                                {t('ingredients.verify')}
+                                            </button>
+                                        )}
+
+                                        {!ingredient.verified && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setHidingId(null);
+                                                    setError('');
+                                                    setSuccessMsg('');
+                                                    setEditingIngredient(ingredient);
+                                                }}
+                                                className="text-sm text-emerald-700 hover:underline font-medium"
+                                            >
+                                                {t('ingredients.edit')}
+                                            </button>
+                                        )}
+
+                                        {(!ingredient.verified || isAdmin) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setHidingId(ingredient.id)}
+                                                className="text-sm text-red-600 hover:underline font-medium"
+                                            >
+                                                {t('ingredients.hide')}
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {selectedIngredient && (
+                <div
+                    onClick={() => setSelectedIngredient(null)}
+                    className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden"
+                    >
+                        <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-lg font-bold text-gray-800">
+                                    {selectedIngredient.name}
+                                </h3>
+                                {selectedIngredient.verified && (
+                                    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                        ✓ {t('ingredients.verifiedBadge')}
+                                    </span>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedIngredient(null)}
+                                aria-label={t('common.cancel')}
+                                className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="px-5 py-4 flex flex-col gap-4 text-sm">
+                            <div>
+                                <div className="text-xs font-bold text-gray-500 uppercase mb-2">
+                                    {t('ingredients.nutritionPer100g')}
+                                </div>
+                                <div className="grid grid-cols-4 gap-2 text-center">
+                                    <div className="bg-emerald-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.calories')}
+                                        </div>
+                                        <div className="font-bold text-emerald-700">
+                                            {formatNumber(selectedIngredient.calories100g)} kcal
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.protein')}
+                                        </div>
+                                        <div className="font-semibold text-gray-800">
+                                            {formatNumber(selectedIngredient.protein100g)}g
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.fats')}
+                                        </div>
+                                        <div className="font-semibold text-gray-800">
+                                            {formatNumber(selectedIngredient.fats100g)}g
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.carbs')}
+                                        </div>
+                                        <div className="font-semibold text-gray-800">
+                                            {formatNumber(selectedIngredient.carbs100g)}g
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {selectedIngredient.barcode || selectedVitamins.length > 0 ? (
+                                <div className="border-t border-gray-100 pt-3 flex flex-col gap-3">
+                                    {selectedIngredient.barcode && (
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="font-semibold text-gray-600">
+                                                {t('ingredients.barcodeLabel')}
+                                            </span>
+                                            <span className="font-mono text-gray-800">
+                                                {selectedIngredient.barcode}
+                                            </span>
+                                        </div>
+                                    )}
+
+                                    {selectedVitamins.length > 0 && (
+                                        <div>
+                                            <div className="text-xs font-semibold text-gray-600 mb-1.5">
+                                                {t('ingredients.vitaminsShort')}
+                                            </div>
+                                            <div className="flex flex-col divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                                                {selectedVitamins.map((vit) => (
+                                                    <div
+                                                        key={vit.label}
+                                                        className="px-3 py-1.5 flex items-center justify-between text-xs"
+                                                    >
+                                                        <span className="text-gray-600">
+                                                            {vit.label}
+                                                        </span>
+                                                        <span className="font-medium text-gray-800">
+                                                            {vit.value}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <p className="border-t border-gray-100 pt-3 text-xs italic text-gray-400">
+                                    {t('ingredients.noDetails')}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {showCreateModal && (
+                <IngredientFormModal
+                    onClose={() => setShowCreateModal(false)}
+                    onSaved={handleSaved}
+                />
+            )}
+
+            {editingIngredient && (
+                <IngredientFormModal
+                    ingredient={editingIngredient}
+                    onClose={() => setEditingIngredient(null)}
+                    onSaved={handleSaved}
+                />
+            )}
+        </div>
+    );
+}
