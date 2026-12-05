@@ -38,8 +38,8 @@ public class IngredientService {
      */
     @Transactional
     public IngredientResponse create(User currentUser, IngredientRequest request) {
-        if (request.getBarcode() != null && !request.getBarcode().isBlank()
-                && ingredientRepository.existsByBarcode(request.getBarcode())) {
+        String normalizedBarcode = normalizeNullable(request.getBarcode());
+        if (normalizedBarcode != null && ingredientRepository.existsByBarcode(normalizedBarcode)) {
             throw new IllegalStateException("Ingredient with this barcode already exists");
         }
 
@@ -71,14 +71,14 @@ public class IngredientService {
     }
 
     /**
-     * Searches for ingredients by their name, ignoring case differences.
+     * Searches for visible ingredients by Polish name, English name, or brand, ignoring case differences.
      *
-     * @param name the text to search for within ingredient names
+     * @param query the text to search for within ingredient names or brand
      * @return a list of matching {@link IngredientResponse} objects
      */
     @Transactional(readOnly = true)
-    public List<IngredientResponse> searchByName(String name) {
-        return ingredientRepository.findByNameContainingIgnoreCaseAndHiddenFalseOrderByVerifiedDesc(name)
+    public List<IngredientResponse> searchByName(String query) {
+        return ingredientRepository.searchVisible(query)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -211,13 +211,10 @@ public class IngredientService {
     }
 
     private void applyRequestToIngredient(Ingredient ingredient, IngredientRequest request) {
-        String normalizedBrand = (request.getBrand() != null && !request.getBrand().isBlank())
-                ? request.getBrand().trim()
-                : null;
-
-        ingredient.setBarcode(request.getBarcode());
-        ingredient.setName(request.getName());
-        ingredient.setBrand(normalizedBrand);
+        ingredient.setBarcode(normalizeNullable(request.getBarcode()));
+        ingredient.setName(request.getName().trim());
+        ingredient.setNameEn(normalizeNullable(request.getNameEn()));
+        ingredient.setBrand(normalizeNullable(request.getBrand()));
         ingredient.setCalories100g(request.getCalories100g());
         ingredient.setProtein100g(request.getProtein100g());
         ingredient.setFats100g(request.getFats100g());
@@ -229,22 +226,27 @@ public class IngredientService {
         ingredient.setVitaminB12100g(request.getVitaminB12100g());
     }
 
+    private String normalizeNullable(String value) {
+        return (value != null && !value.isBlank()) ? value.trim() : null;
+    }
+
     private IngredientResponse toResponse(Ingredient ingredient) {
-        return new IngredientResponse(
-                ingredient.getId(),
-                ingredient.getBarcode(),
-                ingredient.getName(),
-                ingredient.getBrand(),
-                ingredient.getCalories100g(),
-                ingredient.getProtein100g(),
-                ingredient.getFats100g(),
-                ingredient.getCarbs100g(),
-                ingredient.getVitaminA100g(),
-                ingredient.getVitaminC100g(),
-                ingredient.getVitaminD100g(),
-                ingredient.getVitaminE100g(),
-                ingredient.getVitaminB12100g(),
-                ingredient.isVerified()
-        );
+        return IngredientResponse.builder()
+                .id(ingredient.getId())
+                .barcode(ingredient.getBarcode())
+                .name(ingredient.getName())
+                .nameEn(ingredient.getNameEn())
+                .brand(ingredient.getBrand())
+                .calories100g(ingredient.getCalories100g())
+                .protein100g(ingredient.getProtein100g())
+                .fats100g(ingredient.getFats100g())
+                .carbs100g(ingredient.getCarbs100g())
+                .vitaminA100g(ingredient.getVitaminA100g())
+                .vitaminC100g(ingredient.getVitaminC100g())
+                .vitaminD100g(ingredient.getVitaminD100g())
+                .vitaminE100g(ingredient.getVitaminE100g())
+                .vitaminB12100g(ingredient.getVitaminB12100g())
+                .verified(ingredient.isVerified())
+                .build();
     }
 }

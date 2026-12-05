@@ -295,6 +295,8 @@
     "verifiedBadge": "Zweryfikowany",
     "name": "Nazwa",
     "namePlaceholder": "np. Pierś z kurczaka",
+    "nameEn": "Nazwa po angielsku (opcjonalnie)",
+    "nameEnPlaceholder": "np. Chicken egg",
     "brand": "Marka (opcjonalnie)",
     "brandPlaceholder": "np. Biedronka, Piątnica",
     "brandLabel": "Marka",

@@ -297,6 +297,8 @@
     "namePlaceholder": "e.g. Chicken breast",
     "brand": "Brand (optional)",
     "brandPlaceholder": "e.g. Biedronka, Lidl",
+    "nameEn": "English name (optional)",
+    "nameEnPlaceholder": "e.g. Chicken egg",
     "brandLabel": "Brand",
     "barcode": "Barcode (optional)",
     "barcodePlaceholder": "e.g. 5901234567890",

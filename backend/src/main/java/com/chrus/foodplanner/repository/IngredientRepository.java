@@ -3,6 +3,8 @@ package com.chrus.foodplanner.repository;
 import com.chrus.foodplanner.model.Ingredient;
 import com.chrus.foodplanner.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -57,4 +59,16 @@ public interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
      * @return an {@link Optional} containing the ingredient if it matches the ID and owner, or empty otherwise
      */
     Optional<Ingredient> findByIdAndUser(UUID id, User user);
+
+    @Query("""
+        SELECT i FROM Ingredient i
+        WHERE i.hidden = false
+          AND (
+              LOWER(i.name) LIKE LOWER(CONCAT('%', :query, '%'))
+              OR (i.nameEn IS NOT NULL AND LOWER(i.nameEn) LIKE LOWER(CONCAT('%', :query, '%')))
+              OR (i.brand IS NOT NULL AND LOWER(i.brand) LIKE LOWER(CONCAT('%', :query, '%')))
+          )
+        ORDER BY i.verified DESC
+        """)
+    List<Ingredient> searchVisible(@Param("query") String query);
 }

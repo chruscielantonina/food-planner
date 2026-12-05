@@ -21,7 +21,11 @@ interface AddEntryModalProps {
     onAdd: (entry: Omit<DiaryEntry, 'id'>) => void;
 }
 
-type ModalIngredient = CatalogIngredient & { verified?: boolean; brand?: string | null };
+type ModalIngredient = CatalogIngredient & {
+    verified?: boolean;
+    brand?: string | null;
+    nameEn?: string | null;
+};
 
 function normalizeTags(rawTags: unknown): CatalogTag[] {
     if (!Array.isArray(rawTags)) return [];
@@ -54,6 +58,7 @@ function normalizeIngredient(raw: Record<string, unknown>): ModalIngredient {
     return {
         id: String(raw.id),
         name: String(raw.name ?? ''),
+        nameEn: raw.nameEn ? String(raw.nameEn) : null,
         brand: raw.brand ? String(raw.brand) : null,
         calories: Number(raw.calories100g ?? raw.calories ?? raw.caloriesPer100g ?? raw.kcal ?? 0),
         protein: Number(raw.protein100g ?? raw.protein ?? raw.proteinPer100g ?? 0),
@@ -71,7 +76,8 @@ export default function AddEntryModal({
                                           onClose,
                                           onAdd,
                                       }: AddEntryModalProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
 
     const [activeTab, setActiveTab] = useState<EntrySourceType>('MEAL');
     const [search, setSearch] = useState('');
@@ -125,7 +131,7 @@ export default function AddEntryModal({
         [exclusions]
     );
 
-    const getExclusionWarnings = (item: CatalogMeal | CatalogIngredient, type: EntrySourceType) => {
+    const getExclusionWarnings = (item: CatalogMeal | ModalIngredient, type: EntrySourceType) => {
         const warnings: string[] = [];
 
         for (const tag of item.tags) {
@@ -135,7 +141,9 @@ export default function AddEntryModal({
         }
 
         if (type === 'INGREDIENT' && excludedIngredientIds.has(item.id)) {
-            warnings.push(t('addEntry.warningIngredient', { name: item.name }));
+            const ing = item as ModalIngredient;
+            const displayName = isEn && ing.nameEn ? ing.nameEn : ing.name;
+            warnings.push(t('addEntry.warningIngredient', { name: displayName }));
         }
 
         if (type === 'MEAL') {
@@ -181,6 +189,7 @@ export default function AddEntryModal({
             const query = search.toLowerCase();
             return (
                 i.name.toLowerCase().includes(query) ||
+                (i.nameEn?.toLowerCase().includes(query) ?? false) ||
                 (i.brand?.toLowerCase().includes(query) ?? false)
             );
         })
@@ -196,11 +205,16 @@ export default function AddEntryModal({
         e.preventDefault();
         if (!activeItem || Number.isNaN(parsedQty) || parsedQty <= 0) return;
 
+        const entryName =
+            activeTab === 'INGREDIENT' && isEn && selectedIngredient?.nameEn
+                ? selectedIngredient.nameEn
+                : activeItem.name;
+
         onAdd({
             mealType,
             sourceType: activeTab,
             sourceId: activeItem.id,
-            name: activeItem.name,
+            name: entryName,
             quantity: parsedQty,
             unit: activeTab === 'MEAL' ? 'portion' : 'g',
             baseQuantity: baseQty,
@@ -356,7 +370,11 @@ export default function AddEntryModal({
                                         >
                                             <div>
                                                 <div className="font-medium text-gray-800 flex flex-wrap items-center gap-2">
-                                                    <span>{ingredient.name}</span>
+                                                    <span>
+                                                        {isEn && ingredient.nameEn
+                                                            ? ingredient.nameEn
+                                                            : ingredient.name}
+                                                    </span>
                                                     {ingredient.brand && (
                                                         <span className="text-xs font-normal text-gray-500">
                                                             ({ingredient.brand})

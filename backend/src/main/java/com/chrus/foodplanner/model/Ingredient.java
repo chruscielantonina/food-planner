@@ -37,7 +37,10 @@ public class Ingredient {
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false)
+    @Column(name = "name_en", length = 100)
+    private String nameEn;
+
+    @Column(length = 100)
     private String brand;
 
     @Column(name = "calories_100g")

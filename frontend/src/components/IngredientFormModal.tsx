@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
+import { AuthContext } from '../context/AuthContext';
 import type { Ingredient, IngredientPayload } from '../types/ingredient';
 
 interface IngredientFormModalProps {
@@ -39,6 +40,9 @@ export default function IngredientFormModal({
                                                 onSaved,
                                             }: IngredientFormModalProps) {
     const { t } = useTranslation();
+    const authContext = useContext(AuthContext);
+    const isAdmin =
+        authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
     const isEdit = Boolean(ingredient);
 
     const hasInitialVitamins = Boolean(
@@ -51,6 +55,7 @@ export default function IngredientFormModal({
     );
 
     const [name, setName] = useState(ingredient?.name ?? '');
+    const [nameEn, setNameEn] = useState(ingredient?.nameEn ?? '');
     const [brand, setBrand] = useState(ingredient?.brand ?? '');
     const [barcode, setBarcode] = useState(ingredient?.barcode ?? '');
     const [calories100g, setCalories100g] = useState(toInputValue(ingredient?.calories100g));
@@ -106,6 +111,7 @@ export default function IngredientFormModal({
 
         const payload: IngredientPayload = {
             name: name.trim(),
+            nameEn: isAdmin ? nameEn.trim() || null : ingredient?.nameEn ?? null,
             brand: brand.trim() || null,
             barcode: barcode.trim() || null,
             calories100g: calories,
@@ -178,6 +184,22 @@ export default function IngredientFormModal({
                             className={INPUT_CLASS}
                         />
                     </label>
+
+                    {isAdmin && (
+                        <label className="block">
+                            <span className="block text-xs font-bold text-gray-600 mb-1">
+                                {t('ingredients.nameEn')}
+                            </span>
+                            <input
+                                type="text"
+                                maxLength={100}
+                                value={nameEn}
+                                onChange={(e) => setNameEn(e.target.value)}
+                                placeholder={t('ingredients.nameEnPlaceholder')}
+                                className={INPUT_CLASS}
+                            />
+                        </label>
+                    )}
 
                     <label className="block">
                         <span className="block text-xs font-bold text-gray-600 mb-1">

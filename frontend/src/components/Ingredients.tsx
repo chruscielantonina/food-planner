@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
@@ -6,12 +6,14 @@ import { AuthContext } from '../context/AuthContext';
 import type { Ingredient } from '../types/ingredient';
 import IngredientFormModal from './IngredientFormModal';
 
-function sortVerifiedFirst(list: Ingredient[]): Ingredient[] {
+function sortVerifiedFirst(list: Ingredient[], isEn: boolean): Ingredient[] {
     return [...list].sort((a, b) => {
         if (a.verified !== b.verified) {
             return Number(b.verified) - Number(a.verified);
         }
-        return a.name.localeCompare(b.name);
+        const nameA = isEn && a.nameEn ? a.nameEn : a.name;
+        const nameB = isEn && b.nameEn ? b.nameEn : b.name;
+        return nameA.localeCompare(nameB);
     });
 }
 
@@ -21,7 +23,8 @@ function formatNumber(value: number | null | undefined): string {
 }
 
 export default function Ingredients() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
     const authContext = useContext(AuthContext);
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
@@ -48,7 +51,7 @@ export default function Ingredients() {
                 })
                 : await axiosClient.get<Ingredient[]>('/ingredients');
 
-            setIngredients(sortVerifiedFirst(response.data));
+            setIngredients(response.data);
         } catch {
             setError(t('ingredients.loadError'));
         } finally {
@@ -64,6 +67,11 @@ export default function Ingredients() {
         return () => clearTimeout(timer);
     }, [search]);
 
+    const sortedIngredients = useMemo(
+        () => sortVerifiedFirst(ingredients, isEn),
+        [ingredients, isEn]
+    );
+
     const handleSaved = (saved: Ingredient) => {
         const wasEdit = Boolean(editingIngredient);
         setShowCreateModal(false);
@@ -71,12 +79,11 @@ export default function Ingredients() {
         setError('');
         setSuccessMsg(wasEdit ? t('ingredients.updated') : t('ingredients.created'));
 
-        setIngredients((prev) => {
-            const next = wasEdit
+        setIngredients((prev) =>
+            wasEdit
                 ? prev.map((item) => (item.id === saved.id ? saved : item))
-                : [...prev, saved];
-            return sortVerifiedFirst(next);
-        });
+                : [...prev, saved]
+        );
     };
 
     const handleHide = async (id: string) => {
@@ -104,9 +111,7 @@ export default function Ingredients() {
         try {
             const response = await axiosClient.patch<Ingredient>(`/ingredients/${id}/verify`);
             setIngredients((prev) =>
-                sortVerifiedFirst(
-                    prev.map((item) => (item.id === id ? response.data : item))
-                )
+                prev.map((item) => (item.id === id ? response.data : item))
             );
             setSuccessMsg(t('ingredients.verifiedSuccess'));
         } catch {
@@ -181,12 +186,12 @@ export default function Ingredients() {
             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
                 {loading ? (
                     <p className="p-4 text-gray-500 text-sm text-center">{t('common.loading')}</p>
-                ) : ingredients.length === 0 ? (
+                ) : sortedIngredients.length === 0 ? (
                     <p className="p-4 text-gray-500 text-sm text-center">
                         {t('ingredients.empty')}
                     </p>
                 ) : (
-                    ingredients.map((ingredient) => (
+                    sortedIngredients.map((ingredient) => (
                         <div
                             key={ingredient.id}
                             onClick={() => setSelectedIngredient(ingredient)}
@@ -195,7 +200,7 @@ export default function Ingredients() {
                             <div className="flex flex-col gap-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-medium text-gray-800">
-                                        {ingredient.name}
+                                        {isEn && ingredient.nameEn ? ingredient.nameEn : ingredient.name}
                                     </span>
                                     {ingredient.brand && (
                                         <span className="text-xs text-gray-500">
@@ -256,7 +261,7 @@ export default function Ingredients() {
                                             </button>
                                         )}
 
-                                        {!ingredient.verified && (
+                                        {(!ingredient.verified || isAdmin) && (
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -300,7 +305,9 @@ export default function Ingredients() {
                         <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="text-lg font-bold text-gray-800">
-                                    {selectedIngredient.name}
+                                    {isEn && selectedIngredient.nameEn
+                                        ? selectedIngredient.nameEn
+                                        : selectedIngredient.name}
                                 </h3>
                                 {selectedIngredient.verified && (
                                     <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">

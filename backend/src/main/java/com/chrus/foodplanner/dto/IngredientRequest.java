@@ -20,6 +20,9 @@ public class IngredientRequest {
     @NotBlank(message = "Name is required")
     private String name;
 
+    @Size(max = 100, message = "English name must be at most 100 characters")
+    private String nameEn;
+
     @Size(max = 100, message = "Brand must be at most 100 characters")
     private String brand;
 
