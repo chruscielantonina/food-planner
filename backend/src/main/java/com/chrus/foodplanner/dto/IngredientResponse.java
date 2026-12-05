@@ -18,6 +18,7 @@ public class IngredientResponse {
     private UUID id;
     private String barcode;
     private String name;
+    private String brand;
     private Double calories100g;
     private Double protein100g;
     private Double fats100g;

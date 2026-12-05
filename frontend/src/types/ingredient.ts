@@ -2,6 +2,7 @@ export interface Ingredient {
     id: string;
     barcode: string | null;
     name: string;
+    brand: string | null;
     calories100g: number | null;
     protein100g: number | null;
     fats100g: number | null;
@@ -17,6 +18,7 @@ export interface Ingredient {
 export interface IngredientPayload {
     barcode: string | null;
     name: string;
+    brand: string | null;
     calories100g: number;
     protein100g: number;
     fats100g: number;

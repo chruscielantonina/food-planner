@@ -51,6 +51,7 @@ export default function IngredientFormModal({
     );
 
     const [name, setName] = useState(ingredient?.name ?? '');
+    const [brand, setBrand] = useState(ingredient?.brand ?? '');
     const [barcode, setBarcode] = useState(ingredient?.barcode ?? '');
     const [calories100g, setCalories100g] = useState(toInputValue(ingredient?.calories100g));
     const [protein100g, setProtein100g] = useState(toInputValue(ingredient?.protein100g));
@@ -105,6 +106,7 @@ export default function IngredientFormModal({
 
         const payload: IngredientPayload = {
             name: name.trim(),
+            brand: brand.trim() || null,
             barcode: barcode.trim() || null,
             calories100g: calories,
             protein100g: protein,
@@ -173,6 +175,20 @@ export default function IngredientFormModal({
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder={t('ingredients.namePlaceholder')}
+                            className={INPUT_CLASS}
+                        />
+                    </label>
+
+                    <label className="block">
+                        <span className="block text-xs font-bold text-gray-600 mb-1">
+                            {t('ingredients.brand')}
+                        </span>
+                        <input
+                            type="text"
+                            maxLength={100}
+                            value={brand}
+                            onChange={(e) => setBrand(e.target.value)}
+                            placeholder={t('ingredients.brandPlaceholder')}
                             className={INPUT_CLASS}
                         />
                     </label>

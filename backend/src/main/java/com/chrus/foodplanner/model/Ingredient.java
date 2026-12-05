@@ -37,6 +37,9 @@ public class Ingredient {
     @Column(nullable = false)
     private String name;
 
+    @Column(nullable = false)
+    private String brand;
+
     @Column(name = "calories_100g")
     private Double calories100g;
 

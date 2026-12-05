@@ -211,8 +211,13 @@ public class IngredientService {
     }
 
     private void applyRequestToIngredient(Ingredient ingredient, IngredientRequest request) {
+        String normalizedBrand = (request.getBrand() != null && !request.getBrand().isBlank())
+                ? request.getBrand().trim()
+                : null;
+
         ingredient.setBarcode(request.getBarcode());
         ingredient.setName(request.getName());
+        ingredient.setBrand(normalizedBrand);
         ingredient.setCalories100g(request.getCalories100g());
         ingredient.setProtein100g(request.getProtein100g());
         ingredient.setFats100g(request.getFats100g());
@@ -229,6 +234,7 @@ public class IngredientService {
                 ingredient.getId(),
                 ingredient.getBarcode(),
                 ingredient.getName(),
+                ingredient.getBrand(),
                 ingredient.getCalories100g(),
                 ingredient.getProtein100g(),
                 ingredient.getFats100g(),

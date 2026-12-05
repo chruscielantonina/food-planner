@@ -197,6 +197,11 @@ export default function Ingredients() {
                                     <span className="font-medium text-gray-800">
                                         {ingredient.name}
                                     </span>
+                                    {ingredient.brand && (
+                                        <span className="text-xs text-gray-500">
+                                            ({ingredient.brand})
+                                        </span>
+                                    )}
                                     {ingredient.verified && (
                                         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                                             ✓ {t('ingredients.verifiedBadge')}
@@ -354,8 +359,19 @@ export default function Ingredients() {
                                 </div>
                             </div>
 
-                            {selectedIngredient.barcode || selectedVitamins.length > 0 ? (
+                            {selectedIngredient.brand || selectedIngredient.barcode || selectedVitamins.length > 0 ? (
                                 <div className="border-t border-gray-100 pt-3 flex flex-col gap-3">
+                                    {selectedIngredient.brand && (
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="font-semibold text-gray-600">
+                                                {t('ingredients.brandLabel')}
+                                            </span>
+                                            <span className="text-gray-800">
+                                                {selectedIngredient.brand}
+                                            </span>
+                                        </div>
+                                    )}
+
                                     {selectedIngredient.barcode && (
                                         <div className="flex items-center justify-between text-xs">
                                             <span className="font-semibold text-gray-600">

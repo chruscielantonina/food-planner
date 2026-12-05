@@ -21,7 +21,7 @@ interface AddEntryModalProps {
     onAdd: (entry: Omit<DiaryEntry, 'id'>) => void;
 }
 
-type ModalIngredient = CatalogIngredient & { verified?: boolean };
+type ModalIngredient = CatalogIngredient & { verified?: boolean; brand?: string | null };
 
 function normalizeTags(rawTags: unknown): CatalogTag[] {
     if (!Array.isArray(rawTags)) return [];
@@ -54,6 +54,7 @@ function normalizeIngredient(raw: Record<string, unknown>): ModalIngredient {
     return {
         id: String(raw.id),
         name: String(raw.name ?? ''),
+        brand: raw.brand ? String(raw.brand) : null,
         calories: Number(raw.calories100g ?? raw.calories ?? raw.caloriesPer100g ?? raw.kcal ?? 0),
         protein: Number(raw.protein100g ?? raw.protein ?? raw.proteinPer100g ?? 0),
         fat: Number(raw.fats100g ?? raw.fat ?? raw.fatPer100g ?? 0),
@@ -176,7 +177,13 @@ export default function AddEntryModal({
     );
 
     const filteredIngredients = ingredients
-        .filter((i) => i.name.toLowerCase().includes(search.toLowerCase()))
+        .filter((i) => {
+            const query = search.toLowerCase();
+            return (
+                i.name.toLowerCase().includes(query) ||
+                (i.brand?.toLowerCase().includes(query) ?? false)
+            );
+        })
         .sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)));
 
     const activeItem = activeTab === 'MEAL' ? selectedMeal : selectedIngredient;
@@ -350,6 +357,11 @@ export default function AddEntryModal({
                                             <div>
                                                 <div className="font-medium text-gray-800 flex flex-wrap items-center gap-2">
                                                     <span>{ingredient.name}</span>
+                                                    {ingredient.brand && (
+                                                        <span className="text-xs font-normal text-gray-500">
+                                                            ({ingredient.brand})
+                                                        </span>
+                                                    )}
                                                     {ingredient.verified && (
                                                         <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                                                             ✓ {t('ingredients.verifiedBadge')}

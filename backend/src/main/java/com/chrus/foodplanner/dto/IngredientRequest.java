@@ -2,6 +2,7 @@ package com.chrus.foodplanner.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -18,6 +19,9 @@ public class IngredientRequest {
 
     @NotBlank(message = "Name is required")
     private String name;
+
+    @Size(max = 100, message = "Brand must be at most 100 characters")
+    private String brand;
 
     @PositiveOrZero(message = "Calories must be zero or positive")
     private Double calories100g;
