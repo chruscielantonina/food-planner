@@ -27,6 +27,10 @@ type ModalIngredient = CatalogIngredient & {
     nameEn?: string | null;
 };
 
+function round1(value: number): number {
+    return Math.round(value * 10) / 10;
+}
+
 function normalizeTags(rawTags: unknown): CatalogTag[] {
     if (!Array.isArray(rawTags)) return [];
     return rawTags
@@ -35,20 +39,66 @@ function normalizeTags(rawTags: unknown): CatalogTag[] {
 }
 
 function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
-    const rawIngredients = Array.isArray(raw.ingredients) ? raw.ingredients : [];
+    const rawIngredients = Array.isArray(raw.ingredients)
+        ? (raw.ingredients as Record<string, unknown>[])
+        : [];
+
     const ingredientIds = rawIngredients
-        .map((ing: Record<string, unknown>) =>
-            String(ing.ingredientId ?? ing.id ?? '')
-        )
+        .map((mi) => {
+            const nested =
+                mi.ingredient && typeof mi.ingredient === 'object'
+                    ? (mi.ingredient as Record<string, unknown>)
+                    : null;
+            return String(nested?.id ?? mi.ingredientId ?? '');
+        })
         .filter(Boolean);
+
+    if (raw.leadingIngredientId) {
+        const leadingId = String(raw.leadingIngredientId);
+        if (!ingredientIds.includes(leadingId)) {
+            ingredientIds.push(leadingId);
+        }
+    }
+
+    const servings = Math.max(1, Number(raw.defaultServings ?? 1) || 1);
+
+    let totalCalories = 0;
+    let totalProtein = 0;
+    let totalFat = 0;
+    let totalCarbs = 0;
+
+    for (const mi of rawIngredients) {
+        const nested =
+            mi.ingredient && typeof mi.ingredient === 'object'
+                ? (mi.ingredient as Record<string, unknown>)
+                : null;
+        const weightG = Number(mi.weightG ?? 0);
+        if (!nested || !Number.isFinite(weightG) || weightG <= 0) continue;
+
+        const factor = weightG / 100;
+        totalCalories += Number(nested.calories100g ?? nested.calories ?? 0) * factor;
+        totalProtein += Number(nested.protein100g ?? nested.protein ?? 0) * factor;
+        totalFat += Number(nested.fats100g ?? nested.fat ?? 0) * factor;
+        totalCarbs += Number(nested.carbs100g ?? nested.carbs ?? 0) * factor;
+    }
+
+    const hasCalculated = rawIngredients.length > 0;
 
     return {
         id: String(raw.id),
         name: String(raw.name ?? ''),
-        calories: Number(raw.totalCalories ?? raw.calories ?? raw.kcal ?? 0),
-        protein: Number(raw.totalProtein ?? raw.protein ?? 0),
-        fat: Number(raw.totalFat ?? raw.fat ?? 0),
-        carbs: Number(raw.totalCarbs ?? raw.carbs ?? 0),
+        calories: hasCalculated
+            ? round1(totalCalories / servings)
+            : Number(raw.totalCalories ?? raw.calories ?? raw.kcal ?? 0),
+        protein: hasCalculated
+            ? round1(totalProtein / servings)
+            : Number(raw.totalProtein ?? raw.protein ?? 0),
+        fat: hasCalculated
+            ? round1(totalFat / servings)
+            : Number(raw.totalFat ?? raw.fat ?? 0),
+        carbs: hasCalculated
+            ? round1(totalCarbs / servings)
+            : Number(raw.totalCarbs ?? raw.carbs ?? 0),
         tags: normalizeTags(raw.tags),
         ingredientIds,
     };
@@ -429,8 +479,8 @@ export default function AddEntryModal({
                                 </span>
                                 <input
                                     type="number"
-                                    step={activeTab === 'MEAL' ? '0.5' : '1'}
-                                    min={activeTab === 'MEAL' ? '0.1' : '1'}
+                                    step="any"
+                                    min="0.01"
                                     value={quantity}
                                     onChange={(e) => setQuantity(e.target.value)}
                                     className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"

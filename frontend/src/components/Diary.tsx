@@ -429,8 +429,8 @@ export default function Diary() {
                                                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                                                         <input
                                                             type="number"
-                                                            step={isPortionUnit(entry.unit) ? '0.5' : '1'}
-                                                            min={isPortionUnit(entry.unit) ? '0.1' : '1'}
+                                                            step="any"
+                                                            min="0.01"
                                                             value={editingQuantity}
                                                             onChange={(e) => setEditingQuantity(e.target.value)}
                                                             className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-emerald-500"
