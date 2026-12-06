@@ -495,24 +495,24 @@ export default function Meals() {
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden"
+                        className="bg-white rounded-xl shadow-xl w-full max-w-xl h-[540px] max-h-[85vh] flex flex-col overflow-hidden"
                     >
-                        <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+                        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-3 shrink-0">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-lg font-bold text-gray-800">
+                                <h3 className="text-xl font-bold text-gray-800">
                                     {selectedMeal.name}
                                 </h3>
                                 {selectedMeal.isPublic ? (
-                                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                                         {t('meals.publicBadge')}
                                     </span>
                                 ) : (
-                                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold">
+                                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold">
                                         {t('meals.privateBadge')}
                                     </span>
                                 )}
                                 {selectedMeal.parentMealId && (
-                                    <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
+                                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
                                         {t('meals.variantBadge')}
                                     </span>
                                 )}
@@ -521,16 +521,16 @@ export default function Meals() {
                                 type="button"
                                 onClick={() => setSelectedMeal(null)}
                                 aria-label={t('common.cancel')}
-                                className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2"
+                                className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2 cursor-pointer"
                             >
                                 ×
                             </button>
                         </div>
 
-                        <div className="px-5 py-4 flex flex-col gap-4 text-sm overflow-y-auto">
+                        <div className="px-6 py-5 flex-1 overflow-y-auto flex flex-col gap-5 text-sm">
                             <div>
-                                <div className="flex items-center justify-between gap-2 mb-2">
-                                    <span className="text-xs font-bold text-gray-500 uppercase">
+                                <div className="flex items-center justify-between gap-2 mb-3">
+                                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">
                                         {detailsMode === 'serving'
                                             ? t('meals.perServing')
                                             : t('meals.totalMeal', {
@@ -538,11 +538,11 @@ export default function Meals() {
                                             })}
                                     </span>
                                     {selectedMeal.defaultServings > 1 && (
-                                        <div className="flex gap-1 bg-gray-100 p-0.5 rounded text-xs">
+                                        <div className="flex gap-1 bg-gray-100 p-0.5 rounded-md text-xs">
                                             <button
                                                 type="button"
                                                 onClick={() => setDetailsMode('serving')}
-                                                className={`px-2 py-0.5 rounded transition ${
+                                                className={`px-2.5 py-1 rounded transition cursor-pointer ${
                                                     detailsMode === 'serving'
                                                         ? 'bg-white text-emerald-700 font-semibold shadow-sm'
                                                         : 'text-gray-600'
@@ -553,7 +553,7 @@ export default function Meals() {
                                             <button
                                                 type="button"
                                                 onClick={() => setDetailsMode('total')}
-                                                className={`px-2 py-0.5 rounded transition ${
+                                                className={`px-2.5 py-1 rounded transition cursor-pointer ${
                                                     detailsMode === 'total'
                                                         ? 'bg-white text-emerald-700 font-semibold shadow-sm'
                                                         : 'text-gray-600'
@@ -566,36 +566,36 @@ export default function Meals() {
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-4 gap-2 text-center">
-                                    <div className="bg-emerald-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                <div className="grid grid-cols-4 gap-3 text-center">
+                                    <div className="bg-emerald-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.calories')}
                                         </div>
-                                        <div className="font-bold text-emerald-700">
+                                        <div className="text-base font-bold text-emerald-700">
                                             {formatNumber(displayedStats.calories)} kcal
                                         </div>
                                     </div>
-                                    <div className="bg-gray-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.protein')}
                                         </div>
-                                        <div className="font-semibold text-gray-800">
+                                        <div className="text-base font-semibold text-gray-800">
                                             {formatNumber(displayedStats.protein)}g
                                         </div>
                                     </div>
-                                    <div className="bg-gray-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.fats')}
                                         </div>
-                                        <div className="font-semibold text-gray-800">
+                                        <div className="text-base font-semibold text-gray-800">
                                             {formatNumber(displayedStats.fats)}g
                                         </div>
                                     </div>
-                                    <div className="bg-gray-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.carbs')}
                                         </div>
-                                        <div className="font-semibold text-gray-800">
+                                        <div className="text-base font-semibold text-gray-800">
                                             {formatNumber(displayedStats.carbs)}g
                                         </div>
                                     </div>
@@ -603,7 +603,7 @@ export default function Meals() {
                             </div>
 
                             {selectedMeal.leadingIngredientName && (
-                                <div className="border-t border-gray-100 pt-3 flex items-center justify-between text-xs">
+                                <div className="border-t border-gray-100 pt-4 flex items-center justify-between text-sm">
                                     <span className="font-semibold text-gray-600">
                                         {t('meals.leadingIngredient')}
                                     </span>
@@ -616,16 +616,16 @@ export default function Meals() {
                                 </div>
                             )}
 
-                            <div className="border-t border-gray-100 pt-3">
-                                <div className="text-xs font-semibold text-gray-600 mb-1.5">
+                            <div className="border-t border-gray-100 pt-4">
+                                <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
                                     {t('meals.ingredientsLabel')} ({selectedMeal.ingredients.length})
                                 </div>
                                 {selectedMeal.ingredients.length === 0 ? (
-                                    <p className="text-xs italic text-gray-400">
+                                    <p className="text-sm italic text-gray-400">
                                         {t('meals.noIngredientsSelected')}
                                     </p>
                                 ) : (
-                                    <div className="flex flex-col divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                                    <div className="flex flex-col divide-y divide-gray-100 border border-gray-200 rounded-lg">
                                         {selectedMeal.ingredients.map((mi) => {
                                             const ingName =
                                                 isEn && mi.ingredient.nameEn
@@ -637,7 +637,7 @@ export default function Meals() {
                                             return (
                                                 <div
                                                     key={mi.id}
-                                                    className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
+                                                    className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm"
                                                 >
                                                     <span className="text-gray-700">
                                                         {ingName}
@@ -661,15 +661,15 @@ export default function Meals() {
                             </div>
 
                             {selectedMeal.tags.length > 0 && (
-                                <div className="border-t border-gray-100 pt-3">
-                                    <div className="text-xs font-semibold text-gray-600 mb-1.5">
+                                <div className="border-t border-gray-100 pt-4">
+                                    <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
                                         {t('meals.tagsLabel')}
                                     </div>
-                                    <div className="flex flex-wrap gap-1.5">
+                                    <div className="flex flex-wrap gap-2">
                                         {selectedMeal.tags.map((tag) => (
                                             <span
                                                 key={tag.id}
-                                                className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                className="text-xs px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium"
                                             >
                                                 #{tag.name}
                                             </span>

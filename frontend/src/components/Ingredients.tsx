@@ -300,17 +300,17 @@ export default function Ingredients() {
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden"
+                        className="bg-white rounded-xl shadow-xl w-full max-w-xl h-[540px] max-h-[85vh] flex flex-col overflow-hidden"
                     >
-                        <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+                        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-3 shrink-0">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-lg font-bold text-gray-800">
+                                <h3 className="text-xl font-bold text-gray-800">
                                     {isEn && selectedIngredient.nameEn
                                         ? selectedIngredient.nameEn
                                         : selectedIngredient.name}
                                 </h3>
                                 {selectedIngredient.verified && (
-                                    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                    <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                                         ✓ {t('ingredients.verifiedBadge')}
                                     </span>
                                 )}
@@ -319,47 +319,47 @@ export default function Ingredients() {
                                 type="button"
                                 onClick={() => setSelectedIngredient(null)}
                                 aria-label={t('common.cancel')}
-                                className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2"
+                                className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2 cursor-pointer"
                             >
                                 ×
                             </button>
                         </div>
 
-                        <div className="px-5 py-4 flex flex-col gap-4 text-sm">
+                        <div className="px-6 py-5 flex-1 overflow-y-auto flex flex-col gap-5 text-sm">
                             <div>
-                                <div className="text-xs font-bold text-gray-500 uppercase mb-2">
+                                <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
                                     {t('ingredients.nutritionPer100g')}
                                 </div>
-                                <div className="grid grid-cols-4 gap-2 text-center">
-                                    <div className="bg-emerald-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                <div className="grid grid-cols-4 gap-3 text-center">
+                                    <div className="bg-emerald-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.calories')}
                                         </div>
-                                        <div className="font-bold text-emerald-700">
+                                        <div className="text-base font-bold text-emerald-700">
                                             {formatNumber(selectedIngredient.calories100g)} kcal
                                         </div>
                                     </div>
-                                    <div className="bg-gray-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.protein')}
                                         </div>
-                                        <div className="font-semibold text-gray-800">
+                                        <div className="text-base font-semibold text-gray-800">
                                             {formatNumber(selectedIngredient.protein100g)}g
                                         </div>
                                     </div>
-                                    <div className="bg-gray-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.fats')}
                                         </div>
-                                        <div className="font-semibold text-gray-800">
+                                        <div className="text-base font-semibold text-gray-800">
                                             {formatNumber(selectedIngredient.fats100g)}g
                                         </div>
                                     </div>
-                                    <div className="bg-gray-50 rounded-lg p-2">
-                                        <div className="text-xs text-gray-500">
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <div className="text-xs text-gray-500 mb-0.5">
                                             {t('ingredients.carbs')}
                                         </div>
-                                        <div className="font-semibold text-gray-800">
+                                        <div className="text-base font-semibold text-gray-800">
                                             {formatNumber(selectedIngredient.carbs100g)}g
                                         </div>
                                     </div>
@@ -367,9 +367,9 @@ export default function Ingredients() {
                             </div>
 
                             {selectedIngredient.brand || selectedIngredient.barcode || selectedVitamins.length > 0 ? (
-                                <div className="border-t border-gray-100 pt-3 flex flex-col gap-3">
+                                <div className="border-t border-gray-100 pt-4 flex flex-col gap-4">
                                     {selectedIngredient.brand && (
-                                        <div className="flex items-center justify-between text-xs">
+                                        <div className="flex items-center justify-between text-sm">
                                             <span className="font-semibold text-gray-600">
                                                 {t('ingredients.brandLabel')}
                                             </span>
@@ -380,7 +380,7 @@ export default function Ingredients() {
                                     )}
 
                                     {selectedIngredient.barcode && (
-                                        <div className="flex items-center justify-between text-xs">
+                                        <div className="flex items-center justify-between text-sm">
                                             <span className="font-semibold text-gray-600">
                                                 {t('ingredients.barcodeLabel')}
                                             </span>
@@ -392,14 +392,14 @@ export default function Ingredients() {
 
                                     {selectedVitamins.length > 0 && (
                                         <div>
-                                            <div className="text-xs font-semibold text-gray-600 mb-1.5">
+                                            <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
                                                 {t('ingredients.vitaminsShort')}
                                             </div>
-                                            <div className="flex flex-col divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                                            <div className="flex flex-col divide-y divide-gray-100 border border-gray-200 rounded-lg">
                                                 {selectedVitamins.map((vit) => (
                                                     <div
                                                         key={vit.label}
-                                                        className="px-3 py-1.5 flex items-center justify-between text-xs"
+                                                        className="px-3.5 py-2.5 flex items-center justify-between text-sm"
                                                     >
                                                         <span className="text-gray-600">
                                                             {vit.label}
@@ -414,7 +414,7 @@ export default function Ingredients() {
                                     )}
                                 </div>
                             ) : (
-                                <p className="border-t border-gray-100 pt-3 text-xs italic text-gray-400">
+                                <p className="border-t border-gray-100 pt-4 text-sm italic text-gray-400">
                                     {t('ingredients.noDetails')}
                                 </p>
                             )}
