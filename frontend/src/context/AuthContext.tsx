@@ -2,6 +2,7 @@ import { createContext, useState, useEffect, useCallback, type ReactNode } from 
 import axiosClient from '../api/axiosClient';
 
 export interface AuthUser {
+    id: string;
     email: string;
     firstName: string;
     lastName: string;

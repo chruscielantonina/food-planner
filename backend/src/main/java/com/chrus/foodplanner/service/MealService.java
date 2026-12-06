@@ -93,11 +93,14 @@ public class MealService {
     private MealResponse mapToResponse(Meal meal) {
         return MealResponse.builder()
                 .id(meal.getId())
+                .userId(meal.getUser() != null ? meal.getUser().getId() : null)
                 .name(meal.getName())
                 .defaultServings(meal.getDefaultServings())
+                .isPublic(meal.isPublic())
                 .parentMealId(meal.getParentMeal() != null ? meal.getParentMeal().getId() : null)
                 .leadingIngredientId(meal.getLeadingIngredient() != null ? meal.getLeadingIngredient().getId() : null)
                 .leadingIngredientName(meal.getLeadingIngredient() != null ? meal.getLeadingIngredient().getName() : null)
+                .leadingIngredientNameEn(meal.getLeadingIngredient() != null ? meal.getLeadingIngredient().getNameEn() : null)
                 .createdAt(meal.getCreatedAt())
 
                 .ingredients(meal.getIngredients() != null ? meal.getIngredients().stream()
@@ -106,6 +109,13 @@ public class MealService {
                                 IngredientResponse.builder()
                                         .id(mi.getIngredient().getId())
                                         .name(mi.getIngredient().getName())
+                                        .nameEn(mi.getIngredient().getNameEn())
+                                        .brand(mi.getIngredient().getBrand())
+                                        .calories100g(mi.getIngredient().getCalories100g())
+                                        .protein100g(mi.getIngredient().getProtein100g())
+                                        .fats100g(mi.getIngredient().getFats100g())
+                                        .carbs100g(mi.getIngredient().getCarbs100g())
+                                        .verified(mi.getIngredient().isVerified())
                                         .build(),
                                 mi.getWeightG()
                         )).collect(Collectors.toList()) : List.of())

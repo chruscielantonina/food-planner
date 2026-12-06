@@ -1,0 +1,701 @@
+import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import axios from 'axios';
+import axiosClient from '../api/axiosClient';
+import { AuthContext } from '../context/AuthContext';
+import type { Meal } from '../types/meal';
+import TagSelector from './TagSelector';
+import MealFormModal from './MealFormModal';
+
+type ScopeFilter = 'all' | 'mine' | 'public';
+
+function formatNumber(value: number | null | undefined): string {
+    if (value === null || value === undefined) return '0';
+    return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
+}
+
+function calcMealMacros(meal: Meal) {
+    const totals = meal.ingredients.reduce(
+        (acc, mi) => {
+            const factor = mi.weightG / 100;
+            acc.calories += (mi.ingredient.calories100g ?? 0) * factor;
+            acc.protein += (mi.ingredient.protein100g ?? 0) * factor;
+            acc.fats += (mi.ingredient.fats100g ?? 0) * factor;
+            acc.carbs += (mi.ingredient.carbs100g ?? 0) * factor;
+            acc.totalWeightG += mi.weightG;
+            return acc;
+        },
+        { calories: 0, protein: 0, fats: 0, carbs: 0, totalWeightG: 0 }
+    );
+
+    const servings = Math.max(1, meal.defaultServings || 1);
+    return {
+        totals,
+        perServing: {
+            calories: totals.calories / servings,
+            protein: totals.protein / servings,
+            fats: totals.fats / servings,
+            carbs: totals.carbs / servings,
+        },
+    };
+}
+
+export default function Meals() {
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
+    const authContext = useContext(AuthContext);
+    const isAdmin =
+        authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
+    const currentUserId = authContext?.user?.id ?? null;
+
+    const [meals, setMeals] = useState<Meal[]>([]);
+    const [search, setSearch] = useState('');
+    const [scope, setScope] = useState<ScopeFilter>('all');
+    const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+    const [filterExclusions, setFilterExclusions] = useState(false);
+    const [showTagFilter, setShowTagFilter] = useState(false);
+
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [successMsg, setSuccessMsg] = useState('');
+
+    const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+    const [detailsMode, setDetailsMode] = useState<'serving' | 'total'>('serving');
+    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [publishingId, setPublishingId] = useState<string | null>(null);
+
+    const fetchMeals = useCallback(
+        async (query: string, tagIds: string[], exclusions: boolean) => {
+            setLoading(true);
+            setError('');
+            try {
+                const trimmed = query.trim();
+                let data: Meal[];
+
+                if (tagIds.length > 0 || exclusions) {
+                    const params = new URLSearchParams();
+                    tagIds.forEach((id) => params.append('tagIds', id));
+                    params.append('filterExclusions', String(exclusions));
+                    const response = await axiosClient.get<Meal[]>('/meals/filter', { params });
+                    data = trimmed
+                        ? response.data.filter((m) =>
+                            m.name.toLowerCase().includes(trimmed.toLowerCase())
+                        )
+                        : response.data;
+                } else if (trimmed) {
+                    const response = await axiosClient.get<Meal[]>('/meals/search', {
+                        params: { name: trimmed },
+                    });
+                    data = response.data;
+                } else {
+                    const response = await axiosClient.get<Meal[]>('/meals');
+                    data = response.data;
+                }
+
+                setMeals(data);
+            } catch {
+                setError(t('meals.loadError'));
+            } finally {
+                setLoading(false);
+            }
+        },
+        [t]
+    );
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchMeals(search, selectedTagIds, filterExclusions);
+        }, 250);
+
+        return () => clearTimeout(timer);
+    }, [search, selectedTagIds, filterExclusions, fetchMeals]);
+
+    const isOwner = (meal: Meal) =>
+        Boolean(currentUserId && meal.userId === currentUserId);
+
+    const visibleMeals = useMemo(() => {
+        return [...meals]
+            .filter((meal) => {
+                if (scope === 'mine') return meal.userId === currentUserId;
+                if (scope === 'public') return meal.isPublic;
+                return true;
+            })
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }, [meals, scope, currentUserId]);
+
+    const handleSaved = (saved: Meal) => {
+        const wasEdit = Boolean(editingMeal);
+        setShowCreateModal(false);
+        setEditingMeal(null);
+        setError('');
+        setSuccessMsg(wasEdit ? t('meals.updated') : t('meals.created'));
+
+        setMeals((prev) =>
+            wasEdit
+                ? prev.map((m) => (m.id === saved.id ? saved : m))
+                : [...prev, saved]
+        );
+        if (selectedMeal?.id === saved.id) {
+            setSelectedMeal(saved);
+        }
+    };
+
+    const handlePublish = async (id: string) => {
+        setError('');
+        setSuccessMsg('');
+        try {
+            const response = await axiosClient.patch<Meal>(`/meals/${id}/publish`);
+            setPublishingId(null);
+            setMeals((prev) => prev.map((m) => (m.id === id ? response.data : m)));
+            if (selectedMeal?.id === id) {
+                setSelectedMeal(response.data);
+            }
+            setSuccessMsg(t('meals.publishedSuccess'));
+        } catch (err) {
+            setPublishingId(null);
+            if (axios.isAxiosError(err) && err.response?.status === 403) {
+                setError(t('meals.forbiddenError'));
+            } else {
+                setError(t('meals.publishError'));
+            }
+        }
+    };
+
+    const handleDelete = async (id: string) => {
+        setError('');
+        setSuccessMsg('');
+        try {
+            await axiosClient.delete(`/meals/${id}`);
+            setDeletingId(null);
+            setSelectedMeal((prev) => (prev?.id === id ? null : prev));
+            setMeals((prev) => prev.filter((m) => m.id !== id));
+            setSuccessMsg(t('meals.deleted'));
+        } catch (err) {
+            setDeletingId(null);
+            if (axios.isAxiosError(err) && err.response?.status === 403) {
+                setError(t('meals.forbiddenError'));
+            } else if (axios.isAxiosError(err) && err.response?.status === 409) {
+                setError(t('meals.deleteConflict'));
+            } else {
+                setError(t('meals.deleteError'));
+            }
+        }
+    };
+
+    const handleClone = async (id: string) => {
+        setError('');
+        setSuccessMsg('');
+        try {
+            const response = await axiosClient.post<Meal>(`/meals/${id}/clone`);
+            const cloned = response.data;
+            setMeals((prev) => [...prev, cloned]);
+            setSelectedMeal(null);
+            setEditingMeal(cloned);
+            setSuccessMsg(t('meals.clonedSuccess'));
+        } catch {
+            setError(t('meals.cloneError'));
+        }
+    };
+
+    const hasActiveFilters =
+        scope !== 'all' || selectedTagIds.length > 0 || filterExclusions || search.trim() !== '';
+
+    const clearFilters = () => {
+        setSearch('');
+        setScope('all');
+        setSelectedTagIds([]);
+        setFilterExclusions(false);
+    };
+
+    const selectedStats = selectedMeal ? calcMealMacros(selectedMeal) : null;
+    const displayedStats =
+        selectedStats && detailsMode === 'total'
+            ? selectedStats.totals
+            : selectedStats?.perServing;
+
+    return (
+        <div className="max-w-3xl mx-auto mt-10 mb-10 p-6 bg-white rounded-lg shadow-md flex flex-col gap-5">
+            <div className="flex items-center justify-between gap-4">
+                <h2 className="text-2xl font-bold text-emerald-600">{t('meals.title')}</h2>
+                <button
+                    type="button"
+                    onClick={() => {
+                        setError('');
+                        setSuccessMsg('');
+                        setShowCreateModal(true);
+                    }}
+                    className="bg-emerald-600 text-white font-bold px-4 py-2 rounded hover:bg-emerald-700 transition text-sm"
+                >
+                    + {t('meals.add')}
+                </button>
+            </div>
+
+            {error && <p className="text-red-500 text-sm">{error}</p>}
+            {successMsg && <p className="text-emerald-600 text-sm font-bold">{successMsg}</p>}
+
+            {/* Wyszukiwarka (UC-4.2) */}
+            <input
+                type="text"
+                placeholder={t('meals.searchPlaceholder')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
+            />
+
+            {/* Filtry (UC-4.3) */}
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-2">
+                        {(['all', 'mine', 'public'] as ScopeFilter[]).map((s) => (
+                            <button
+                                key={s}
+                                type="button"
+                                onClick={() => setScope(s)}
+                                className={`px-3 py-1.5 rounded text-xs font-semibold transition ${
+                                    scope === s
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                }`}
+                            >
+                                {t(`meals.scope.${s}`)}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowTagFilter((prev) => !prev)}
+                            className={`px-3 py-1.5 rounded text-xs font-semibold border transition ${
+                                selectedTagIds.length > 0 || showTagFilter
+                                    ? 'bg-emerald-50 border-emerald-400 text-emerald-700'
+                                    : 'bg-white border-gray-300 text-gray-700 hover:border-emerald-400'
+                            }`}
+                        >
+                            {t('meals.filterByTags')}
+                            {selectedTagIds.length > 0 ? ` (${selectedTagIds.length})` : ''}
+                        </button>
+
+                        {!isAdmin && (
+                            <label className="inline-flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    checked={filterExclusions}
+                                    onChange={(e) => setFilterExclusions(e.target.checked)}
+                                    className="accent-emerald-600"
+                                />
+                                {t('meals.hideExcluded')}
+                            </label>
+                        )}
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={clearFilters}
+                                className="text-xs text-gray-500 hover:text-gray-800 underline"
+                            >
+                                {t('meals.clearFilters')}
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                {showTagFilter && (
+                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                        <TagSelector
+                            selectedTagIds={selectedTagIds}
+                            onChange={setSelectedTagIds}
+                            label={t('meals.filterByTags')}
+                        />
+                    </div>
+                )}
+            </div>
+
+            {/* Lista posiłków (UC-4.1) */}
+            <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
+                {loading ? (
+                    <p className="p-4 text-gray-500 text-sm text-center">{t('common.loading')}</p>
+                ) : visibleMeals.length === 0 ? (
+                    <p className="p-4 text-gray-500 text-sm text-center">{t('meals.empty')}</p>
+                ) : (
+                    visibleMeals.map((meal) => {
+                        const { perServing } = calcMealMacros(meal);
+                        const owner = isOwner(meal);
+                        const canModify = owner || isAdmin;
+                        const canPublish = owner && !meal.isPublic;
+
+                        return (
+                            <div
+                                key={meal.id}
+                                onClick={() => {
+                                    setDetailsMode('serving');
+                                    setSelectedMeal(meal);
+                                }}
+                                className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-gray-50 transition"
+                            >
+                                <div className="flex flex-col gap-1.5 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-medium text-gray-800">
+                                            {meal.name}
+                                        </span>
+                                        {meal.isPublic ? (
+                                            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                                {t('meals.publicBadge')}
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold">
+                                                {t('meals.privateBadge')}
+                                            </span>
+                                        )}
+                                        {meal.parentMealId && (
+                                            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
+                                                {t('meals.variantBadge')}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="text-xs text-gray-600">
+                                        <span className="font-semibold text-emerald-700">
+                                            {formatNumber(perServing.calories)} kcal
+                                        </span>{' '}
+                                        / {t('meals.servingShort')} ({meal.defaultServings}{' '}
+                                        {t('meals.servingsUnit')}) · {t('macros.proteinShort')}:{' '}
+                                        {formatNumber(perServing.protein)}g ·{' '}
+                                        {t('macros.fatShort')}: {formatNumber(perServing.fats)}g ·{' '}
+                                        {t('macros.carbsShort')}: {formatNumber(perServing.carbs)}g
+                                    </div>
+
+                                    {meal.tags.length > 0 && (
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {meal.tags.map((tag) => (
+                                                <span
+                                                    key={tag.id}
+                                                    className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                >
+                                                    #{tag.name}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="flex flex-wrap items-center gap-3 self-end sm:self-center shrink-0"
+                                >
+                                    {deletingId === meal.id ? (
+                                        <>
+                                            <span className="text-xs text-red-600 font-semibold">
+                                                {t('meals.confirmDelete')}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDelete(meal.id)}
+                                                className="bg-red-600 text-white text-sm px-3 py-1 rounded hover:bg-red-700 transition"
+                                            >
+                                                {t('tags.yes')}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setDeletingId(null)}
+                                                className="bg-gray-200 text-gray-700 text-sm px-3 py-1 rounded hover:bg-gray-300 transition"
+                                            >
+                                                {t('tags.no')}
+                                            </button>
+                                        </>
+                                    ) : publishingId === meal.id ? (
+                                        <>
+                                            <span className="text-xs text-blue-700 font-semibold">
+                                                {t('meals.confirmPublish')}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handlePublish(meal.id)}
+                                                className="bg-blue-600 text-white text-sm px-3 py-1 rounded hover:bg-blue-700 transition"
+                                            >
+                                                {t('tags.yes')}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setPublishingId(null)}
+                                                className="bg-gray-200 text-gray-700 text-sm px-3 py-1 rounded hover:bg-gray-300 transition"
+                                            >
+                                                {t('tags.no')}
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {!isAdmin && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleClone(meal.id)}
+                                                    className="text-sm text-indigo-600 hover:underline font-medium"
+                                                >
+                                                    {t('meals.createVariant')}
+                                                </button>
+                                            )}
+
+                                            {canPublish && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setDeletingId(null);
+                                                        setPublishingId(meal.id);
+                                                    }}
+                                                    className="text-sm text-blue-600 hover:underline font-medium"
+                                                >
+                                                    {t('meals.publish')}
+                                                </button>
+                                            )}
+
+                                            {canModify && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setDeletingId(null);
+                                                        setPublishingId(null);
+                                                        setError('');
+                                                        setSuccessMsg('');
+                                                        setEditingMeal(meal);
+                                                    }}
+                                                    className="text-sm text-emerald-700 hover:underline font-medium"
+                                                >
+                                                    {t('meals.edit')}
+                                                </button>
+                                            )}
+
+                                            {canModify && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setPublishingId(null);
+                                                        setDeletingId(meal.id);
+                                                    }}
+                                                    className="text-sm text-red-600 hover:underline font-medium"
+                                                >
+                                                    {t('meals.delete')}
+                                                </button>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Modal szczegółów posiłku */}
+            {selectedMeal && displayedStats && (
+                <div
+                    onClick={() => setSelectedMeal(null)}
+                    className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden"
+                    >
+                        <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-lg font-bold text-gray-800">
+                                    {selectedMeal.name}
+                                </h3>
+                                {selectedMeal.isPublic ? (
+                                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                        {t('meals.publicBadge')}
+                                    </span>
+                                ) : (
+                                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold">
+                                        {t('meals.privateBadge')}
+                                    </span>
+                                )}
+                                {selectedMeal.parentMealId && (
+                                    <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
+                                        {t('meals.variantBadge')}
+                                    </span>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedMeal(null)}
+                                aria-label={t('common.cancel')}
+                                className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="px-5 py-4 flex flex-col gap-4 text-sm overflow-y-auto">
+                            <div>
+                                <div className="flex items-center justify-between gap-2 mb-2">
+                                    <span className="text-xs font-bold text-gray-500 uppercase">
+                                        {detailsMode === 'serving'
+                                            ? t('meals.perServing')
+                                            : t('meals.totalMeal', {
+                                                count: selectedMeal.defaultServings,
+                                            })}
+                                    </span>
+                                    {selectedMeal.defaultServings > 1 && (
+                                        <div className="flex gap-1 bg-gray-100 p-0.5 rounded text-xs">
+                                            <button
+                                                type="button"
+                                                onClick={() => setDetailsMode('serving')}
+                                                className={`px-2 py-0.5 rounded transition ${
+                                                    detailsMode === 'serving'
+                                                        ? 'bg-white text-emerald-700 font-semibold shadow-sm'
+                                                        : 'text-gray-600'
+                                                }`}
+                                            >
+                                                1 {t('meals.servingShort')}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setDetailsMode('total')}
+                                                className={`px-2 py-0.5 rounded transition ${
+                                                    detailsMode === 'total'
+                                                        ? 'bg-white text-emerald-700 font-semibold shadow-sm'
+                                                        : 'text-gray-600'
+                                                }`}
+                                            >
+                                                {selectedMeal.defaultServings}{' '}
+                                                {t('meals.servingsUnit')}
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-4 gap-2 text-center">
+                                    <div className="bg-emerald-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.calories')}
+                                        </div>
+                                        <div className="font-bold text-emerald-700">
+                                            {formatNumber(displayedStats.calories)} kcal
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.protein')}
+                                        </div>
+                                        <div className="font-semibold text-gray-800">
+                                            {formatNumber(displayedStats.protein)}g
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.fats')}
+                                        </div>
+                                        <div className="font-semibold text-gray-800">
+                                            {formatNumber(displayedStats.fats)}g
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-2">
+                                        <div className="text-xs text-gray-500">
+                                            {t('ingredients.carbs')}
+                                        </div>
+                                        <div className="font-semibold text-gray-800">
+                                            {formatNumber(displayedStats.carbs)}g
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {selectedMeal.leadingIngredientName && (
+                                <div className="border-t border-gray-100 pt-3 flex items-center justify-between text-xs">
+                                    <span className="font-semibold text-gray-600">
+                                        {t('meals.leadingIngredient')}
+                                    </span>
+                                    <span className="text-gray-800 font-medium">
+                                        ★{' '}
+                                        {isEn && selectedMeal.leadingIngredientNameEn
+                                            ? selectedMeal.leadingIngredientNameEn
+                                            : selectedMeal.leadingIngredientName}
+                                    </span>
+                                </div>
+                            )}
+
+                            <div className="border-t border-gray-100 pt-3">
+                                <div className="text-xs font-semibold text-gray-600 mb-1.5">
+                                    {t('meals.ingredientsLabel')} ({selectedMeal.ingredients.length})
+                                </div>
+                                {selectedMeal.ingredients.length === 0 ? (
+                                    <p className="text-xs italic text-gray-400">
+                                        {t('meals.noIngredientsSelected')}
+                                    </p>
+                                ) : (
+                                    <div className="flex flex-col divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                                        {selectedMeal.ingredients.map((mi) => {
+                                            const ingName =
+                                                isEn && mi.ingredient.nameEn
+                                                    ? mi.ingredient.nameEn
+                                                    : mi.ingredient.name;
+                                            const kcal =
+                                                ((mi.ingredient.calories100g ?? 0) * mi.weightG) /
+                                                100;
+                                            return (
+                                                <div
+                                                    key={mi.id}
+                                                    className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
+                                                >
+                                                    <span className="text-gray-700">
+                                                        {ingName}
+                                                        {mi.ingredient.brand && (
+                                                            <span className="text-gray-400 ml-1">
+                                                                ({mi.ingredient.brand})
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                    <span className="text-gray-800 font-medium shrink-0">
+                                                        {formatNumber(mi.weightG)}g ·{' '}
+                                                        <span className="text-emerald-700">
+                                                            {formatNumber(kcal)} kcal
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+
+                            {selectedMeal.tags.length > 0 && (
+                                <div className="border-t border-gray-100 pt-3">
+                                    <div className="text-xs font-semibold text-gray-600 mb-1.5">
+                                        {t('meals.tagsLabel')}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {selectedMeal.tags.map((tag) => (
+                                            <span
+                                                key={tag.id}
+                                                className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                            >
+                                                #{tag.name}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {showCreateModal && (
+                <MealFormModal
+                    onClose={() => setShowCreateModal(false)}
+                    onSaved={handleSaved}
+                />
+            )}
+
+            {editingMeal && (
+                <MealFormModal
+                    meal={editingMeal}
+                    onClose={() => setEditingMeal(null)}
+                    onSaved={handleSaved}
+                />
+            )}
+        </div>
+    );
+}
