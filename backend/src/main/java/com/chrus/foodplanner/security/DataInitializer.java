@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 import java.time.LocalDate;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -44,12 +45,20 @@ public class DataInitializer implements CommandLineRunner {
             System.out.println(">> Created default admin: " + adminEmail);
         }
 
-        ClassPathResource script = new ClassPathResource("init-ingredients.sql");
-        if (script.exists()) {
-            ResourceDatabasePopulator populator = new ResourceDatabasePopulator(script);
-            populator.setSqlScriptEncoding("UTF-8");
-            populator.execute(dataSource);
-            System.out.println(">> Executed init-ingredients.sql");
+        List<String> scripts = List.of(
+                "init-ingredients.sql",
+                "init-tags.sql",
+                "init-meals.sql"
+        );
+
+        for (String scriptName : scripts) {
+            ClassPathResource script = new ClassPathResource(scriptName);
+            if (script.exists()) {
+                ResourceDatabasePopulator populator = new ResourceDatabasePopulator(script);
+                populator.setSqlScriptEncoding("UTF-8");
+                populator.execute(dataSource);
+                System.out.println(">> Executed " + scriptName);
+            }
         }
     }
 }
