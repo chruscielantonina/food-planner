@@ -12,13 +12,20 @@ import Tags from './components/Tags';
 import Ingredients from './components/Ingredients';
 import Diary from './components/Diary';
 import Welcome from './components/Welcome';
+import AdminPanel from './components/AdminPanel';
+import AdminUsers from './components/AdminUsers';
 
 const Meals = () => <h1 className="text-2xl font-bold">Zarządzanie Posiłkami</h1>;
 const NotFound = () => <h1 className="text-2xl font-bold text-red-500">404 - Nie znaleziono</h1>;
 
 function HomePage() {
     const authContext = useContext(AuthContext);
-    return authContext?.isAuthenticated ? <Diary /> : <Welcome />;
+    if (!authContext?.isAuthenticated) {
+        return <Welcome />;
+    }
+    const isAdmin =
+        authContext.role === 'ADMIN' || authContext.role === 'ROLE_ADMIN';
+    return isAdmin ? <AdminPanel /> : <Diary />;
 }
 
 function App() {
@@ -37,7 +44,15 @@ function App() {
                             <Route path="tags" element={<Tags />} />
                             <Route path="profile" element={<MyProfile />} />
                             <Route path="profile/account" element={<AccountSettings />} />
+                        </Route>
+
+                        <Route element={<ProtectedRoute requiredRole="USER" />}>
                             <Route path="profile/diet" element={<DieteticProfile />} />
+                        </Route>
+
+                        <Route element={<ProtectedRoute requiredRole="ADMIN" />}>
+                            <Route path="admin" element={<AdminPanel />} />
+                            <Route path="users" element={<AdminUsers />} />
                         </Route>
 
                         <Route path="*" element={<NotFound />} />

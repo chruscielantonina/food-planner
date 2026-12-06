@@ -7,7 +7,35 @@
     "settings": "Ustawienia",
     "login": "Zaloguj",
     "logout": "Wyloguj",
-    "diary": "Dziennik"
+    "diary": "Dziennik",
+    "admin": "Panel admina",
+    "users": "Użytkownicy"
+  },
+  "admin": {
+    "title": "Panel administratora",
+    "cards": {
+      "ingredientsTitle": "Zarządzaj składnikami",
+      "ingredientsDesc": "Dodawanie, weryfikacja, edycja oraz ukrywanie składników",
+      "mealsTitle": "Zarządzaj posiłkami",
+      "mealsDesc": "Przeglądanie i moderacja posiłków",
+      "tagsTitle": "Zarządzaj tagami",
+      "tagsDesc": "Dodawanie, edycja nazw oraz usuwanie tagów",
+      "usersTitle": "Zarządzaj kontami",
+      "usersDesc": "Podgląd listy użytkowników i usuwanie kont"
+    },
+    "users": {
+      "title": "Użytkownicy",
+      "searchPlaceholder": "Szukaj użytkownika po emailu lub imieniu...",
+      "empty": "Nie znaleziono użytkowników.",
+      "loadError": "Nie udało się pobrać listy użytkowników.",
+      "roleAdmin": "Admin",
+      "roleUser": "Użytkownik",
+      "delete": "Usuń",
+      "confirmDelete": "Usunąć konto?",
+      "deleted": "Użytkownik został usunięty.",
+      "deleteError": "Nie udało się usunąć użytkownika.",
+      "cannotDeleteAdmin": "Nie można usunąć konta administratora."
+    }
   },
   "login": {
     "title": "Logowanie",

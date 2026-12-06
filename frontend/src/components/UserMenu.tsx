@@ -42,7 +42,14 @@ export default function UserMenu() {
     const navigate = useNavigate();
     const { t } = useTranslation();
 
-    const { email, initials } = getUserInfoFromToken();
+    const tokenInfo = getUserInfoFromToken();
+    const user = authContext?.user;
+
+    const email = user?.email || tokenInfo.email;
+    const initials =
+        user?.firstName && user?.lastName
+            ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
+            : tokenInfo.initials;
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {

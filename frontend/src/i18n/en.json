@@ -7,7 +7,35 @@
     "settings": "Settings",
     "login": "Log in",
     "logout": "Log out",
-    "diary": "Diary"
+    "diary": "Diary",
+    "admin": "Admin panel",
+    "users": "Users"
+  },
+  "admin": {
+    "title": "Admin panel",
+    "cards": {
+      "ingredientsTitle": "Manage ingredients",
+      "ingredientsDesc": "Add, verify, edit, and hide ingredients",
+      "mealsTitle": "Manage meals",
+      "mealsDesc": "Browse and moderate meals",
+      "tagsTitle": "Manage tags",
+      "tagsDesc": "Add, rename, and delete tags",
+      "usersTitle": "Manage accounts",
+      "usersDesc": "View user accounts and delete users"
+    },
+    "users": {
+      "title": "Users",
+      "searchPlaceholder": "Search users by email or name...",
+      "empty": "No users found.",
+      "loadError": "Failed to load users.",
+      "roleAdmin": "Admin",
+      "roleUser": "User",
+      "delete": "Delete",
+      "confirmDelete": "Delete account?",
+      "deleted": "User has been deleted.",
+      "deleteError": "Failed to delete user.",
+      "cannotDeleteAdmin": "System administrator account cannot be deleted."
+    }
   },
   "login": {
     "title": "Login",

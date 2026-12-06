@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -36,7 +37,8 @@ public class UserController {
                 currentUser.getEmail(),
                 currentUser.getFirstName(),
                 currentUser.getLastName(),
-                currentUser.getDateOfBirth()
+                currentUser.getDateOfBirth(),
+                currentUser.getRole()
         ));
     }
 
@@ -55,6 +57,11 @@ public class UserController {
 
         userService.updateAccount(currentUser, request);
         return ResponseEntity.ok("Account updated successfully.");
+    }
+
+    @GetMapping
+    public ResponseEntity<List<UserResponse>> getAllUsers(@AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userService.getAllUsers(currentUser));
     }
 
     /**

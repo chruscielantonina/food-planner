@@ -18,6 +18,13 @@ export default function MyProfile() {
     const authContext = useContext(AuthContext);
     const navigate = useNavigate();
 
+    const isAdmin =
+        authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
+
+    const visibleLinks = isAdmin
+        ? profileLinks.filter((item) => item.key !== 'diet')
+        : profileLinks;
+
     const handleDeleteAccount = async () => {
         setDeleteError('');
         try {
@@ -37,7 +44,7 @@ export default function MyProfile() {
             <h1 className="text-3xl font-bold text-gray-800">{t('myProfile.title')}</h1>
 
             <div className="flex flex-col gap-4">
-                {profileLinks.map((item) => (
+                {visibleLinks.map((item) => (
                     <Link
                         key={item.to}
                         to={item.to}
@@ -57,57 +64,61 @@ export default function MyProfile() {
                     </Link>
                 ))}
 
-                {!showDeleteConfirm ? (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setDeleteError('');
-                            setShowDeleteConfirm(true);
-                        }}
-                        className="group w-full text-left bg-white border border-red-200 rounded-2xl px-6 py-5 shadow-sm hover:border-red-400 hover:bg-red-50/40 hover:shadow-md transition flex items-center justify-between gap-4 cursor-pointer"
-                    >
-                        <div>
-                            <h2 className="text-lg font-semibold text-red-600 group-hover:text-red-700 transition">
-                                {t('myProfile.deleteTitle')}
-                            </h2>
-                            <p className="text-sm text-gray-500 mt-0.5">
-                                {t('myProfile.deleteDescription')}
-                            </p>
-                        </div>
-                        <span className="text-xl text-red-400 group-hover:text-red-600 transition">
-                            ✕
-                        </span>
-                    </button>
-                ) : (
-                    <div className="bg-red-50 border border-red-300 rounded-2xl px-6 py-5 shadow-sm flex flex-col gap-3">
-                        <div>
-                            <h2 className="text-base font-bold text-red-700">
-                                {t('myProfile.confirmTitle')}
-                            </h2>
-                            <p className="text-sm text-red-600 mt-0.5">
-                                {t('myProfile.confirmDescription')}
-                            </p>
-                        </div>
-                        <div className="flex flex-wrap gap-3 pt-1">
+                {!isAdmin && (
+                    <>
+                        {!showDeleteConfirm ? (
                             <button
                                 type="button"
-                                onClick={handleDeleteAccount}
-                                className="bg-red-600 text-white text-sm font-bold py-2 px-4 rounded-lg hover:bg-red-700 transition cursor-pointer"
+                                onClick={() => {
+                                    setDeleteError('');
+                                    setShowDeleteConfirm(true);
+                                }}
+                                className="group w-full text-left bg-white border border-red-200 rounded-2xl px-6 py-5 shadow-sm hover:border-red-400 hover:bg-red-50/40 hover:shadow-md transition flex items-center justify-between gap-4 cursor-pointer"
                             >
-                                {t('myProfile.confirmYes')}
+                                <div>
+                                    <h2 className="text-lg font-semibold text-red-600 group-hover:text-red-700 transition">
+                                        {t('myProfile.deleteTitle')}
+                                    </h2>
+                                    <p className="text-sm text-gray-500 mt-0.5">
+                                        {t('myProfile.deleteDescription')}
+                                    </p>
+                                </div>
+                                <span className="text-xl text-red-400 group-hover:text-red-600 transition">
+                                    ✕
+                                </span>
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => setShowDeleteConfirm(false)}
-                                className="bg-white border border-gray-300 text-gray-700 text-sm font-semibold py-2 px-4 rounded-lg hover:bg-gray-100 transition cursor-pointer"
-                            >
-                                {t('common.cancel')}
-                            </button>
-                        </div>
-                    </div>
-                )}
+                        ) : (
+                            <div className="bg-red-50 border border-red-300 rounded-2xl px-6 py-5 shadow-sm flex flex-col gap-3">
+                                <div>
+                                    <h2 className="text-base font-bold text-red-700">
+                                        {t('myProfile.confirmTitle')}
+                                    </h2>
+                                    <p className="text-sm text-red-600 mt-0.5">
+                                        {t('myProfile.confirmDescription')}
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap gap-3 pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={handleDeleteAccount}
+                                        className="bg-red-600 text-white text-sm font-bold py-2 px-4 rounded-lg hover:bg-red-700 transition cursor-pointer"
+                                    >
+                                        {t('myProfile.confirmYes')}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowDeleteConfirm(false)}
+                                        className="bg-white border border-gray-300 text-gray-700 text-sm font-semibold py-2 px-4 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+                                    >
+                                        {t('common.cancel')}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
-                {deleteError && <p className="text-red-600 text-sm font-medium">{deleteError}</p>}
+                        {deleteError && <p className="text-red-600 text-sm font-medium">{deleteError}</p>}
+                    </>
+                )}
             </div>
         </div>
     );

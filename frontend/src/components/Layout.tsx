@@ -8,6 +8,8 @@ import UserMenu from './UserMenu';
 export default function Layout() {
     const authContext = useContext(AuthContext);
     const { t } = useTranslation();
+    const isAdmin =
+        authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
 
     return (
         <div className="min-h-screen bg-gray-50">
@@ -19,10 +21,23 @@ export default function Layout() {
 
                     {authContext?.isAuthenticated && (
                         <div className="flex gap-4">
-                            <Link to="/" className="hover:text-emerald-200 transition font-semibold">{t('nav.diary')}</Link>
-                            <Link to="/meals" className="hover:text-emerald-200 transition">{t('nav.meals')}</Link>
-                            <Link to="/ingredients" className="hover:text-emerald-200 transition">{t('nav.ingredients')}</Link>
-                            <Link to="/tags" className="hover:text-emerald-200 transition">{t('nav.tags')}</Link>
+                            <Link to="/" className="hover:text-emerald-200 transition font-semibold">
+                                {isAdmin ? t('nav.admin') : t('nav.diary')}
+                            </Link>
+                            <Link to="/meals" className="hover:text-emerald-200 transition">
+                                {t('nav.meals')}
+                            </Link>
+                            <Link to="/ingredients" className="hover:text-emerald-200 transition">
+                                {t('nav.ingredients')}
+                            </Link>
+                            <Link to="/tags" className="hover:text-emerald-200 transition">
+                                {t('nav.tags')}
+                            </Link>
+                            {isAdmin && (
+                                <Link to="/users" className="hover:text-emerald-200 transition">
+                                    {t('nav.users')}
+                                </Link>
+                            )}
                         </div>
                     )}
                 </div>

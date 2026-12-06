@@ -13,7 +13,8 @@ export default function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
         return <Navigate to="/login" replace />;
     }
 
-    if (requiredRole && authContext.role !== requiredRole) {
+    const normalizedRole = authContext.role?.replace(/^ROLE_/, '');
+    if (requiredRole && normalizedRole !== requiredRole) {
         return <Navigate to="/" replace />;
     }
 

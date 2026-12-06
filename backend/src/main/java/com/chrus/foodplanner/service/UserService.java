@@ -14,6 +14,9 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.chrus.foodplanner.dto.UserResponse;
+import java.util.Comparator;
+import java.util.List;
 
 import java.util.UUID;
 
@@ -125,5 +128,24 @@ public class UserService {
         }
 
         userRepository.delete(userToDelete);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAllUsers(User currentUser) {
+        if (currentUser.getRole() != RoleEnum.ADMIN) {
+            throw new AccessDeniedException("Only administrators can view all users.");
+        }
+
+        return userRepository.findAll().stream()
+                .sorted(Comparator.comparing(User::getEmail, String.CASE_INSENSITIVE_ORDER))
+                .map(user -> new UserResponse(
+                        user.getId(),
+                        user.getEmail(),
+                        user.getFirstName(),
+                        user.getLastName(),
+                        user.getDateOfBirth(),
+                        user.getRole()
+                ))
+                .toList();
     }
 }
