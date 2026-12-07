@@ -10,7 +10,8 @@
     "diary": "Diary",
     "admin": "Admin panel",
     "users": "Users",
-    "pantry": "Pantry"
+    "pantry": "Pantry",
+    "calendar": "Calendar"
   },
   "admin": {
     "title": "Admin panel",
@@ -421,9 +422,13 @@
     "variantBadge": "Variant",
     "scope": {
       "all": "All",
-      "mine": "My meals",
+      "favorites": "Favorites",
+      "mine": "Mine",
       "public": "Public"
     },
+    "addFavorite": "Add to favorites",
+    "removeFavorite": "Remove from favorites",
+    "favoriteError": "Failed to update favorites.",
     "filterByTags": "Filter by tags",
     "hideExcluded": "Hide excluded",
     "clearFilters": "Clear filters",
@@ -529,7 +534,14 @@
       "selectMealTypes": "Select at least one meal slot.",
       "generating": "Generating...",
       "submit": "Generate preview",
-      "error": "Failed to generate meal plan."
+      "error": "Failed to generate meal plan.",
+      "mealSourceLabel": "Generate plan from",
+      "sources": {
+        "ALL": "All available",
+        "OWN": "My meals only",
+        "FAVORITES": "Favorites only",
+        "OWN_AND_FAVORITES": "My meals & favorites"
+      }
     },
     "draft": {
       "badge": "Preview",

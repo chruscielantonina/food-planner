@@ -13,6 +13,7 @@ export interface Meal {
     name: string;
     defaultServings: number;
     isPublic: boolean;
+    isFavorite: boolean;
     parentMealId: string | null;
     leadingIngredientId: string | null;
     leadingIngredientName: string | null;

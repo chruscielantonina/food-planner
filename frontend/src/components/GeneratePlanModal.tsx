@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
 import type { MealType } from '../types/diary';
-import type { GeneratedPlanResponse, MealPlanGenerateRequest } from '../types/calendar';
+import type {
+    GeneratedPlanResponse,
+    MealPlanGenerateRequest,
+    MealSource,
+} from '../types/calendar';
 
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
@@ -13,8 +17,11 @@ const ALL_MEAL_TYPES: MealType[] = [
     'DINNER',
 ];
 
+const MEAL_SOURCES: MealSource[] = ['ALL', 'OWN', 'FAVORITES', 'OWN_AND_FAVORITES'];
+
 export interface GenerationOptionsSnapshot {
     mealTypes: MealType[];
+    mealSource: MealSource;
     autoScaleServings: boolean;
     servingsPerMeal: number;
     prioritizePantry: boolean;
@@ -60,6 +67,7 @@ export default function GeneratePlanModal({
     const [selectedMealTypes, setSelectedMealTypes] = useState<MealType[]>(
         defaultMealTypes.length > 0 ? defaultMealTypes : ['BREAKFAST', 'LUNCH', 'DINNER']
     );
+    const [mealSource, setMealSource] = useState<MealSource>('ALL');
     const [overwriteExisting, setOverwriteExisting] = useState(false);
     const [prioritizePantry, setPrioritizePantry] = useState(true);
     const [autoScaleServings, setAutoScaleServings] = useState(true);
@@ -112,6 +120,7 @@ export default function GeneratePlanModal({
             dateFrom,
             dateTo,
             mealTypes: orderedMealTypes,
+            mealSource,
             autoScaleServings,
             servingsPerMeal: autoScaleServings ? 1.0 : parsedServings,
             prioritizePantry,
@@ -126,6 +135,7 @@ export default function GeneratePlanModal({
             );
             onGenerated(response.data, {
                 mealTypes: orderedMealTypes,
+                mealSource,
                 autoScaleServings,
                 servingsPerMeal: autoScaleServings ? 1.0 : parsedServings,
                 prioritizePantry,
@@ -176,7 +186,7 @@ export default function GeneratePlanModal({
                         </p>
                     )}
 
-                    {/* Zakres dat + szybkie presety */}
+                    {/* Zakres dat */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.rangeLabel')}
@@ -236,6 +246,32 @@ export default function GeneratePlanModal({
                                     required
                                 />
                             </label>
+                        </div>
+                    </div>
+
+                    {/* Źródło posiłków */}
+                    <div className="flex flex-col gap-2">
+                        <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
+                            {t('calendar.generate.mealSourceLabel')}
+                        </span>
+                        <div className="grid grid-cols-2 gap-2">
+                            {MEAL_SOURCES.map((src) => {
+                                const active = mealSource === src;
+                                return (
+                                    <button
+                                        key={src}
+                                        type="button"
+                                        onClick={() => setMealSource(src)}
+                                        className={`px-3 py-2 rounded-lg border text-xs font-semibold text-left transition cursor-pointer ${
+                                            active
+                                                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                                                : 'border-gray-200 text-gray-600 hover:border-emerald-400'
+                                        }`}
+                                    >
+                                        {t(`calendar.generate.sources.${src}`)}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
 
@@ -302,7 +338,7 @@ export default function GeneratePlanModal({
                         </div>
                     </div>
 
-                    {/* Opcje Zero Waste i skalowania */}
+                    {/* Zero Waste i skalowanie */}
                     <div className="flex flex-col gap-3 border-t border-gray-100 pt-3">
                         <label className="flex items-start gap-2.5 cursor-pointer">
                             <input

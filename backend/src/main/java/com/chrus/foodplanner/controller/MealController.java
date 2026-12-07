@@ -87,4 +87,20 @@ public class MealController {
         MealResponse clonedMeal = mealService.cloneMeal(id, currentUser);
         return ResponseEntity.ok(clonedMeal);
     }
+
+    @PostMapping("/{id}/favorite")
+    public ResponseEntity<MealResponse> addFavorite(
+            @PathVariable java.util.UUID id,
+            @AuthenticationPrincipal User currentUser) {
+
+        return ResponseEntity.ok(mealService.addFavorite(id, currentUser));
+    }
+
+    @DeleteMapping("/{id}/favorite")
+    public ResponseEntity<MealResponse> removeFavorite(
+            @PathVariable java.util.UUID id,
+            @AuthenticationPrincipal User currentUser) {
+
+        return ResponseEntity.ok(mealService.removeFavorite(id, currentUser));
+    }
 }

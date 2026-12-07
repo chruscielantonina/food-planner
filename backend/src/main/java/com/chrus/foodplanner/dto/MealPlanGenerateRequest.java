@@ -1,5 +1,6 @@
 package com.chrus.foodplanner.dto;
 
+import com.chrus.foodplanner.model.enums.MealSourceEnum;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -54,4 +55,6 @@ public class MealPlanGenerateRequest {
     @Min(value = 1, message = "calorieTolerancePercent must be at least 1")
     @Max(value = 50, message = "calorieTolerancePercent cannot exceed 50")
     private Integer calorieTolerancePercent = 15;
+
+    private MealSourceEnum mealSource = MealSourceEnum.ALL;
 }

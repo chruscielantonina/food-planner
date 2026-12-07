@@ -3,10 +3,7 @@ package com.chrus.foodplanner.service;
 import com.chrus.foodplanner.dto.*;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
-import com.chrus.foodplanner.repository.IngredientRepository;
-import com.chrus.foodplanner.repository.MealRepository;
-import com.chrus.foodplanner.repository.TagRepository;
-import com.chrus.foodplanner.repository.UserExclusionRepository;
+import com.chrus.foodplanner.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -25,22 +22,18 @@ public class MealService {
     private final IngredientRepository ingredientRepository;
     private final TagRepository tagRepository;
     private final UserExclusionRepository userExclusionRepository;
+    private final UserFavoriteMealRepository userFavoriteMealRepository;
 
-    /**
-     * Retrieves all meals available to the current user (public meals + their own private meals).
-     */
     @Transactional(readOnly = true)
     public List<MealResponse> getAllMeals(User currentUser) {
         List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
+        Set<UUID> favoriteIds = userFavoriteMealRepository.findAllMealIdsByUserId(currentUser.getId());
 
         return availableMeals.stream()
-                .map(this::mapToResponse)
+                .map(meal -> mapToResponse(meal, favoriteIds.contains(meal.getId())))
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Creates a new private meal for the current user.
-     */
     @Transactional
     public MealResponse createMeal(MealRequest request, User currentUser) {
         Meal meal = new Meal();
@@ -87,16 +80,45 @@ public class MealService {
         }
 
         Meal savedMeal = mealRepository.save(meal);
-        return mapToResponse(savedMeal);
+        return mapToResponse(savedMeal, false);
     }
 
-    private MealResponse mapToResponse(Meal meal) {
+    @Transactional
+    public MealResponse addFavorite(UUID mealId, User currentUser) {
+        Meal meal = mealRepository.findById(mealId)
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found with ID: " + mealId));
+
+        if (!meal.isPublic() && !meal.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("You do not have access to this meal");
+        }
+
+        if (!userFavoriteMealRepository.existsByUserIdAndMealId(currentUser.getId(), mealId)) {
+            UserFavoriteMeal fav = new UserFavoriteMeal();
+            fav.setUser(currentUser);
+            fav.setMeal(meal);
+            userFavoriteMealRepository.save(fav);
+        }
+
+        return mapToResponse(meal, true);
+    }
+
+    @Transactional
+    public MealResponse removeFavorite(UUID mealId, User currentUser) {
+        Meal meal = mealRepository.findById(mealId)
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found with ID: " + mealId));
+
+        userFavoriteMealRepository.deleteByUserIdAndMealId(currentUser.getId(), mealId);
+        return mapToResponse(meal, false);
+    }
+
+    private MealResponse mapToResponse(Meal meal, boolean isFavorite) {
         return MealResponse.builder()
                 .id(meal.getId())
                 .userId(meal.getUser() != null ? meal.getUser().getId() : null)
                 .name(meal.getName())
                 .defaultServings(meal.getDefaultServings())
                 .isPublic(meal.isPublic())
+                .isFavorite(isFavorite)
                 .parentMealId(meal.getParentMeal() != null ? meal.getParentMeal().getId() : null)
                 .leadingIngredientId(meal.getLeadingIngredient() != null ? meal.getLeadingIngredient().getId() : null)
                 .leadingIngredientName(meal.getLeadingIngredient() != null ? meal.getLeadingIngredient().getName() : null)
@@ -115,6 +137,9 @@ public class MealService {
                                         .protein100g(mi.getIngredient().getProtein100g())
                                         .fats100g(mi.getIngredient().getFats100g())
                                         .carbs100g(mi.getIngredient().getCarbs100g())
+                                        .packageWeightG(mi.getIngredient().getPackageWeightG())
+                                        .servingWeightG(mi.getIngredient().getServingWeightG())
+                                        .pieceWeightG(mi.getIngredient().getPieceWeightG())
                                         .verified(mi.getIngredient().isVerified())
                                         .build(),
                                 mi.getWeightG()
@@ -128,9 +153,6 @@ public class MealService {
                 .build();
     }
 
-    /**
-     * Updates an existing private meal owned by the current user.
-     */
     @Transactional
     public MealResponse updateMeal(java.util.UUID id, MealRequest request, User currentUser) {
         Meal meal = mealRepository.findById(id)
@@ -199,12 +221,10 @@ public class MealService {
         }
 
         Meal updatedMeal = mealRepository.save(meal);
-        return mapToResponse(updatedMeal);
+        boolean isFav = userFavoriteMealRepository.existsByUserIdAndMealId(currentUser.getId(), updatedMeal.getId());
+        return mapToResponse(updatedMeal, isFav);
     }
 
-    /**
-     * Deletes an existing private meal owned by the current user.
-     */
     @Transactional
     public void deleteMeal(UUID id, User currentUser) {
         Meal meal = mealRepository.findById(id)
@@ -215,12 +235,10 @@ public class MealService {
             throw new AccessDeniedException("You don't have permission to delete this meal");
         }
 
+        userFavoriteMealRepository.deleteAllByMealId(meal.getId());
         mealRepository.delete(meal);
     }
 
-    /**
-     * Publishes a private meal to the global database (UC-4.6).
-     */
     @Transactional
     public MealResponse publishMeal(UUID id, User currentUser) {
         Meal meal = mealRepository.findById(id)
@@ -232,28 +250,25 @@ public class MealService {
 
         meal.setPublic(true);
         Meal savedMeal = mealRepository.save(meal);
+        boolean isFav = userFavoriteMealRepository.existsByUserIdAndMealId(currentUser.getId(), savedMeal.getId());
 
-        return mapToResponse(savedMeal);
+        return mapToResponse(savedMeal, isFav);
     }
 
-    /**
-     * Searches for meals by a partial name match, ensuring the user has access to them.
-     */
     @Transactional(readOnly = true)
     public List<MealResponse> searchMealsByName(String name, User currentUser) {
         List<Meal> foundMeals = mealRepository.searchAvailableByName(name, currentUser);
+        Set<UUID> favoriteIds = userFavoriteMealRepository.findAllMealIdsByUserId(currentUser.getId());
 
         return foundMeals.stream()
-                .map(this::mapToResponse)
+                .map(meal -> mapToResponse(meal, favoriteIds.contains(meal.getId())))
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Advanced filtering by tags and user exclusions.
-     */
     @Transactional(readOnly = true)
     public List<MealResponse> filterMeals(List<UUID> tagIds, boolean filterExclusions, User currentUser) {
         List<Meal> meals = mealRepository.findAllAvailableForUser(currentUser);
+        Set<UUID> favoriteIds = userFavoriteMealRepository.findAllMealIdsByUserId(currentUser.getId());
 
         if (tagIds != null && !tagIds.isEmpty()) {
             meals = meals.stream()
@@ -286,7 +301,7 @@ public class MealService {
         }
 
         return meals.stream()
-                .map(this::mapToResponse)
+                .map(meal -> mapToResponse(meal, favoriteIds.contains(meal.getId())))
                 .collect(Collectors.toList());
     }
 
@@ -307,9 +322,6 @@ public class MealService {
         return true;
     }
 
-    /**
-     * Clones an existing meal to create a personal variant.
-     */
     @Transactional
     public MealResponse cloneMeal(UUID baseMealId, User currentUser) {
         Meal baseMeal = mealRepository.findById(baseMealId)
@@ -353,6 +365,6 @@ public class MealService {
         }
 
         Meal savedMeal = mealRepository.save(clonedMeal);
-        return mapToResponse(savedMeal);
+        return mapToResponse(savedMeal, false);
     }
 }

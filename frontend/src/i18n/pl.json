@@ -10,7 +10,8 @@
     "diary": "Dziennik",
     "admin": "Panel admina",
     "users": "Użytkownicy",
-    "pantry": "Spiżarnia"
+    "pantry": "Spiżarnia",
+    "calendar": "Kalendarz"
   },
   "admin": {
     "title": "Panel administratora",
@@ -421,9 +422,13 @@
     "variantBadge": "Wariant",
     "scope": {
       "all": "Wszystkie",
+      "favorites": "Ulubione",
       "mine": "Moje",
       "public": "Publiczne"
     },
+    "addFavorite": "Dodaj do ulubionych",
+    "removeFavorite": "Usuń z ulubionych",
+    "favoriteError": "Nie udało się zaktualizować ulubionych.",
     "filterByTags": "Filtruj po tagach",
     "hideExcluded": "Ukryj moje wykluczenia",
     "clearFilters": "Wyczyść filtry",
@@ -529,7 +534,14 @@
       "selectMealTypes": "Wybierz co najmniej jedną porę posiłku.",
       "generating": "Generowanie...",
       "submit": "Wygeneruj podgląd",
-      "error": "Nie udało się wygenerować planu posiłków."
+      "error": "Nie udało się wygenerować planu posiłków.",
+      "mealSourceLabel": "Z jakich posiłków generować",
+      "sources": {
+        "ALL": "Wszystkie dostępne",
+        "OWN": "Tylko moje",
+        "FAVORITES": "Tylko ulubione",
+        "OWN_AND_FAVORITES": "Moje i ulubione"
+      }
     },
     "draft": {
       "badge": "Podgląd",

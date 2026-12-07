@@ -314,6 +314,7 @@ export default function Calendar() {
                     dateFrom: dateKey,
                     dateTo: dateKey,
                     mealTypes: opts?.mealTypes ?? visibleMealTypes,
+                    mealSource: opts?.mealSource ?? 'ALL',
                     autoScaleServings: opts?.autoScaleServings ?? true,
                     servingsPerMeal: opts?.servingsPerMeal ?? 1.0,
                     prioritizePantry: opts?.prioritizePantry ?? true,

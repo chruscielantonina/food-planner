@@ -1,5 +1,7 @@
 import type { MealType } from './diary';
 
+export type MealSource = 'ALL' | 'OWN' | 'FAVORITES' | 'OWN_AND_FAVORITES';
+
 export interface ScheduledMealResponse {
     id: string;
     mealId: string | null;
@@ -90,6 +92,7 @@ export interface MealPlanGenerateRequest {
     dateFrom: string;
     dateTo: string;
     mealTypes?: MealType[];
+    mealSource?: MealSource;
     autoScaleServings?: boolean;
     servingsPerMeal?: number;
     prioritizePantry?: boolean;
@@ -118,6 +121,7 @@ export interface SingleMealRecommendationRequest {
     mealType: MealType;
     replaceScheduledMealId?: string | null;
     excludeMealIds?: string[];
+    mealSource?: MealSource;
     autoScaleServings?: boolean;
     servings?: number;
     targetCaloriesOverride?: number;

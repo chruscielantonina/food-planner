@@ -8,6 +8,7 @@ import type { Meal } from '../types/meal';
 import type {
     GeneratedMealSlotResponse,
     MealPrepBatchResponse,
+    MealSource,
     ScheduledMealResponse,
     SingleMealRecommendationResponse,
 } from '../types/calendar';
@@ -34,6 +35,8 @@ const ALL_MEAL_TYPES: MealType[] = [
     'SNACK',
     'DINNER',
 ];
+
+const MEAL_SOURCES: MealSource[] = ['ALL', 'OWN', 'FAVORITES', 'OWN_AND_FAVORITES'];
 
 function round1(val: number): number {
     return Math.round(val * 10) / 10;
@@ -86,6 +89,7 @@ export default function ScheduleSlotModal({
     const [recData, setRecData] = useState<SingleMealRecommendationResponse | null>(null);
     const [prioritizePantry, setPrioritizePantry] = useState(true);
     const [autoScale, setAutoScale] = useState(true);
+    const [mealSource, setMealSource] = useState<MealSource>('ALL');
     const [excludedIds, setExcludedIds] = useState<string[]>(() =>
         draftSlot ? [draftSlot.mealId] : []
     );
@@ -131,6 +135,7 @@ export default function ScheduleSlotModal({
                         mealType,
                         replaceScheduledMealId: replaceScheduledMealId ?? undefined,
                         excludeMealIds: excludeList.length > 0 ? excludeList : undefined,
+                        mealSource,
                         autoScaleServings: autoScale,
                         servings: 1.0,
                         prioritizePantry,
@@ -139,6 +144,7 @@ export default function ScheduleSlotModal({
                 );
                 setRecData(res.data);
             } catch (err) {
+                setRecData(null);
                 if (axios.isAxiosError(err) && err.response?.data?.message) {
                     setError(String(err.response.data.message));
                 } else {
@@ -148,14 +154,14 @@ export default function ScheduleSlotModal({
                 setRecLoading(false);
             }
         },
-        [date, mealType, replaceScheduledMealId, autoScale, prioritizePantry, t]
+        [date, mealType, replaceScheduledMealId, mealSource, autoScale, prioritizePantry, t]
     );
 
     useEffect(() => {
         if (activeTab === 'recommend') {
             fetchRecommendations(excludedIds);
         }
-    }, [activeTab, prioritizePantry, autoScale, fetchRecommendations]);
+    }, [activeTab, prioritizePantry, autoScale, mealSource, fetchRecommendations]);
 
     useEffect(() => {
         if (activeTab !== 'manual' || meals.length > 0 || ingredients.length > 0) return;
@@ -562,7 +568,22 @@ export default function ScheduleSlotModal({
                     {!isEditMode && activeTab === 'recommend' && (
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div className="flex items-center gap-4">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <select
+                                        value={mealSource}
+                                        onChange={(e) => {
+                                            setExcludedIds(draftSlot ? [draftSlot.mealId] : []);
+                                            setMealSource(e.target.value as MealSource);
+                                        }}
+                                        className="border border-gray-300 bg-white px-2 py-1 rounded text-xs text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                                    >
+                                        {MEAL_SOURCES.map((src) => (
+                                            <option key={src} value={src}>
+                                                {t(`calendar.generate.sources.${src}`)}
+                                            </option>
+                                        ))}
+                                    </select>
+
                                     <label className="flex items-center gap-1.5 cursor-pointer text-gray-700">
                                         <input
                                             type="checkbox"

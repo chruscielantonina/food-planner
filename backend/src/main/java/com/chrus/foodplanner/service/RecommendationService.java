@@ -1,14 +1,15 @@
 package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.*;
+import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.model.enums.DieteticGoalEnum;
+import com.chrus.foodplanner.model.enums.MealSourceEnum;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.chrus.foodplanner.exception.ResourceNotFoundException;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -24,7 +25,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RecommendationService {
 
-    private static final int MAX_PLAN_DAYS = 14;
+    private static final int MAX_PLAN_DAYS = 31;
     private static final int TOP_K_PER_SLOT = 6;
     private static final int RECENCY_LOOKBACK_DAYS = 7;
     private static final double RECENCY_FULL_RECOVERY_DAYS = 7.0;
@@ -67,21 +68,11 @@ public class RecommendationService {
     private final MealRepository mealRepository;
     private final DieteticProfileRepository dieteticProfileRepository;
     private final UserExclusionRepository userExclusionRepository;
+    private final UserFavoriteMealRepository userFavoriteMealRepository;
     private final PantryRepository pantryRepository;
     private final PantryItemRepository pantryItemRepository;
     private final ScheduledMealRepository scheduledMealRepository;
 
-    /**
-     * Generates a non-persistent meal plan preview for the requested date range, respecting user
-     * exclusions, meal-type tags, dietetic profile targets, goal-aware portion scaling, Zero Waste
-     * pantry priorities, and daily leading-ingredient uniqueness.
-     *
-     * @param request     the validated generation request containing date range, optional slots, and tuning flags
-     * @param currentUser the currently authenticated user
-     * @return a {@link GeneratedPlanResponse} containing daily meal combinations, scores, totals, and warnings
-     * @throws IllegalArgumentException if the date range is invalid, exceeds {@value #MAX_PLAN_DAYS} days,
-     *                                  or no eligible meals remain after hard exclusion filtering
-     */
     @Transactional(readOnly = true)
     public GeneratedPlanResponse generatePlanPreview(MealPlanGenerateRequest request, User currentUser) {
         LocalDate dateFrom = request.getDateFrom();
@@ -98,13 +89,18 @@ public class RecommendationService {
 
         List<String> warnings = new ArrayList<>();
 
-        // Step 1: Hard filtering by excluded ingredients and tags
+        // Step 1: Hard filtering by meal source, excluded ingredients, and excluded tags
         List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
         if (availableMeals.isEmpty()) {
             throw new IllegalArgumentException("No available meals found to generate a plan.");
         }
 
-        List<Meal> eligibleMeals = filterExcludedMeals(availableMeals, currentUser);
+        List<Meal> sourcedMeals = filterByMealSource(availableMeals, request.getMealSource(), currentUser);
+        if (sourcedMeals.isEmpty()) {
+            throw new IllegalArgumentException("No meals found for the selected meal source.");
+        }
+
+        List<Meal> eligibleMeals = filterExcludedMeals(sourcedMeals, currentUser);
         if (eligibleMeals.isEmpty()) {
             throw new IllegalArgumentException("No eligible meals remain after applying user exclusions.");
         }
@@ -245,18 +241,6 @@ public class RecommendationService {
                 .build();
     }
 
-    /**
-     * Persists an approved meal plan preview into the user's {@link ScheduledMeal} calendar
-     * within a single transaction. Validates that every referenced meal is accessible to the user,
-     * and either skips or replaces existing entries in occupied (date, mealType) slots based on
-     * {@code overwriteExisting}.
-     *
-     * @param request     the validated plan items and overwrite flag
-     * @param currentUser the currently authenticated user
-     * @return an {@link ApplyMealPlanResponse} summarizing saved, replaced, and skipped entries
-     * @throws IllegalArgumentException  if the plan items list is empty
-     * @throws ResourceNotFoundException if any referenced meal does not exist or is not accessible to the user
-     */
     @Transactional
     public ApplyMealPlanResponse applyGeneratedPlan(ApplyMealPlanRequest request, User currentUser) {
         List<ApplyMealPlanRequest.PlannedMealItem> items = request.getItems();
@@ -351,19 +335,6 @@ public class RecommendationService {
                 .build();
     }
 
-    /**
-     * Recommends top-ranked meal candidates for a single day slot (either filling an empty slot
-     * or suggesting replacements for an existing scheduled meal). Dynamically calculates remaining
-     * daily calories and macronutrients from the user's schedule, optionally scales servings to
-     * match the slot target, enforces user exclusions, avoids repeating leading ingredients already
-     * scheduled on the same day, and prioritizes pantry items.
-     *
-     * @param request     the validated single-meal recommendation parameters
-     * @param currentUser the currently authenticated user
-     * @return a {@link SingleMealRecommendationResponse} with daily calorie context and ranked candidates
-     * @throws ResourceNotFoundException if {@code replaceScheduledMealId} does not exist or is not owned by the user
-     * @throws IllegalArgumentException  if no available or eligible meals remain after exclusion filtering
-     */
     @Transactional(readOnly = true)
     public SingleMealRecommendationResponse recommendSingleMeal(
             SingleMealRecommendationRequest request,
@@ -395,12 +366,18 @@ public class RecommendationService {
             }
         }
 
-        // Step 1: Hard filtering by user exclusions
+        // Step 1: Hard filtering by meal source and user exclusions
         List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
         if (availableMeals.isEmpty()) {
             throw new IllegalArgumentException("No available meals found to recommend.");
         }
-        List<Meal> eligibleMeals = filterExcludedMeals(availableMeals, currentUser);
+
+        List<Meal> sourcedMeals = filterByMealSource(availableMeals, request.getMealSource(), currentUser);
+        if (sourcedMeals.isEmpty()) {
+            throw new IllegalArgumentException("No meals found for the selected meal source.");
+        }
+
+        List<Meal> eligibleMeals = filterExcludedMeals(sourcedMeals, currentUser);
         if (eligibleMeals.isEmpty()) {
             throw new IllegalArgumentException("No eligible meals remain after applying user exclusions.");
         }
@@ -560,13 +537,36 @@ public class RecommendationService {
                 .build();
     }
 
-    /*
-     * Computes optimal servings for a meal slot when auto-scaling is enabled:
-     * - Scales proportionally to slotTargetCalories / singleServingCalories.
-     * - Rounds to 1 decimal place (0.1 step) biased by DieteticGoalEnum:
-     *   GAIN_WEIGHT -> ceiling, LOSE_WEIGHT -> floor, MAINTAIN -> nearest.
-     * - Clamps result within [MIN_AUTO_SERVINGS, MAX_AUTO_SERVINGS] to keep portions realistic.
-     */
+    private List<Meal> filterByMealSource(
+            List<Meal> availableMeals,
+            MealSourceEnum source,
+            User currentUser) {
+        if (source == null || source == MealSourceEnum.ALL) {
+            return availableMeals;
+        }
+
+        UUID userId = currentUser.getId();
+        return switch (source) {
+            case ALL -> availableMeals;
+            case OWN -> availableMeals.stream()
+                    .filter(m -> m.getUser() != null && m.getUser().getId().equals(userId))
+                    .collect(Collectors.toList());
+            case FAVORITES -> {
+                Set<UUID> favoriteIds = userFavoriteMealRepository.findAllMealIdsByUserId(userId);
+                yield availableMeals.stream()
+                        .filter(m -> favoriteIds.contains(m.getId()))
+                        .collect(Collectors.toList());
+            }
+            case OWN_AND_FAVORITES -> {
+                Set<UUID> favoriteIds = userFavoriteMealRepository.findAllMealIdsByUserId(userId);
+                yield availableMeals.stream()
+                        .filter(m -> (m.getUser() != null && m.getUser().getId().equals(userId))
+                                || favoriteIds.contains(m.getId()))
+                        .collect(Collectors.toList());
+            }
+        };
+    }
+
     private double resolveServingsForSlot(
             MacroSummary baseSingleServingMacros,
             double slotTargetCalories,
@@ -579,7 +579,6 @@ public class RecommendationService {
         }
 
         double rawServings = slotTargetCalories / baseSingleServingMacros.calories();
-        // Normalize floating-point noise before ceiling/floor so exact values like 1.5000000000000002 don't jump
         double normalizedRaw = Math.round(rawServings * 10000.0) / 10000.0;
 
         double rounded = switch (goal) {
@@ -607,10 +606,6 @@ public class RecommendationService {
         );
     }
 
-    /*
-     * Computes scaled ingredient weights in grams for the recommended number of servings,
-     * aggregating duplicate entries of the same ingredient within a recipe.
-     */
     private List<ScaledIngredientDto> buildScaledIngredients(Meal meal, double servings) {
         if (meal.getIngredients() == null || meal.getIngredients().isEmpty()) {
             return List.of();
@@ -641,12 +636,6 @@ public class RecommendationService {
                 .collect(Collectors.toList());
     }
 
-    /*
-     * Computes the calorie and macro target for a single meal slot:
-     * - Uses targetCaloriesOverride if explicitly provided by the user (scaling macros proportionally).
-     * - Otherwise distributes remaining daily calories/macros across remaining unfilled preferred slots
-     *   (so if this is the last meal of the day, it targets 100% of remaining daily calories).
-     */
     private MacroSummary computeDynamicSlotTarget(
             MealTypeEnum slotType,
             MacroSummary dailyTargets,
@@ -681,9 +670,6 @@ public class RecommendationService {
         return distributed.get(slotType);
     }
 
-    /*
-     * Computes calories and macros for an existing ScheduledMeal entry (either a recipe or a standalone ingredient).
-     */
     private MacroSummary calculateScheduledEntryMacros(ScheduledMeal entry) {
         if (entry.getMeal() != null) {
             return calculateScaledMacros(entry.getMeal(), entry.getServings());
@@ -701,10 +687,6 @@ public class RecommendationService {
         return new MacroSummary(0, 0, 0, 0);
     }
 
-    /*
-     * Maps an internal ScoredCandidate to the public GeneratedMealSlotResponse DTO,
-     * including scaled ingredient weights in grams.
-     */
     private GeneratedMealSlotResponse mapToSlotResponse(ScoredCandidate candidate) {
         Meal meal = candidate.meal();
         MacroSummary m = candidate.macros();
@@ -731,9 +713,6 @@ public class RecommendationService {
                 .build();
     }
 
-    /*
-     * Step 1: Removes any meal containing at least one ingredient or tag listed in the user's exclusions.
-     */
     private List<Meal> filterExcludedMeals(List<Meal> meals, User currentUser) {
         List<UserExclusion> exclusions = userExclusionRepository.findByUserId(currentUser.getId());
         if (exclusions.isEmpty()) {
@@ -788,10 +767,6 @@ public class RecommendationService {
         return false;
     }
 
-    /*
-     * Extracts meal-type slots from a meal's assigned tags (e.g., "Śniadanie", "Obiad", "Kolacja").
-     * Returns an empty set when no meal-type tags are present, meaning the meal is allowed in any slot.
-     */
     private Set<MealTypeEnum> resolveAllowedMealTypesFromTags(Meal meal) {
         Set<MealTypeEnum> allowed = EnumSet.noneOf(MealTypeEnum.class);
         if (meal.getTags() == null || meal.getTags().isEmpty()) {
@@ -812,11 +787,6 @@ public class RecommendationService {
         return allowed;
     }
 
-    /*
-     * Builds the pool of eligible meals for each requested meal slot based on meal-type tags.
-     * Meals with explicit meal-type tags are restricted to those slots, while meals without any
-     * meal-type tags remain universal. Falls back to all eligible meals if a slot would be empty.
-     */
     private Map<MealTypeEnum, List<Meal>> buildEligibleMealsBySlot(
             List<Meal> eligibleMeals,
             Map<UUID, Set<MealTypeEnum>> allowedSlotsByMealId,
@@ -842,9 +812,6 @@ public class RecommendationService {
         return result;
     }
 
-    /*
-     * Step 2: Resolves meal slots from request -> DieteticProfile preferredMealTypes -> default 3 meals.
-     */
     private List<MealTypeEnum> resolveMealTypes(List<MealTypeEnum> requested, Optional<DieteticProfile> profileOpt) {
         if (requested != null && !requested.isEmpty()) {
             return requested.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
@@ -861,10 +828,6 @@ public class RecommendationService {
         return DEFAULT_MEAL_TYPES;
     }
 
-    /*
-     * Step 2: Reads daily calorie and macronutrient targets from DieteticProfile,
-     * falling back to sensible defaults with a warning when no profile is configured.
-     */
     private MacroSummary resolveDailyTargets(Optional<DieteticProfile> profileOpt, List<String> warnings) {
         if (profileOpt.isPresent() && profileOpt.get().getTargetCalories() > 0) {
             DieteticProfile p = profileOpt.get();
@@ -879,10 +842,6 @@ public class RecommendationService {
         return new MacroSummary(2000.0, 120.0, 65.0, 230.0);
     }
 
-    /*
-     * Step 2: Splits daily targets across the active meal slots using normalized meal-type weights
-     * so all slot targets always sum to 100% of the daily target.
-     */
     private Map<MealTypeEnum, MacroSummary> distributeTargetsAcrossSlots(
             MacroSummary dailyTargets,
             List<MealTypeEnum> slots) {
@@ -904,12 +863,6 @@ public class RecommendationService {
         return result;
     }
 
-    /*
-     * Step 3: Computes the weighted score (0-100) for a meal candidate in a specific slot on a given date:
-     * - Nutrition fit (up to 50 pts: 30 kcal + 20 macros)
-     * - Zero Waste pantry score (up to 30 pts: 15 ingredient coverage + 15 expiration urgency)
-     * - Recency score (up to 20 pts based on days since last scheduled occurrence, full recovery after 7 days)
-     */
     private ScoredCandidate scoreCandidate(
             Meal meal,
             MealTypeEnum slotType,
@@ -922,7 +875,6 @@ public class RecommendationService {
             Map<UUID, LocalDate> lastScheduledByMealId,
             LocalDate currentDate) {
 
-        // 1. Nutrition fit (0..50)
         double kcalFit = closenessRatio(mealMacros.calories(), slotTarget.calories());
         double kcalScore = kcalFit * MAX_CALORIE_SCORE;
 
@@ -943,7 +895,6 @@ public class RecommendationService {
         double macroScore = macroCount > 0 ? (macroRatioSum / macroCount) * MAX_MACRO_SCORE : MAX_MACRO_SCORE;
         double nutritionScore = kcalScore + macroScore;
 
-        // 2. Zero Waste pantry score (0..30)
         double pantryScore = 0.0;
         List<String> matchedPantry = new ArrayList<>();
         List<String> expiringSoon = new ArrayList<>();
@@ -983,7 +934,6 @@ public class RecommendationService {
             }
         }
 
-        // 3. Recency score (0..20)
         double recencyScore;
         LocalDate lastUsed = lastScheduledByMealId.get(meal.getId());
         if (lastUsed == null) {
@@ -1013,12 +963,6 @@ public class RecommendationService {
         );
     }
 
-    /*
-     * Step 5: Exhaustively searches combinations across the Top-K candidates per slot to find
-     * the highest-scoring combination satisfying all daily constraints (distinct meals, distinct
-     * leading ingredients, total calories within tolerance). Uses tiered fallbacks with warnings
-     * if the user's meal database is too small to satisfy every hard daily constraint.
-     */
     private DaySelectionResult findBestDayCombination(
             List<List<ScoredCandidate>> topKPerSlot,
             double dailyTargetCalories,
@@ -1135,10 +1079,6 @@ public class RecommendationService {
         }
     }
 
-    /*
-     * Loads non-expired pantry items grouped by database ingredient ID, tracking total grams
-     * (when stored in grams) and the nearest expiration date for Zero Waste urgency scoring.
-     */
     private Map<UUID, PantryStockInfo> loadActivePantryStock(User currentUser) {
         Optional<Pantry> pantryOpt = pantryRepository.findByUserId(currentUser.getId());
         if (pantryOpt.isEmpty()) {
@@ -1175,10 +1115,6 @@ public class RecommendationService {
         return stockMap;
     }
 
-    /*
-     * Decrements simulated gram stock in the in-memory pantry copy after a meal is picked for a day,
-     * so consumed ingredients stop giving Zero Waste bonuses on subsequent days of the same plan.
-     */
     private void consumeSimulatedPantry(
             Meal meal,
             double plannedServings,
@@ -1200,10 +1136,6 @@ public class RecommendationService {
         }
     }
 
-    /*
-     * Loads the most recent scheduled date for each meal over the past 7 days prior to targetDate,
-     * allowing the recency score to account for meals the user already ate recently.
-     */
     private Map<UUID, LocalDate> loadRecentMealHistory(User currentUser, LocalDate targetDate) {
         LocalDate lookbackStart = targetDate.minusDays(RECENCY_LOOKBACK_DAYS);
         LocalDate lookbackEnd = targetDate.minusDays(1);
@@ -1228,10 +1160,6 @@ public class RecommendationService {
         return lastUsedByMealId;
     }
 
-    /*
-     * Returns the explicit leading ingredient of a meal, or falls back to the heaviest
-     * ingredient by weight when leadingIngredient was not explicitly assigned.
-     */
     private Ingredient resolveEffectiveLeadingIngredient(Meal meal) {
         if (meal.getLeadingIngredient() != null) {
             return meal.getLeadingIngredient();
@@ -1246,9 +1174,6 @@ public class RecommendationService {
                 .orElse(null);
     }
 
-    /*
-     * Computes calories and macronutrients for a meal scaled to the planned number of servings.
-     */
     private MacroSummary calculateScaledMacros(Meal meal, double plannedServings) {
         if (meal.getIngredients() == null || meal.getIngredients().isEmpty()) {
             return new MacroSummary(0, 0, 0, 0);
@@ -1277,10 +1202,6 @@ public class RecommendationService {
         return new MacroSummary(calories, protein, fats, carbs);
     }
 
-    /*
-     * Computes a normalized closeness ratio in [0.0, 1.0], returning 1.0 for an exact match
-     * and decreasing linearly as actual deviates from target.
-     */
     private double closenessRatio(double actual, double target) {
         if (target <= 0) {
             return 1.0;

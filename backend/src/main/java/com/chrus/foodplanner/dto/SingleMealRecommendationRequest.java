@@ -1,5 +1,6 @@
 package com.chrus.foodplanner.dto;
 
+import com.chrus.foodplanner.model.enums.MealSourceEnum;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -59,4 +60,6 @@ public class SingleMealRecommendationRequest {
     @Min(value = 1, message = "limit must be at least 1")
     @Max(value = 20, message = "limit cannot exceed 20")
     private Integer limit = 5;
+
+    private MealSourceEnum mealSource = MealSourceEnum.ALL;
 }

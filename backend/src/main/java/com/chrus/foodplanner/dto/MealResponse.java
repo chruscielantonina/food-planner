@@ -17,6 +17,8 @@ public class MealResponse {
     private int defaultServings;
     @JsonProperty("isPublic")
     private boolean isPublic;
+    @JsonProperty("isFavorite")
+    private boolean isFavorite;
     private UUID parentMealId;
 
     private UUID leadingIngredientId;
