@@ -13,7 +13,8 @@ import java.util.UUID;
 
 /**
  * Entity representing a food ingredient available in the shared application database.
- * It stores nutritional values per 100 grams, optional barcode for scanning, and metadata regarding verification and authorship.
+ * It stores nutritional values per 100 grams, optional portion/package weights, barcode for scanning,
+ * and metadata regarding verification and authorship.
  * It uses a set-null cascade on user deletion to ensure that user accounts can be removed without breaking historical meal records.
  */
 @Entity
@@ -69,6 +70,15 @@ public class Ingredient {
 
     @Column(name = "vitamin_b12_mcg_100g")
     private Double vitaminB12100g;
+
+    @Column(name = "package_weight_g")
+    private Double packageWeightG;
+
+    @Column(name = "serving_weight_g")
+    private Double servingWeightG;
+
+    @Column(name = "piece_weight_g")
+    private Double pieceWeightG;
 
     @Column(nullable = false)
     private boolean verified = false;

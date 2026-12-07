@@ -367,7 +367,17 @@
     "hideError": "Nie udało się usunąć składnika.",
     "hideForbidden": "Możesz usunąć tylko składniki dodane przez siebie.",
     "barcodeLabel": "Kod kreskowy",
-    "noDetails": "Brak dodatkowych szczegółów."
+    "noDetails": "Brak dodatkowych szczegółów.",
+    "weightsSection": "Miary i opakowanie (opcjonalne)",
+    "weightsHint": "Ułatwiają dodawanie składnika w sztukach, porcjach lub opakowaniach.",
+    "packageWeight": "Opakowanie ma",
+    "servingWeight": "Porcja ma",
+    "pieceWeight": "Sztuka ma",
+    "errorPositiveWeight": "Wagi miar muszą być większe od zera.",
+    "unitG": "g",
+    "unitPackage": "opak.",
+    "unitServing": "porcja",
+    "unitPiece": "szt."
   },
   "meals": {
     "title": "Baza posiłków",

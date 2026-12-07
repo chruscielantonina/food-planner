@@ -26,16 +26,6 @@ public class IngredientService {
 
     private final IngredientRepository ingredientRepository;
 
-    /**
-     * Creates a new ingredient based on the provided request.
-     * It assigns authorship to the current user and sets the verification status to false,
-     * if admin true, allowing community members to contribute to the shared database.
-     *
-     * @param currentUser the currently authenticated user creating the ingredient
-     * @param request     the data transfer object containing ingredient details
-     * @return the created {@link IngredientResponse}
-     * @throws IllegalStateException if an ingredient with the provided barcode already exists
-     */
     @Transactional
     public IngredientResponse create(User currentUser, IngredientRequest request) {
         String normalizedBarcode = normalizeNullable(request.getBarcode());
@@ -56,12 +46,6 @@ public class IngredientService {
         return toResponse(saved);
     }
 
-    /**
-     * Gets a list of all visible ingredients in the shared database.
-     * It excludes hidden records and prioritizes verified entries.
-     *
-     * @return a list of {@link IngredientResponse} objects
-     */
     @Transactional(readOnly = true)
     public List<IngredientResponse> getIngredients() {
         return ingredientRepository.findAllByHiddenFalseOrderByVerifiedDesc()
@@ -70,12 +54,6 @@ public class IngredientService {
                 .toList();
     }
 
-    /**
-     * Searches for visible ingredients by Polish name, English name, or brand, ignoring case differences.
-     *
-     * @param query the text to search for within ingredient names or brand
-     * @return a list of matching {@link IngredientResponse} objects
-     */
     @Transactional(readOnly = true)
     public List<IngredientResponse> searchByName(String query) {
         return ingredientRepository.searchVisible(query)
@@ -84,16 +62,6 @@ public class IngredientService {
                 .toList();
     }
 
-    /**
-     * Gets a specific ingredient by its ID.
-     * If the ingredient is marked as hidden, access is restricted to its author or an administrator.
-     *
-     * @param currentUser the currently authenticated user requesting access
-     * @param id          the unique identifier of the ingredient
-     * @return the requested {@link IngredientResponse}
-     * @throws ResourceNotFoundException if the ingredient is not found
-     * @throws AccessDeniedException     if the ingredient is hidden and the user has no access to it
-     */
     @Transactional(readOnly = true)
     public IngredientResponse getById(User currentUser, UUID id) {
         Ingredient ingredient = ingredientRepository.findById(id)
@@ -111,19 +79,6 @@ public class IngredientService {
         return toResponse(ingredient);
     }
 
-    /**
-     * Updates an existing ingredient with new nutritional data.
-     * It allows any user to correct errors in unverified ingredients, while verified
-     * records are locked and can only be modified by administrators.
-     *
-     * @param currentUser the currently authenticated user
-     * @param id          the unique identifier of the ingredient to update
-     * @param request     the new ingredient data
-     * @return the updated {@link IngredientResponse}
-     * @throws ResourceNotFoundException if the ingredient is not found
-     * @throws IllegalStateException     if the ingredient is hidden
-     * @throws AccessDeniedException     if the ingredient is verified and the user is not an administrator
-     */
     @Transactional
     public IngredientResponse update(User currentUser, UUID id, IngredientRequest request) {
         Ingredient ingredient = findEditable(currentUser, id);
@@ -133,15 +88,6 @@ public class IngredientService {
         return toResponse(saved);
     }
 
-    /**
-     * Performs a soft delete on a specific ingredient to protect historical meal records.
-     * It ensures that only the original author or an administrator can hide the record from public view.
-     *
-     * @param currentUser the currently authenticated user
-     * @param id          the unique identifier of the ingredient to delete
-     * @throws ResourceNotFoundException if the ingredient is not found
-     * @throws AccessDeniedException     if the user is not authorized to delete the ingredient
-     */
     @Transactional
     public void delete(User currentUser, UUID id) {
         Ingredient ingredient = findDeletable(currentUser, id);
@@ -149,17 +95,6 @@ public class IngredientService {
         ingredientRepository.save(ingredient);
     }
 
-    /**
-     * Verifies an ingredient to lock it from unmoderated edits.
-     * This action confirms the nutritional accuracy of the community-added record.
-     * Only users with administrator privileges can perform this action.
-     *
-     * @param currentUser the currently authenticated user
-     * @param id          the unique identifier of the ingredient to verify
-     * @return the updated {@link IngredientResponse}
-     * @throws AccessDeniedException     if the user is not an admin
-     * @throws ResourceNotFoundException if the ingredient is not found
-     */
     @Transactional
     public IngredientResponse verify(User currentUser, UUID id) {
         if (currentUser.getRole() != RoleEnum.ADMIN) {
@@ -224,6 +159,9 @@ public class IngredientService {
         ingredient.setVitaminD100g(request.getVitaminD100g());
         ingredient.setVitaminE100g(request.getVitaminE100g());
         ingredient.setVitaminB12100g(request.getVitaminB12100g());
+        ingredient.setPackageWeightG(request.getPackageWeightG());
+        ingredient.setServingWeightG(request.getServingWeightG());
+        ingredient.setPieceWeightG(request.getPieceWeightG());
     }
 
     private String normalizeNullable(String value) {
@@ -246,6 +184,9 @@ public class IngredientService {
                 .vitaminD100g(ingredient.getVitaminD100g())
                 .vitaminE100g(ingredient.getVitaminE100g())
                 .vitaminB12100g(ingredient.getVitaminB12100g())
+                .packageWeightG(ingredient.getPackageWeightG())
+                .servingWeightG(ingredient.getServingWeightG())
+                .pieceWeightG(ingredient.getPieceWeightG())
                 .verified(ingredient.isVerified())
                 .build();
     }

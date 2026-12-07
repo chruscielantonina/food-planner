@@ -12,14 +12,63 @@ interface MealFormModalProps {
     onSaved: (meal: Meal) => void;
 }
 
+type IngredientUnit = 'g' | 'package' | 'serving' | 'piece';
+
 interface SelectedIngredientRow {
     ingredient: Ingredient;
-    weightG: string;
+    amount: string;
+    unit: IngredientUnit;
 }
 
 function formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) return '0';
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
+}
+
+function getUnitWeightG(ingredient: Ingredient, unit: IngredientUnit): number {
+    if (unit === 'package' && ingredient.packageWeightG && ingredient.packageWeightG > 0) {
+        return ingredient.packageWeightG;
+    }
+    if (unit === 'serving' && ingredient.servingWeightG && ingredient.servingWeightG > 0) {
+        return ingredient.servingWeightG;
+    }
+    if (unit === 'piece' && ingredient.pieceWeightG && ingredient.pieceWeightG > 0) {
+        return ingredient.pieceWeightG;
+    }
+    return 1;
+}
+
+function getAvailableUnits(ingredient: Ingredient): { unit: IngredientUnit; weightG: number }[] {
+    const units: { unit: IngredientUnit; weightG: number }[] = [{ unit: 'g', weightG: 1 }];
+    if (ingredient.pieceWeightG && ingredient.pieceWeightG > 0) {
+        units.push({ unit: 'piece', weightG: ingredient.pieceWeightG });
+    }
+    if (ingredient.servingWeightG && ingredient.servingWeightG > 0) {
+        units.push({ unit: 'serving', weightG: ingredient.servingWeightG });
+    }
+    if (ingredient.packageWeightG && ingredient.packageWeightG > 0) {
+        units.push({ unit: 'package', weightG: ingredient.packageWeightG });
+    }
+    return units;
+}
+
+function getDefaultUnitAndAmount(ingredient: Ingredient): { unit: IngredientUnit; amount: string } {
+    if (ingredient.pieceWeightG && ingredient.pieceWeightG > 0) {
+        return { unit: 'piece', amount: '1' };
+    }
+    if (ingredient.servingWeightG && ingredient.servingWeightG > 0) {
+        return { unit: 'serving', amount: '1' };
+    }
+    if (ingredient.packageWeightG && ingredient.packageWeightG > 0) {
+        return { unit: 'package', amount: '1' };
+    }
+    return { unit: 'g', amount: '100' };
+}
+
+function rowToWeightG(row: SelectedIngredientRow): number {
+    const parsed = Number(row.amount.trim().replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+    return parsed * getUnitWeightG(row.ingredient, row.unit);
 }
 
 export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalProps) {
@@ -35,7 +84,8 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         meal
             ? meal.ingredients.map((mi) => ({
                 ingredient: mi.ingredient,
-                weightG: String(mi.weightG),
+                amount: String(mi.weightG),
+                unit: 'g',
             }))
             : []
     );
@@ -58,6 +108,15 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
             try {
                 const res = await axiosClient.get<Ingredient[]>('/ingredients');
                 setAvailableIngredients(res.data);
+
+                // Uzupełnia wagi miar dla składników już zapisanych w edytowanym posiłku
+                const byId = new Map(res.data.map((ing) => [ing.id, ing]));
+                setSelectedIngredients((prev) =>
+                    prev.map((row) => {
+                        const fresh = byId.get(row.ingredient.id);
+                        return fresh ? { ...row, ingredient: fresh } : row;
+                    })
+                );
             } catch {
                 setError(t('ingredients.loadError'));
             } finally {
@@ -69,6 +128,19 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
 
     const getIngredientName = (ing: Ingredient) =>
         isEn && ing.nameEn ? ing.nameEn : ing.name;
+
+    const getUnitLabel = (unit: IngredientUnit) => {
+        switch (unit) {
+            case 'package':
+                return t('ingredients.unitPackage');
+            case 'serving':
+                return t('ingredients.unitServing');
+            case 'piece':
+                return t('ingredients.unitPiece');
+            default:
+                return t('ingredients.unitG');
+        }
+    };
 
     const filteredAvailable = useMemo(() => {
         const selectedIds = new Set(selectedIngredients.map((row) => row.ingredient.id));
@@ -90,15 +162,44 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
     }, [availableIngredients, selectedIngredients, ingredientSearch, isEn]);
 
     const handleAddIngredient = (ingredient: Ingredient) => {
-        setSelectedIngredients((prev) => [...prev, { ingredient, weightG: '100' }]);
+        const { unit, amount } = getDefaultUnitAndAmount(ingredient);
+        setSelectedIngredients((prev) => [...prev, { ingredient, amount, unit }]);
         setIngredientSearch('');
     };
 
-    const handleWeightChange = (ingredientId: string, weightG: string) => {
+    const handleAmountChange = (ingredientId: string, amount: string) => {
         setSelectedIngredients((prev) =>
             prev.map((row) =>
-                row.ingredient.id === ingredientId ? { ...row, weightG } : row
+                row.ingredient.id === ingredientId ? { ...row, amount } : row
             )
+        );
+    };
+
+    const handleUnitChange = (ingredientId: string, newUnit: IngredientUnit) => {
+        setSelectedIngredients((prev) =>
+            prev.map((row) => {
+                if (row.ingredient.id !== ingredientId) return row;
+                const currentGrams = rowToWeightG(row);
+                const newUnitG = getUnitWeightG(row.ingredient, newUnit);
+
+                if (currentGrams > 0) {
+                    const converted =
+                        newUnit === 'g'
+                            ? Math.round(currentGrams * 10) / 10
+                            : Math.round((currentGrams / newUnitG) * 100) / 100;
+                    return {
+                        ...row,
+                        unit: newUnit,
+                        amount: converted > 0 ? String(converted) : '1',
+                    };
+                }
+
+                return {
+                    ...row,
+                    unit: newUnit,
+                    amount: newUnit === 'g' ? '100' : '1',
+                };
+            })
         );
     };
 
@@ -114,8 +215,8 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
     const totals = useMemo(() => {
         return selectedIngredients.reduce(
             (acc, row) => {
-                const weight = Number(row.weightG);
-                if (!Number.isFinite(weight) || weight <= 0) return acc;
+                const weight = rowToWeightG(row);
+                if (weight <= 0) return acc;
                 const factor = weight / 100;
                 acc.calories += (row.ingredient.calories100g ?? 0) * factor;
                 acc.protein += (row.ingredient.protein100g ?? 0) * factor;
@@ -147,7 +248,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
 
         const parsedIngredients: MealIngredientRequest[] = [];
         for (const row of selectedIngredients) {
-            const w = Number(row.weightG);
+            const w = Math.round(rowToWeightG(row) * 100) / 100;
             if (!Number.isFinite(w) || w <= 0) {
                 setError(t('meals.weightInvalid'));
                 return;
@@ -207,7 +308,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                         type="button"
                         onClick={onClose}
                         aria-label={t('common.cancel')}
-                        className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2"
+                        className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2 cursor-pointer"
                     >
                         ×
                     </button>
@@ -312,6 +413,11 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
                                 {selectedIngredients.map((row) => {
                                     const isLeading = leadingIngredientId === row.ingredient.id;
+                                    const availableUnits = getAvailableUnits(row.ingredient);
+                                    const weightG = rowToWeightG(row);
+                                    const kcal =
+                                        ((row.ingredient.calories100g ?? 0) * weightG) / 100;
+
                                     return (
                                         <div
                                             key={row.ingredient.id}
@@ -327,12 +433,8 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                                     )}
                                                 </span>
                                                 <span className="text-xs text-gray-500">
-                                                    {formatNumber(
-                                                        ((row.ingredient.calories100g ?? 0) *
-                                                            (Number(row.weightG) || 0)) /
-                                                        100
-                                                    )}{' '}
-                                                    kcal
+                                                    {row.unit !== 'g' && `${formatNumber(weightG)} g · `}
+                                                    {formatNumber(kcal)} kcal
                                                 </span>
                                             </div>
 
@@ -340,11 +442,11 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                                 <div className="flex items-center gap-1">
                                                     <input
                                                         type="number"
-                                                        min={1}
+                                                        min="0.01"
                                                         step="any"
-                                                        value={row.weightG}
+                                                        value={row.amount}
                                                         onChange={(e) =>
-                                                            handleWeightChange(
+                                                            handleAmountChange(
                                                                 row.ingredient.id,
                                                                 e.target.value
                                                             )
@@ -352,7 +454,33 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                                         className="w-20 border border-gray-300 p-1 rounded text-sm text-right focus:outline-none focus:border-emerald-500"
                                                         required
                                                     />
-                                                    <span className="text-xs text-gray-500">g</span>
+                                                    {availableUnits.length > 1 ? (
+                                                        <select
+                                                            value={row.unit}
+                                                            onChange={(e) =>
+                                                                handleUnitChange(
+                                                                    row.ingredient.id,
+                                                                    e.target.value as IngredientUnit
+                                                                )
+                                                            }
+                                                            className="border border-gray-300 bg-white p-1 rounded text-xs text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                                                        >
+                                                            {availableUnits.map((opt) => (
+                                                                <option
+                                                                    key={opt.unit}
+                                                                    value={opt.unit}
+                                                                >
+                                                                    {opt.unit === 'g'
+                                                                        ? getUnitLabel('g')
+                                                                        : `${getUnitLabel(opt.unit)} (${formatNumber(opt.weightG)}g)`}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    ) : (
+                                                        <span className="text-xs text-gray-500 px-1">
+                                                            {getUnitLabel('g')}
+                                                        </span>
+                                                    )}
                                                 </div>
 
                                                 <button
@@ -363,7 +491,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                                         )
                                                     }
                                                     title={t('meals.leadingHint')}
-                                                    className={`text-xs px-2 py-1 rounded border transition ${
+                                                    className={`text-xs px-2 py-1 rounded border transition cursor-pointer ${
                                                         isLeading
                                                             ? 'bg-amber-100 border-amber-400 text-amber-800 font-semibold'
                                                             : 'bg-white border-gray-300 text-gray-600 hover:border-amber-400'
@@ -377,7 +505,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                                     onClick={() =>
                                                         handleRemoveIngredient(row.ingredient.id)
                                                     }
-                                                    className="text-xs text-red-600 hover:underline px-1"
+                                                    className="text-xs text-red-600 hover:underline px-1 cursor-pointer"
                                                 >
                                                     {t('meals.removeIngredient')}
                                                 </button>
@@ -433,14 +561,14 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                         <button
                             type="button"
                             onClick={onClose}
-                            className="bg-gray-200 text-gray-700 text-sm font-semibold px-4 py-2 rounded hover:bg-gray-300 transition"
+                            className="bg-gray-200 text-gray-700 text-sm font-semibold px-4 py-2 rounded hover:bg-gray-300 transition cursor-pointer"
                         >
                             {t('common.cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={saving}
-                            className="bg-emerald-600 text-white text-sm font-bold px-5 py-2 rounded hover:bg-emerald-700 transition disabled:opacity-60"
+                            className="bg-emerald-600 text-white text-sm font-bold px-5 py-2 rounded hover:bg-emerald-700 transition disabled:opacity-60 cursor-pointer"
                         >
                             {saving ? t('common.saving') : t('common.save')}
                         </button>

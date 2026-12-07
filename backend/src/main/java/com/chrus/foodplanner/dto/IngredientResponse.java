@@ -8,8 +8,8 @@ import java.util.UUID;
 
 /**
  * Data Transfer Object (DTO) representing the response payload for a food ingredient.
- * Contains nutritional values per 100 grams and includes metadata such as the unique ID
- * and verification status for community quality control.
+ * Contains nutritional values per 100 grams, optional weight conversions, and metadata
+ * such as the unique ID and verification status for community quality control.
  */
 @Getter
 @Builder
@@ -29,5 +29,8 @@ public class IngredientResponse {
     private Double vitaminD100g;
     private Double vitaminE100g;
     private Double vitaminB12100g;
+    private Double packageWeightG;
+    private Double servingWeightG;
+    private Double pieceWeightG;
     private boolean verified;
 }

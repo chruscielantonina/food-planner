@@ -34,6 +34,14 @@ function parseOptionalNumber(value: string): number | null | 'INVALID' {
     return parsed;
 }
 
+function parseOptionalPositiveNumber(value: string): number | null | 'INVALID' {
+    const trimmed = value.trim().replace(',', '.');
+    if (trimmed === '') return null;
+    const parsed = Number(trimmed);
+    if (Number.isNaN(parsed) || parsed <= 0) return 'INVALID';
+    return parsed;
+}
+
 export default function IngredientFormModal({
                                                 ingredient,
                                                 onClose,
@@ -63,6 +71,16 @@ export default function IngredientFormModal({
     const [fats100g, setFats100g] = useState(toInputValue(ingredient?.fats100g));
     const [carbs100g, setCarbs100g] = useState(toInputValue(ingredient?.carbs100g));
 
+    const [packageWeightG, setPackageWeightG] = useState(
+        toInputValue(ingredient?.packageWeightG)
+    );
+    const [servingWeightG, setServingWeightG] = useState(
+        toInputValue(ingredient?.servingWeightG)
+    );
+    const [pieceWeightG, setPieceWeightG] = useState(
+        toInputValue(ingredient?.pieceWeightG)
+    );
+
     const [showVitamins, setShowVitamins] = useState(hasInitialVitamins);
     const [vitaminA100g, setVitaminA100g] = useState(toInputValue(ingredient?.vitaminA100g));
     const [vitaminC100g, setVitaminC100g] = useState(toInputValue(ingredient?.vitaminC100g));
@@ -89,6 +107,15 @@ export default function IngredientFormModal({
 
         if (calories === null || protein === null || fats === null || carbs === null) {
             setError(t('ingredients.errorNegativeValues'));
+            return;
+        }
+
+        const pkgWeight = parseOptionalPositiveNumber(packageWeightG);
+        const srvWeight = parseOptionalPositiveNumber(servingWeightG);
+        const pcWeight = parseOptionalPositiveNumber(pieceWeightG);
+
+        if (pkgWeight === 'INVALID' || srvWeight === 'INVALID' || pcWeight === 'INVALID') {
+            setError(t('ingredients.errorPositiveWeight'));
             return;
         }
 
@@ -123,6 +150,9 @@ export default function IngredientFormModal({
             vitaminD100g: vitD,
             vitaminE100g: vitE,
             vitaminB12100g: vitB12,
+            packageWeightG: pkgWeight,
+            servingWeightG: srvWeight,
+            pieceWeightG: pcWeight,
         };
 
         setSaving(true);
@@ -161,7 +191,7 @@ export default function IngredientFormModal({
                         type="button"
                         onClick={onClose}
                         aria-label={t('common.cancel')}
-                        className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2"
+                        className="text-gray-400 hover:text-gray-700 text-xl leading-none px-2 cursor-pointer"
                     >
                         ×
                     </button>
@@ -240,7 +270,7 @@ export default function IngredientFormModal({
                                 <input
                                     type="number"
                                     min="0"
-                                    step="0.1"
+                                    step="any"
                                     value={calories100g}
                                     onChange={(e) => setCalories100g(e.target.value)}
                                     placeholder="0"
@@ -254,7 +284,7 @@ export default function IngredientFormModal({
                                 <input
                                     type="number"
                                     min="0"
-                                    step="0.1"
+                                    step="any"
                                     value={protein100g}
                                     onChange={(e) => setProtein100g(e.target.value)}
                                     placeholder="0"
@@ -268,7 +298,7 @@ export default function IngredientFormModal({
                                 <input
                                     type="number"
                                     min="0"
-                                    step="0.1"
+                                    step="any"
                                     value={fats100g}
                                     onChange={(e) => setFats100g(e.target.value)}
                                     placeholder="0"
@@ -282,7 +312,7 @@ export default function IngredientFormModal({
                                 <input
                                     type="number"
                                     min="0"
-                                    step="0.1"
+                                    step="any"
                                     value={carbs100g}
                                     onChange={(e) => setCarbs100g(e.target.value)}
                                     placeholder="0"
@@ -293,10 +323,63 @@ export default function IngredientFormModal({
                     </div>
 
                     <div className="border-t border-gray-100 pt-3">
+                        <span className="block text-xs font-bold text-gray-600 mb-1">
+                            {t('ingredients.weightsSection')}
+                        </span>
+                        <p className="text-xs text-gray-400 mb-2.5">
+                            {t('ingredients.weightsHint')}
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <label className="block">
+                                <span className="block text-xs text-gray-500 mb-1">
+                                    {t('ingredients.packageWeight')} (g)
+                                </span>
+                                <input
+                                    type="number"
+                                    min="0.01"
+                                    step="any"
+                                    value={packageWeightG}
+                                    onChange={(e) => setPackageWeightG(e.target.value)}
+                                    placeholder="np. 150"
+                                    className={INPUT_CLASS}
+                                />
+                            </label>
+                            <label className="block">
+                                <span className="block text-xs text-gray-500 mb-1">
+                                    {t('ingredients.servingWeight')} (g)
+                                </span>
+                                <input
+                                    type="number"
+                                    min="0.01"
+                                    step="any"
+                                    value={servingWeightG}
+                                    onChange={(e) => setServingWeightG(e.target.value)}
+                                    placeholder="np. 50"
+                                    className={INPUT_CLASS}
+                                />
+                            </label>
+                            <label className="block">
+                                <span className="block text-xs text-gray-500 mb-1">
+                                    {t('ingredients.pieceWeight')} (g)
+                                </span>
+                                <input
+                                    type="number"
+                                    min="0.01"
+                                    step="any"
+                                    value={pieceWeightG}
+                                    onChange={(e) => setPieceWeightG(e.target.value)}
+                                    placeholder="np. 60"
+                                    className={INPUT_CLASS}
+                                />
+                            </label>
+                        </div>
+                    </div>
+
+                    <div className="border-t border-gray-100 pt-3">
                         <button
                             type="button"
                             onClick={() => setShowVitamins((prev) => !prev)}
-                            className="text-xs font-semibold text-emerald-700 hover:underline"
+                            className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
                         >
                             {showVitamins
                                 ? t('ingredients.hideVitamins')
@@ -312,7 +395,7 @@ export default function IngredientFormModal({
                                     <input
                                         type="number"
                                         min="0"
-                                        step="0.1"
+                                        step="any"
                                         value={vitaminA100g}
                                         onChange={(e) => setVitaminA100g(e.target.value)}
                                         className={INPUT_CLASS}
@@ -325,7 +408,7 @@ export default function IngredientFormModal({
                                     <input
                                         type="number"
                                         min="0"
-                                        step="0.1"
+                                        step="any"
                                         value={vitaminC100g}
                                         onChange={(e) => setVitaminC100g(e.target.value)}
                                         className={INPUT_CLASS}
@@ -338,7 +421,7 @@ export default function IngredientFormModal({
                                     <input
                                         type="number"
                                         min="0"
-                                        step="0.1"
+                                        step="any"
                                         value={vitaminD100g}
                                         onChange={(e) => setVitaminD100g(e.target.value)}
                                         className={INPUT_CLASS}
@@ -351,7 +434,7 @@ export default function IngredientFormModal({
                                     <input
                                         type="number"
                                         min="0"
-                                        step="0.1"
+                                        step="any"
                                         value={vitaminE100g}
                                         onChange={(e) => setVitaminE100g(e.target.value)}
                                         className={INPUT_CLASS}
@@ -364,7 +447,7 @@ export default function IngredientFormModal({
                                     <input
                                         type="number"
                                         min="0"
-                                        step="0.1"
+                                        step="any"
                                         value={vitaminB12100g}
                                         onChange={(e) => setVitaminB12100g(e.target.value)}
                                         className={INPUT_CLASS}
@@ -380,14 +463,14 @@ export default function IngredientFormModal({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition"
+                            className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition cursor-pointer"
                         >
                             {t('common.cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={saving}
-                            className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-60"
+                            className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-60 cursor-pointer"
                         >
                             {saving ? t('ingredients.saving') : t('common.save')}
                         </button>

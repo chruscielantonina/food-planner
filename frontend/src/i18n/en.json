@@ -367,7 +367,17 @@
     "hideError": "Failed to delete ingredient.",
     "hideForbidden": "You can only delete ingredients that you created.",
     "barcodeLabel": "Barcode",
-    "noDetails": "No additional details."
+    "noDetails": "No additional details.",
+    "weightsSection": "Weights & portions (optional)",
+    "weightsHint": "Makes it easier to log by package, serving, or piece.",
+    "packageWeight": "Package has",
+    "servingWeight": "Serving has",
+    "pieceWeight": "Piece has",
+    "errorPositiveWeight": "Unit weights must be greater than zero.",
+    "unitG": "g",
+    "unitPackage": "pkg",
+    "unitServing": "serving",
+    "unitPiece": "pc"
   },
   "meals": {
     "title": "Meals database",

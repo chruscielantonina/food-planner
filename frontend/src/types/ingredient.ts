@@ -13,6 +13,9 @@ export interface Ingredient {
     vitaminD100g: number | null;
     vitaminE100g: number | null;
     vitaminB12100g: number | null;
+    packageWeightG: number | null;
+    servingWeightG: number | null;
+    pieceWeightG: number | null;
     verified: boolean;
 }
 
@@ -30,4 +33,7 @@ export interface IngredientPayload {
     vitaminD100g: number | null;
     vitaminE100g: number | null;
     vitaminB12100g: number | null;
+    packageWeightG: number | null;
+    servingWeightG: number | null;
+    pieceWeightG: number | null;
 }

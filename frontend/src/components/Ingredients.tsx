@@ -84,6 +84,9 @@ export default function Ingredients() {
                 ? prev.map((item) => (item.id === saved.id ? saved : item))
                 : [...prev, saved]
         );
+        if (selectedIngredient?.id === saved.id) {
+            setSelectedIngredient(saved);
+        }
     };
 
     const handleHide = async (id: string) => {
@@ -118,6 +121,28 @@ export default function Ingredients() {
             setError(t('ingredients.verifyError'));
         }
     };
+
+    const selectedWeights: { label: string; value: string }[] = [];
+    if (selectedIngredient) {
+        if (selectedIngredient.packageWeightG != null) {
+            selectedWeights.push({
+                label: t('ingredients.packageWeight'),
+                value: `${formatNumber(selectedIngredient.packageWeightG)} g`,
+            });
+        }
+        if (selectedIngredient.servingWeightG != null) {
+            selectedWeights.push({
+                label: t('ingredients.servingWeight'),
+                value: `${formatNumber(selectedIngredient.servingWeightG)} g`,
+            });
+        }
+        if (selectedIngredient.pieceWeightG != null) {
+            selectedWeights.push({
+                label: t('ingredients.pieceWeight'),
+                value: `${formatNumber(selectedIngredient.pieceWeightG)} g`,
+            });
+        }
+    }
 
     const selectedVitamins: { label: string; value: string }[] = [];
     if (selectedIngredient) {
@@ -366,7 +391,10 @@ export default function Ingredients() {
                                 </div>
                             </div>
 
-                            {selectedIngredient.brand || selectedIngredient.barcode || selectedVitamins.length > 0 ? (
+                            {selectedIngredient.brand ||
+                            selectedIngredient.barcode ||
+                            selectedWeights.length > 0 ||
+                            selectedVitamins.length > 0 ? (
                                 <div className="border-t border-gray-100 pt-4 flex flex-col gap-4">
                                     {selectedIngredient.brand && (
                                         <div className="flex items-center justify-between text-sm">
@@ -387,6 +415,29 @@ export default function Ingredients() {
                                             <span className="font-mono text-gray-800">
                                                 {selectedIngredient.barcode}
                                             </span>
+                                        </div>
+                                    )}
+
+                                    {selectedWeights.length > 0 && (
+                                        <div>
+                                            <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                                                {t('ingredients.weightsSection')}
+                                            </div>
+                                            <div className="flex flex-col divide-y divide-gray-100 border border-gray-200 rounded-lg">
+                                                {selectedWeights.map((w) => (
+                                                    <div
+                                                        key={w.label}
+                                                        className="px-3.5 py-2.5 flex items-center justify-between text-sm"
+                                                    >
+                                                        <span className="text-gray-600">
+                                                            {w.label}
+                                                        </span>
+                                                        <span className="font-medium text-gray-800">
+                                                            {w.value}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
                                     )}
 

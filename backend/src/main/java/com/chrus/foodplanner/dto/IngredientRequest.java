@@ -1,55 +1,53 @@
 package com.chrus.foodplanner.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.Data;
 
-/**
- * Data Transfer Object (DTO) representing the request payload for creating or updating a food ingredient.
- * Encapsulates nutritional values per 100 grams and enforces validation rules to ensure
- * that macronutrients and vitamins cannot be negative.
- */
-@Getter
-@Setter
+@Data
 public class IngredientRequest {
-
     private String barcode;
 
     @NotBlank(message = "Name is required")
     private String name;
 
-    @Size(max = 100, message = "English name must be at most 100 characters")
     private String nameEn;
-
-    @Size(max = 100, message = "Brand must be at most 100 characters")
     private String brand;
 
-    @PositiveOrZero(message = "Calories must be zero or positive")
+    @PositiveOrZero(message = "Calories cannot be negative")
     private Double calories100g;
 
-    @PositiveOrZero(message = "Protein must be zero or positive")
+    @PositiveOrZero(message = "Protein cannot be negative")
     private Double protein100g;
 
-    @PositiveOrZero(message = "Fats must be zero or positive")
+    @PositiveOrZero(message = "Fats cannot be negative")
     private Double fats100g;
 
-    @PositiveOrZero(message = "Carbs must be zero or positive")
+    @PositiveOrZero(message = "Carbs cannot be negative")
     private Double carbs100g;
 
-    @PositiveOrZero
+    @PositiveOrZero(message = "Vitamin A cannot be negative")
     private Double vitaminA100g;
 
-    @PositiveOrZero
+    @PositiveOrZero(message = "Vitamin C cannot be negative")
     private Double vitaminC100g;
 
-    @PositiveOrZero
+    @PositiveOrZero(message = "Vitamin D cannot be negative")
     private Double vitaminD100g;
 
-    @PositiveOrZero
+    @PositiveOrZero(message = "Vitamin E cannot be negative")
     private Double vitaminE100g;
 
-    @PositiveOrZero
+    @PositiveOrZero(message = "Vitamin B12 cannot be negative")
     private Double vitaminB12100g;
+
+    @Positive(message = "Package weight must be positive")
+    private Double packageWeightG;
+
+    @Positive(message = "Serving weight must be positive")
+    private Double servingWeightG;
+
+    @Positive(message = "Piece weight must be positive")
+    private Double pieceWeightG;
 }
