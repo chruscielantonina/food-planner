@@ -25,9 +25,14 @@ export default function Layout() {
                                 {isAdmin ? t('nav.admin') : t('nav.diary')}
                             </Link>
                             {!isAdmin && (
-                                <Link to="/pantry" className="hover:text-emerald-200 transition">
-                                    {t('nav.pantry')}
-                                </Link>
+                                <>
+                                    <Link to="/calendar" className="hover:text-emerald-200 transition">
+                                        {t('nav.calendar')}
+                                    </Link>
+                                    <Link to="/pantry" className="hover:text-emerald-200 transition">
+                                        {t('nav.pantry')}
+                                    </Link>
+                                </>
                             )}
                             <Link to="/meals" className="hover:text-emerald-200 transition">
                                 {t('nav.meals')}
