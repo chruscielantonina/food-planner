@@ -128,7 +128,13 @@
     "carbs": "Węgle",
     "completeProfileTitle": "Uzupełnij profil, żeby zobaczyć swoje cele",
     "eatenToday": "Zjedzono dziś:",
-    "completeProfile": "Uzupełnij profil"
+    "completeProfile": "Uzupełnij profil",
+    "loadError": "Nie udało się pobrać wpisów dziennika.",
+    "saveError": "Nie udało się zapisać zmiany w dzienniku.",
+    "plannedHint": "Masz {{count}} posiłków zaplanowanych na ten dzień w kalendarzu. Przenieś je do dziennika, gdy je zjesz.",
+    "markAllPlanned": "Przenieś wszystkie",
+    "plannedBadge": "Zaplanowane",
+    "backToPlanned": "Cofnij do kalendarza"
   },
   "gender": {
     "FEMALE": "Kobieta",
@@ -504,11 +510,6 @@
     "loadError": "Nie udało się pobrać harmonogramu posiłków.",
     "deleteError": "Nie udało się usunąć zaplanowanego posiłku.",
     "invalidServings": "Liczba porcji lub ilość musi być większa od zera.",
-    "inDiaryBadge": "Przeniesiono do dziennika",
-    "transferDayHint": "Przenieś niezjedzone posiłki tego dnia do dziennika",
-    "transferredItem": "Dodano „{{name}}” do dziennika.",
-    "transferredDay": "Przeniesiono {{count}} posiłków do dziennika.",
-    "transferError": "Nie udało się przenieść do dziennika.",
     "generate": {
       "button": "Generuj plan",
       "title": "Generuj plan posiłków",
@@ -541,7 +542,15 @@
         "OWN": "Tylko moje",
         "FAVORITES": "Tylko ulubione",
         "OWN_AND_FAVORITES": "Moje i ulubione"
-      }
+      },
+      "sourceHints": {
+        "ALL": "Moje, publiczne i ulubione posiłki.",
+        "OWN": "Tylko posiłki, które sam(a) dodałeś/aś.",
+        "FAVORITES": "Posiłki oznaczone ♥ w Bazie posiłków.",
+        "OWN_AND_FAVORITES": "Moje posiłki oraz ulubione od innych."
+      },
+      "noFavoritesHint": "Nie masz jeszcze ulubionych. Oznacz posiłki ♥ w Bazie posiłków, żeby generować tylko z nich.",
+      "smallPoolHint": "W tym źródle jest tylko {{count}} posiłków, plan może się powtarzać."
     },
     "draft": {
       "badge": "Podgląd",
@@ -555,7 +564,10 @@
       "dayApproved": "Zapisano plan na dzień {{date}}.",
       "allApproved": "Zapisano cały wygenerowany plan w kalendarzu.",
       "approveError": "Nie udało się zapisać planu.",
-      "nothingToFill": "Wszystkie sloty w wybranym zakresie są już zajęte."
+      "nothingToFill": "Wszystkie sloty w wybranym zakresie są już zajęte.",
+      "sourceUsed": "Źródło posiłków",
+      "moreWarnings": "Pokaż jeszcze {{count}} ostrzeżeń",
+      "hideWarnings": "Zwiń ostrzeżenia"
     },
     "slot": {
       "addTitle": "Zaplanuj posiłek",
@@ -605,6 +617,32 @@
       "exceedsTotal": "Suma zaplanowanych porcji przekracza łączną liczbę porcji.",
       "createError": "Nie udało się utworzyć partii.",
       "deleteError": "Nie udało się usunąć partii."
+    },
+    "eaten": {
+      "mark": "Przenieś do dziennika",
+      "undo": "Cofnij z dziennika",
+      "badge": "W dzienniku",
+      "markDay": "Przenieś dzień do dziennika",
+      "markDayHint": "Przenieś wszystkie posiłki tego dnia do dziennika",
+      "dayMarked": "Przeniesiono {{count}} posiłków do dziennika.",
+      "error": "Nie udało się przenieść posiłku do dziennika.",
+      "eatenShort": "W dzienniku:",
+      "remainingShort": "Pozostało:"
+    },
+    "backend": {
+      "noMealsForSource": "Brak posiłków w wybranym źródle. Wybierz inne źródło albo dodaj posiłki (lub ulubione) w Bazie posiłków.",
+      "noMealsAvailable": "Brak dostępnych posiłków. Dodaj posiłki w Bazie posiłków.",
+      "allExcluded": "Po zastosowaniu Twoich wykluczeń dietetycznych nie został żaden posiłek z wybranego źródła.",
+      "rangeTooLong": "Plan można wygenerować maksymalnie na {{days}} dni."
+    },
+    "warnings": {
+      "tolerance": "{{date}}: nie znaleziono zestawu mieszczącego się w tolerancji kalorii, wybrano najbliższy.",
+      "leadingRepeated": "{{date}}: za mało posiłków z różnymi wiodącymi składnikami, jeden się powtarza.",
+      "mealRepeated": "{{date}}: za mało różnych posiłków na wszystkie pory, jeden posiłek się powtarza.",
+      "noTagMatch": "{{slot}}: brak posiłków otagowanych dla tej pory, użyto wszystkich pasujących.",
+      "noAlternatives": "{{slot}}: brak nowych propozycji, pokazano wszystkie pasujące posiłki.",
+      "sharedLeading": "Wszystkie propozycje mają wiodący składnik użyty już tego dnia.",
+      "noProfile": "Brak profilu dietetycznego, przyjęto domyślne 2000 kcal."
     }
   }
 }

@@ -1,7 +1,16 @@
-import { useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import axios from 'axios';
 import axiosClient from '../api/axiosClient';
+import { getBackendErrorMessage } from '../api/errors';
+import { AuthContext } from '../context/AuthContext';
+import type { Meal } from '../types/meal';
+import {
+    MEAL_SOURCES,
+    countMealsBySource,
+    loadPreferredMealSource,
+    savePreferredMealSource,
+    translateBackendMessage,
+} from '../utils/mealSource';
 import type { MealType } from '../types/diary';
 import type {
     GeneratedPlanResponse,
@@ -16,8 +25,6 @@ const ALL_MEAL_TYPES: MealType[] = [
     'SNACK',
     'DINNER',
 ];
-
-const MEAL_SOURCES: MealSource[] = ['ALL', 'OWN', 'FAVORITES', 'OWN_AND_FAVORITES'];
 
 export interface GenerationOptionsSnapshot {
     mealTypes: MealType[];
@@ -61,13 +68,16 @@ export default function GeneratePlanModal({
                                               onGenerated,
                                           }: GeneratePlanModalProps) {
     const { t } = useTranslation();
+    const authContext = useContext(AuthContext);
+    const currentUserId = authContext?.user?.id;
 
     const [dateFrom, setDateFrom] = useState(initialDate);
     const [dateTo, setDateTo] = useState(addDaysToKey(initialDate, 6));
     const [selectedMealTypes, setSelectedMealTypes] = useState<MealType[]>(
         defaultMealTypes.length > 0 ? defaultMealTypes : ['BREAKFAST', 'LUNCH', 'DINNER']
     );
-    const [mealSource, setMealSource] = useState<MealSource>('ALL');
+    const [mealSource, setMealSource] = useState<MealSource>(loadPreferredMealSource);
+    const [sourceCounts, setSourceCounts] = useState<Record<MealSource, number> | null>(null);
     const [overwriteExisting, setOverwriteExisting] = useState(false);
     const [prioritizePantry, setPrioritizePantry] = useState(true);
     const [autoScaleServings, setAutoScaleServings] = useState(true);
@@ -76,6 +86,27 @@ export default function GeneratePlanModal({
 
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState('');
+
+    // Number of meals in the pool for each source (UC-5.2), so the user sees right away
+    // e.g. that favourites are empty, before the backend rejects the generation.
+    useEffect(() => {
+        let cancelled = false;
+        axiosClient
+            .get<Meal[]>('/meals')
+            .then((res) => {
+                if (cancelled) return;
+                const counts = countMealsBySource(res.data, currentUserId);
+                setSourceCounts(counts);
+                // the remembered source may have become empty in the meantime (e.g. removed favourites)
+                setMealSource((prev) => (counts[prev] === 0 ? 'ALL' : prev));
+            })
+            .catch(() => {
+                if (!cancelled) setSourceCounts(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [currentUserId]);
 
     const applyPreset = (daysCount: number) => {
         setDateTo(addDaysToKey(dateFrom, daysCount - 1));
@@ -98,6 +129,11 @@ export default function GeneratePlanModal({
 
         if (selectedMealTypes.length === 0) {
             setError(t('calendar.generate.selectMealTypes'));
+            return;
+        }
+
+        if (sourceCounts && sourceCounts[mealSource] === 0) {
+            setError(t('calendar.backend.noMealsForSource'));
             return;
         }
 
@@ -128,6 +164,7 @@ export default function GeneratePlanModal({
         };
 
         setGenerating(true);
+        savePreferredMealSource(mealSource);
         try {
             const response = await axiosClient.post<GeneratedPlanResponse>(
                 '/recommendations/generate-plan',
@@ -143,8 +180,9 @@ export default function GeneratePlanModal({
                 overwriteExisting,
             });
         } catch (err) {
-            if (axios.isAxiosError(err) && err.response?.data?.message) {
-                setError(String(err.response.data.message));
+            const backendMsg = getBackendErrorMessage(err);
+            if (backendMsg) {
+                setError(translateBackendMessage(backendMsg, t));
             } else {
                 setError(t('calendar.generate.error'));
             }
@@ -186,7 +224,7 @@ export default function GeneratePlanModal({
                         </p>
                     )}
 
-                    {/* Zakres dat */}
+                    {/* Date range */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.rangeLabel')}
@@ -249,7 +287,7 @@ export default function GeneratePlanModal({
                         </div>
                     </div>
 
-                    {/* Źródło posiłków */}
+                    {/* Meal source */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.mealSourceLabel')}
@@ -257,25 +295,56 @@ export default function GeneratePlanModal({
                         <div className="grid grid-cols-2 gap-2">
                             {MEAL_SOURCES.map((src) => {
                                 const active = mealSource === src;
+                                const count = sourceCounts?.[src];
+                                const empty = count === 0;
                                 return (
                                     <button
                                         key={src}
                                         type="button"
+                                        disabled={empty}
                                         onClick={() => setMealSource(src)}
-                                        className={`px-3 py-2 rounded-lg border text-xs font-semibold text-left transition cursor-pointer ${
-                                            active
-                                                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                                                : 'border-gray-200 text-gray-600 hover:border-emerald-400'
+                                        className={`px-3 py-2 rounded-lg border text-xs text-left transition ${
+                                            empty
+                                                ? 'border-gray-100 bg-gray-50 text-gray-400 cursor-not-allowed'
+                                                : active
+                                                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 cursor-pointer'
+                                                    : 'border-gray-200 text-gray-600 hover:border-emerald-400 cursor-pointer'
                                         }`}
                                     >
-                                        {t(`calendar.generate.sources.${src}`)}
+                                        <div className="flex items-center justify-between gap-2 font-semibold">
+                                            <span>{t(`calendar.generate.sources.${src}`)}</span>
+                                            {count !== undefined && (
+                                                <span
+                                                    className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                                        active
+                                                            ? 'bg-emerald-100 text-emerald-800'
+                                                            : 'bg-gray-100 text-gray-500'
+                                                    }`}
+                                                >
+                                                    {count}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="text-[11px] text-gray-500 mt-0.5 font-normal">
+                                            {t(`calendar.generate.sourceHints.${src}`)}
+                                        </div>
                                     </button>
                                 );
                             })}
                         </div>
+                        {sourceCounts && sourceCounts.FAVORITES === 0 && (
+                            <p className="text-[11px] text-gray-500">
+                                {t('calendar.generate.noFavoritesHint')}
+                            </p>
+                        )}
+                        {sourceCounts && sourceCounts[mealSource] > 0 && sourceCounts[mealSource] < 5 && (
+                            <p className="text-[11px] text-amber-700">
+                                ⚠ {t('calendar.generate.smallPoolHint', { count: sourceCounts[mealSource] })}
+                            </p>
+                        )}
                     </div>
 
-                    {/* Pory posiłków */}
+                    {/* Meal types */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.mealTypesLabel')}
@@ -301,7 +370,7 @@ export default function GeneratePlanModal({
                         </div>
                     </div>
 
-                    {/* Tryb wypełniania */}
+                    {/* Fill mode */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.fillModeLabel')}
@@ -338,7 +407,7 @@ export default function GeneratePlanModal({
                         </div>
                     </div>
 
-                    {/* Zero Waste i skalowanie */}
+                    {/* Zero Waste and scaling */}
                     <div className="flex flex-col gap-3 border-t border-gray-100 pt-3">
                         <label className="flex items-start gap-2.5 cursor-pointer">
                             <input

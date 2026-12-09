@@ -1,15 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import type { TFunction } from 'i18next';
 import axiosClient from '../api/axiosClient';
-import {
-    addDiaryEntry,
-    deleteDiaryEntry,
-    getDiaryEntries,
-    updateDiaryEntryQuantity,
-} from '../api/diaryStub';
 import AddEntryModal from './AddEntryModal';
 import ProfileOnboardingModal from './ProfileOnboardingModal';
 import type {
@@ -18,6 +12,45 @@ import type {
     MealType,
     UserExclusion,
 } from '../types/diary';
+import {
+    isScheduledMealEaten,
+    type DailyBalanceResponse,
+    type ScheduledMealResponse,
+} from '../types/calendar';
+
+/**
+ * A diary entry is a scheduled meal that was moved to the diary (isEaten = true).
+ * The diary and the calendar share the same data in the database.
+ */
+interface DiaryRow {
+    id: string;
+    mealType: MealType;
+    name: string;
+    quantity: number;
+    unit: string;
+    calories: number;
+    protein: number;
+    fat: number;
+    carbs: number;
+}
+
+function round1(val: number): number {
+    return Math.round(val * 10) / 10;
+}
+
+function toDiaryRow(item: ScheduledMealResponse): DiaryRow {
+    return {
+        id: item.id,
+        mealType: item.mealType,
+        name: item.name,
+        quantity: round1(item.servings),
+        unit: item.mealId ? 'portion' : item.unit || 'g',
+        calories: Math.round(item.calories),
+        protein: round1(item.protein),
+        fat: round1(item.fats),
+        carbs: round1(item.carbs),
+    };
+}
 
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
@@ -105,8 +138,30 @@ function formatDateHeading(date: Date, locale: string, t: TFunction): string {
     return formatted;
 }
 
-// Akceptuje zarówno stare 'porcja' (np. z diaryStub), jak i nowe 'portion'
+// The backend returns the unit 'porcja' for meals, the frontend uses 'portion'
 const isPortionUnit = (unit: string) => unit === 'porcja' || unit === 'portion';
+
+/**
+ * Loads the day's entries from the daily balance (UC-6.1). Without a dietetic profile the balance
+ * may be unavailable, so the plain day schedule is used instead. Returns null when both calls fail.
+ */
+async function fetchDayMeals(key: string): Promise<ScheduledMealResponse[] | null> {
+    try {
+        const res = await axiosClient.get<DailyBalanceResponse>('/analytics/daily-balance', {
+            params: { date: key },
+        });
+        return res.data.meals ?? [];
+    } catch {
+        try {
+            const res = await axiosClient.get<ScheduledMealResponse[]>('/schedule', {
+                params: { from: key, to: key },
+            });
+            return res.data;
+        } catch {
+            return null;
+        }
+    }
+}
 
 export default function Diary() {
     const { t, i18n } = useTranslation();
@@ -115,7 +170,9 @@ export default function Diary() {
     const unitLabel = (unit: string) => (isPortionUnit(unit) ? t('units.portion') : unit);
 
     const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
-    const [entries, setEntries] = useState<DiaryEntry[]>([]);
+    const [dayMeals, setDayMeals] = useState<ScheduledMealResponse[]>([]);
+    const [loadedDateKey, setLoadedDateKey] = useState<string | null>(null);
+    const [actionError, setActionError] = useState('');
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);
     const [profileLoaded, setProfileLoaded] = useState(false);
     const [showOnboarding, setShowOnboarding] = useState(false);
@@ -172,21 +229,60 @@ export default function Diary() {
         fetchUserContext();
     }, []);
 
+    const applyDay = useCallback(
+        (key: string, meals: ScheduledMealResponse[] | null) => {
+            setDayMeals(meals ?? []);
+            setActionError(meals ? '' : t('diary.loadError'));
+            setLoadedDateKey(key);
+        },
+        [t]
+    );
+
+    const loadDay = useCallback(
+        async (key: string) => applyDay(key, await fetchDayMeals(key)),
+        [applyDay]
+    );
+
     useEffect(() => {
-        const loadEntries = async () => {
-            const data = await getDiaryEntries(dateKey);
-            setEntries(data);
-            setEditingEntryId(null);
+        let cancelled = false;
+        fetchDayMeals(dateKey).then((meals) => {
+            if (!cancelled) applyDay(dateKey, meals);
+        });
+        return () => {
+            cancelled = true;
         };
-        loadEntries();
-    }, [dateKey]);
+    }, [dateKey, applyDay]);
+
+    const entriesLoading = loadedDateKey !== dateKey;
+
+    const entries = useMemo(
+        () => dayMeals.filter(isScheduledMealEaten).map(toDiaryRow),
+        [dayMeals]
+    );
+    const plannedNotEaten = useMemo(
+        () => dayMeals.filter((m) => !isScheduledMealEaten(m)),
+        [dayMeals]
+    );
+
+    const runAction = async (action: () => Promise<unknown>) => {
+        let failed = false;
+        try {
+            await action();
+        } catch {
+            failed = true;
+        }
+        await loadDay(dateKey);
+        if (failed) setActionError(t('diary.saveError'));
+    };
 
     const visibleMealTypes = useMemo(() => {
         if (profile?.preferredMealTypes && profile.preferredMealTypes.length > 0) {
-            return ALL_MEAL_TYPES.filter((type) => profile.preferredMealTypes.includes(type));
+            const used = new Set<MealType>(profile.preferredMealTypes);
+            for (const m of dayMeals) used.add(m.mealType);
+            return ALL_MEAL_TYPES.filter((type) => used.has(type));
         }
         return ALL_MEAL_TYPES;
-    }, [profile]);
+    }, [profile, dayMeals]);
 
     const totals = useMemo(() => {
         return entries.reduce(
@@ -219,17 +315,26 @@ export default function Diary() {
         }));
     };
 
+    // Adding from the diary creates a schedule entry that is already moved to the diary
     const handleAddEntry = async (entry: Omit<DiaryEntry, 'id'>) => {
-        const created = await addDiaryEntry(dateKey, entry);
-        setEntries((prev) => [...prev, created]);
+        setModalMealType(null);
         setCollapsedSections((prev) => ({
             ...prev,
             [entry.mealType]: false,
         }));
-        setModalMealType(null);
+        await runAction(async () => {
+            const created = await axiosClient.post<ScheduledMealResponse>('/schedule', {
+                mealId: entry.sourceType === 'MEAL' ? entry.sourceId : null,
+                ingredientId: entry.sourceType === 'INGREDIENT' ? entry.sourceId : null,
+                scheduledDate: dateKey,
+                mealType: entry.mealType,
+                servings: entry.quantity,
+            });
+            await axiosClient.patch(`/schedule/${created.data.id}`, { isEaten: true });
+        });
     };
 
-    const startEdit = (entry: DiaryEntry) => {
+    const startEdit = (entry: DiaryRow) => {
         setEditingEntryId(entry.id);
         setEditingQuantity(String(entry.quantity));
     };
@@ -237,15 +342,15 @@ export default function Diary() {
     const saveEdit = async (entryId: string) => {
         const qty = parseFloat(editingQuantity);
         if (Number.isNaN(qty) || qty <= 0) return;
-        const updated = await updateDiaryEntryQuantity(dateKey, entryId, qty);
-        setEntries(updated);
         setEditingEntryId(null);
+        await runAction(() => axiosClient.patch(`/schedule/${entryId}`, { servings: qty }));
     };
 
-    const handleDelete = async (entryId: string) => {
-        const updated = await deleteDiaryEntry(dateKey, entryId);
-        setEntries(updated);
-    };
+    const handleDelete = (entryId: string) =>
+        runAction(() => axiosClient.delete(`/schedule/${entryId}`));
+
+    const handleSetEaten = (entryId: string, eaten: boolean) =>
+        runAction(() => axiosClient.patch(`/schedule/${entryId}`, { isEaten: eaten }));
 
     const handleDateInputChange = (value: string) => {
         if (!value) return;
@@ -320,11 +425,39 @@ export default function Diary() {
                 </div>
             </div>
 
+            {actionError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl">
+                    {actionError}
+                </div>
+            )}
+
+            {!entriesLoading && entries.length === 0 && plannedNotEaten.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 text-amber-900 text-sm px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                    <span>{t('diary.plannedHint', { count: plannedNotEaten.length })}</span>
+                    <button
+                        type="button"
+                        onClick={() =>
+                            runAction(() =>
+                                Promise.all(
+                                    plannedNotEaten.map((m) =>
+                                        axiosClient.patch(`/schedule/${m.id}`, { isEaten: true })
+                                    )
+                                )
+                            )
+                        }
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
+                    >
+                        → {t('diary.markAllPlanned')}
+                    </button>
+                </div>
+            )}
+
             <div className="flex flex-col gap-3">
                 {visibleMealTypes.map((mealType) => {
                     const mealLabel = t(`mealTypes.${mealType}`);
                     const sectionEntries = entries.filter((e) => e.mealType === mealType);
-                    const hasEntries = sectionEntries.length > 0;
+                    const sectionPlanned = plannedNotEaten.filter((m) => m.mealType === mealType);
+                    const hasEntries = sectionEntries.length > 0 || sectionPlanned.length > 0;
                     const isCollapsed = Boolean(collapsedSections[mealType]);
                     const sectionTotals = sectionEntries.reduce(
                         (acc, e) => ({
@@ -486,6 +619,15 @@ export default function Diary() {
                                                 </button>
                                                 <button
                                                     type="button"
+                                                    onClick={() => handleSetEaten(entry.id, false)}
+                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition cursor-pointer text-sm leading-none"
+                                                    title={t('diary.backToPlanned')}
+                                                    aria-label={t('diary.backToPlanned')}
+                                                >
+                                                    ↺
+                                                </button>
+                                                <button
+                                                    type="button"
                                                     onClick={() => handleDelete(entry.id)}
                                                     className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
                                                     title={t('diary.deleteEntry')}
@@ -506,6 +648,32 @@ export default function Diary() {
                                                     </svg>
                                                 </button>
                                             </div>
+                                        </div>
+                                    ))}
+
+                                    {/* Planned in the calendar, not moved to the diary yet */}
+                                    {sectionPlanned.map((item) => (
+                                        <div
+                                            key={item.id}
+                                            className="flex items-center justify-between gap-3 py-3 opacity-70"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="text-sm font-medium text-gray-700 truncate">
+                                                    {item.name}
+                                                </div>
+                                                <div className="text-xs text-gray-500 mt-0.5">
+                                                    {t('diary.plannedBadge')} · {round1(item.servings)}{' '}
+                                                    {unitLabel(item.mealId ? 'portion' : item.unit || 'g')} ·{' '}
+                                                    {Math.round(item.calories)} kcal
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSetEaten(item.id, true)}
+                                                className="shrink-0 text-xs px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-600 hover:text-white transition cursor-pointer"
+                                            >
+                                                → {t('calendar.eaten.mark')}
+                                            </button>
                                         </div>
                                     ))}
                                 </div>

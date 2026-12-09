@@ -128,7 +128,13 @@
     "carbs": "Carbs",
     "completeProfileTitle": "Complete your profile to see your targets",
     "eatenToday": "Eaten today:",
-    "completeProfile": "Complete profile"
+    "completeProfile": "Complete profile",
+    "loadError": "Could not load diary entries.",
+    "saveError": "Could not save the diary change.",
+    "plannedHint": "You have {{count}} meals planned for this day in the calendar. Move them to the diary once eaten.",
+    "markAllPlanned": "Move all",
+    "plannedBadge": "Planned",
+    "backToPlanned": "Move back to calendar"
   },
   "gender": {
     "FEMALE": "Female",
@@ -504,11 +510,6 @@
     "loadError": "Failed to load meal schedule.",
     "deleteError": "Failed to remove scheduled meal.",
     "invalidServings": "Servings or amount must be greater than zero.",
-    "inDiaryBadge": "Transferred to diary",
-    "transferDayHint": "Transfer remaining meals of this day to diary",
-    "transferredItem": "Added \"{{name}}\" to diary.",
-    "transferredDay": "Transferred {{count}} meals to diary.",
-    "transferError": "Failed to transfer to diary.",
     "generate": {
       "button": "Generate plan",
       "title": "Generate meal plan",
@@ -541,7 +542,15 @@
         "OWN": "My meals only",
         "FAVORITES": "Favorites only",
         "OWN_AND_FAVORITES": "My meals & favorites"
-      }
+      },
+      "sourceHints": {
+        "ALL": "My, public and favourite meals.",
+        "OWN": "Only meals you created.",
+        "FAVORITES": "Meals marked ♥ in the Meal base.",
+        "OWN_AND_FAVORITES": "My meals plus favourites from others."
+      },
+      "noFavoritesHint": "You have no favourites yet. Mark meals with ♥ in the Meal base to generate from them only.",
+      "smallPoolHint": "This source has only {{count}} meals, the plan may repeat."
     },
     "draft": {
       "badge": "Preview",
@@ -555,7 +564,10 @@
       "dayApproved": "Saved meal plan for {{date}}.",
       "allApproved": "Saved entire generated plan to calendar.",
       "approveError": "Failed to save plan.",
-      "nothingToFill": "All slots in the selected range are already occupied."
+      "nothingToFill": "All slots in the selected range are already occupied.",
+      "sourceUsed": "Meal source",
+      "moreWarnings": "Show {{count}} more warnings",
+      "hideWarnings": "Hide warnings"
     },
     "slot": {
       "addTitle": "Schedule meal",
@@ -605,6 +617,32 @@
       "exceedsTotal": "Assigned servings exceed total cooked servings.",
       "createError": "Failed to create batch.",
       "deleteError": "Failed to delete batch."
+    },
+    "eaten": {
+      "mark": "Move to diary",
+      "undo": "Undo move",
+      "badge": "In diary",
+      "markDay": "Move day to diary",
+      "markDayHint": "Move all meals of this day to the diary",
+      "dayMarked": "Moved {{count}} meals to the diary.",
+      "error": "Could not move the meal to the diary.",
+      "eatenShort": "In diary:",
+      "remainingShort": "Left:"
+    },
+    "backend": {
+      "noMealsForSource": "No meals in the selected source. Pick another source or add meals (or favourites) in the Meal base.",
+      "noMealsAvailable": "No meals available. Add meals in the Meal base.",
+      "allExcluded": "No meals from the selected source remain after applying your dietary exclusions.",
+      "rangeTooLong": "A plan can cover at most {{days}} days."
+    },
+    "warnings": {
+      "tolerance": "{{date}}: no combination within the calorie tolerance, the closest one was chosen.",
+      "leadingRepeated": "{{date}}: not enough meals with different leading ingredients, one repeats.",
+      "mealRepeated": "{{date}}: not enough distinct meals for all slots, a meal repeats.",
+      "noTagMatch": "{{slot}}: no meals tagged for this slot, all matching meals were used.",
+      "noAlternatives": "{{slot}}: no new suggestions, showing all matching meals.",
+      "sharedLeading": "All suggestions share a leading ingredient already used today.",
+      "noProfile": "No dietetic profile, a default of 2000 kcal was used."
     }
   }
 }

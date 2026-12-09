@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import axios from 'axios';
 import axiosClient from '../api/axiosClient';
+import { getBackendErrorMessage } from '../api/errors';
 import type { MealType } from '../types/diary';
 import type { Meal } from '../types/meal';
 import type { MealPrepBatchResponse, MealPrepRequest } from '../types/calendar';
@@ -160,8 +160,9 @@ export default function MealPrepModal({
             onChanged();
             onClose();
         } catch (err) {
-            if (axios.isAxiosError(err) && err.response?.data?.message) {
-                setError(String(err.response.data.message));
+            const backendMsg = getBackendErrorMessage(err);
+            if (backendMsg) {
+                setError(backendMsg);
             } else {
                 setError(t('calendar.prep.createError'));
             }
@@ -307,7 +308,7 @@ export default function MealPrepModal({
                                 </label>
                             </div>
 
-                            {/* Szybkie rozbicie na dni lub dla kilku osób */}
+                            {/* Quick split across days or for several people */}
                             <div className="flex flex-wrap gap-2">
                                 <button
                                     type="button"
@@ -329,7 +330,7 @@ export default function MealPrepModal({
                                 </button>
                             </div>
 
-                            {/* Lista zaplanowanych porcji */}
+                            {/* List of scheduled servings */}
                             <div className="flex flex-col gap-2">
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">

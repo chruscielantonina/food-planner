@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import axios from 'axios';
 import axiosClient from '../api/axiosClient';
+import { getBackendErrorMessage } from '../api/errors';
 import type { Ingredient } from '../types/ingredient';
 import {
     isCustomPantryItem,
@@ -163,8 +163,9 @@ export default function PantryItemModal({
                 onSaved(false);
             }
         } catch (err) {
-            if (axios.isAxiosError(err) && err.response?.data?.message) {
-                setError(String(err.response.data.message));
+            const backendMsg = getBackendErrorMessage(err);
+            if (backendMsg) {
+                setError(backendMsg);
             } else {
                 setError(t('pantry.saveError'));
             }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import axios from 'axios';
 import axiosClient from '../api/axiosClient';
+import { getBackendErrorMessage } from '../api/errors';
 import type { MealType } from '../types/diary';
 import type { Ingredient } from '../types/ingredient';
 import type { Meal } from '../types/meal';
@@ -12,6 +12,13 @@ import type {
     ScheduledMealResponse,
     SingleMealRecommendationResponse,
 } from '../types/calendar';
+import {
+    MEAL_SOURCES,
+    loadPreferredMealSource,
+    savePreferredMealSource,
+    translateBackendMessage,
+    translatePlanWarning,
+} from '../utils/mealSource';
 
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
 
@@ -36,7 +43,6 @@ const ALL_MEAL_TYPES: MealType[] = [
     'DINNER',
 ];
 
-const MEAL_SOURCES: MealSource[] = ['ALL', 'OWN', 'FAVORITES', 'OWN_AND_FAVORITES'];
 
 function round1(val: number): number {
     return Math.round(val * 10) / 10;
@@ -84,17 +90,17 @@ export default function ScheduleSlotModal({
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
 
-    // --- Tab: Rekomendacje (UC-5.9) ---
+    // --- Tab: Recommendations (UC-5.9) ---
     const [recLoading, setRecLoading] = useState(false);
     const [recData, setRecData] = useState<SingleMealRecommendationResponse | null>(null);
     const [prioritizePantry, setPrioritizePantry] = useState(true);
     const [autoScale, setAutoScale] = useState(true);
-    const [mealSource, setMealSource] = useState<MealSource>('ALL');
+    const [mealSource, setMealSource] = useState<MealSource>(loadPreferredMealSource);
     const [excludedIds, setExcludedIds] = useState<string[]>(() =>
         draftSlot ? [draftSlot.mealId] : []
     );
 
-    // --- Tab: Manualny wybór (UC-5.4) ---
+    // --- Tab: Manual choice (UC-5.4) ---
     const [manualSource, setManualSource] = useState<'MEAL' | 'INGREDIENT'>('MEAL');
     const [meals, setMeals] = useState<Meal[]>([]);
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -111,7 +117,7 @@ export default function ScheduleSlotModal({
     );
     const [batchServings, setBatchServings] = useState('1');
 
-    // --- Tab: Edycja istniejącego wpisu (UC-5.6) ---
+    // --- Tab: Edit existing entry (UC-5.6) ---
     const [editServings, setEditServings] = useState(
         editingScheduled ? String(editingScheduled.servings) : '1'
     );
@@ -145,8 +151,9 @@ export default function ScheduleSlotModal({
                 setRecData(res.data);
             } catch (err) {
                 setRecData(null);
-                if (axios.isAxiosError(err) && err.response?.data?.message) {
-                    setError(String(err.response.data.message));
+                const backendMsg = getBackendErrorMessage(err);
+                if (backendMsg) {
+                    setError(translateBackendMessage(backendMsg, t));
                 } else {
                     setError(t('calendar.slot.recommendError'));
                 }
@@ -226,8 +233,9 @@ export default function ScheduleSlotModal({
             }
             onScheduleChanged();
         } catch (err) {
-            if (axios.isAxiosError(err) && err.response?.data?.message) {
-                setError(String(err.response.data.message));
+            const backendMsg = getBackendErrorMessage(err);
+            if (backendMsg) {
+                setError(backendMsg);
             } else {
                 setError(t('calendar.slot.saveError'));
             }
@@ -349,8 +357,9 @@ export default function ScheduleSlotModal({
             });
             onScheduleChanged();
         } catch (err) {
-            if (axios.isAxiosError(err) && err.response?.data?.message) {
-                setError(String(err.response.data.message));
+            const backendMsg = getBackendErrorMessage(err);
+            if (backendMsg) {
+                setError(backendMsg);
             } else {
                 setError(t('calendar.slot.saveError'));
             }
@@ -467,7 +476,7 @@ export default function ScheduleSlotModal({
                         </p>
                     )}
 
-                    {/* === EDYCJA === */}
+                    {/* === EDIT === */}
                     {isEditMode && editingScheduled && (
                         <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
                             <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
@@ -564,7 +573,7 @@ export default function ScheduleSlotModal({
                         </form>
                     )}
 
-                    {/* === REKOMENDACJE (UC-5.9) === */}
+                    {/* === RECOMMENDATIONS (UC-5.9) === */}
                     {!isEditMode && activeTab === 'recommend' && (
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -573,7 +582,9 @@ export default function ScheduleSlotModal({
                                         value={mealSource}
                                         onChange={(e) => {
                                             setExcludedIds(draftSlot ? [draftSlot.mealId] : []);
-                                            setMealSource(e.target.value as MealSource);
+                                            const next = e.target.value as MealSource;
+                                            savePreferredMealSource(next);
+                                            setMealSource(next);
                                         }}
                                         className="border border-gray-300 bg-white px-2 py-1 rounded text-xs text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
                                     >
@@ -637,7 +648,7 @@ export default function ScheduleSlotModal({
 
                             {recData?.warnings && recData.warnings.length > 0 && (
                                 <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-                                    {recData.warnings.join(' · ')}
+                                    {recData.warnings.map((w) => translatePlanWarning(w, t)).join(' · ')}
                                 </div>
                             )}
 
@@ -718,7 +729,7 @@ export default function ScheduleSlotModal({
                         </div>
                     )}
 
-                    {/* === MANUALNY WYBÓR (UC-5.4) === */}
+                    {/* === MANUAL CHOICE (UC-5.4) === */}
                     {!isEditMode && activeTab === 'manual' && (
                         <form onSubmit={handleManualSubmit} className="flex flex-col gap-3">
                             {!isDraftMode && (
@@ -876,7 +887,7 @@ export default function ScheduleSlotModal({
                         </form>
                     )}
 
-                    {/* === Z GOTOWANIA / BATCH (UC-5.5) === */}
+                    {/* === FROM MEAL PREP / BATCH (UC-5.5) === */}
                     {!isEditMode && activeTab === 'batch' && (
                         <form onSubmit={handleBatchSubmit} className="flex flex-col gap-4">
                             <div className="flex flex-col gap-2">

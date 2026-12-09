@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
-import { addDiaryEntry } from '../api/diaryStub';
 import type { DietProfileSummary, MealType } from '../types/diary';
 import {
     isScheduledMealEaten,
@@ -16,6 +15,7 @@ import {
 import GeneratePlanModal, { type GenerationOptionsSnapshot } from './GeneratePlanModal';
 import ScheduleSlotModal, { type SlotModalMode } from './ScheduleSlotModal';
 import MealPrepModal from './MealPrepModal';
+import { translatePlanWarning } from '../utils/mealSource';
 
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
@@ -85,14 +85,15 @@ export default function Calendar() {
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
-    // Podgląd wygenerowanego planu (zatwierdzany dzień po dniu lub zbiorczo)
+    // Generated plan preview (approved day by day or all at once)
     const [draftDays, setDraftDays] = useState<Record<string, GeneratedDayPlanResponse>>({});
     const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
     const [lastGenOptions, setLastGenOptions] = useState<GenerationOptionsSnapshot | null>(null);
     const [approvingDate, setApprovingDate] = useState<string | null>(null);
     const [rerollingDate, setRerollingDate] = useState<string | null>(null);
+    const [showAllWarnings, setShowAllWarnings] = useState(false);
 
-    // Modale
+    // Modals
     const [showGenerateModal, setShowGenerateModal] = useState(false);
     const [showMealPrepModal, setShowMealPrepModal] = useState(false);
     const [slotModal, setSlotModal] = useState<SlotModalState | null>(null);
@@ -181,7 +182,7 @@ export default function Calendar() {
 
     const draftDayCount = Object.keys(draftDays).length;
 
-    // --- Obsługa wygenerowanego podglądu (UC-5.2, UC-5.3, UC-5.8) ---
+    // --- Generated preview handling (UC-5.2, UC-5.3, UC-5.8) ---
     const handlePlanGenerated = async (
         plan: GeneratedPlanResponse,
         options: GenerationOptionsSnapshot
@@ -202,7 +203,7 @@ export default function Calendar() {
                     existingRes.data.map((m) => `${m.scheduledDate}__${m.mealType}`)
                 );
             } catch {
-                // jeśli pobranie się nie powiedzie, backend i tak pominie zajęte sloty
+                // if this request fails, the backend still skips occupied slots
             }
         }
 
@@ -377,7 +378,7 @@ export default function Calendar() {
         });
     };
 
-    // --- Akcje na zapisanym harmonogramie (UC-5.6) ---
+    // --- Actions on the saved schedule (UC-5.6) ---
     const handleDeleteScheduled = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -391,64 +392,48 @@ export default function Calendar() {
         }
     };
 
-    // --- Przenoszenie do Dziennika (opcjonalne, per pozycja lub cały dzień) ---
-    const transferSingleToDiary = async (item: ScheduledMealResponse) => {
-        const isMeal = Boolean(item.mealId);
-        const qty = item.servings > 0 ? item.servings : 1;
-        const baseQty = isMeal ? 1 : 100;
-        const multiplier = baseQty / qty;
+    // --- Moving meals to the diary (stored in the schedule as isEaten) ---
+    const [markingIds, setMarkingIds] = useState<string[]>([]);
 
-        await addDiaryEntry(item.scheduledDate, {
-            mealType: item.mealType,
-            sourceType: isMeal ? 'MEAL' : 'INGREDIENT',
-            sourceId: item.mealId ?? item.ingredientId ?? item.id,
-            name: item.name,
-            quantity: qty,
-            unit: isMeal ? 'portion' : 'g',
-            baseQuantity: baseQty,
-            baseCalories: round1(item.calories * multiplier),
-            baseProtein: round1(item.protein * multiplier),
-            baseFat: round1(item.fats * multiplier),
-            baseCarbs: round1(item.carbs * multiplier),
-            calories: Math.round(item.calories),
-            protein: round1(item.protein),
-            fat: round1(item.fats),
-            carbs: round1(item.carbs),
-        });
-
-        await axiosClient.patch(`/schedule/${item.id}`, { isEaten: true });
-    };
-
-    const handleTransferItemToDiary = async (item: ScheduledMealResponse) => {
+    const setEatenFlag = async (ids: string[], eaten: boolean) => {
+        if (ids.length === 0) return;
         setError('');
+        setSuccessMsg('');
+        setMarkingIds((prev) => [...prev, ...ids]);
         try {
-            await transferSingleToDiary(item);
-            setSuccessMsg(t('calendar.transferredItem', { name: item.name }));
-            await fetchSchedule();
-        } catch {
-            setError(t('calendar.transferError'));
-        }
-    };
-
-    const handleTransferDayToDiary = async (dateKey: string) => {
-        const dayItems = scheduledMeals.filter(
-            (m) => m.scheduledDate === dateKey && !isScheduledMealEaten(m)
-        );
-        if (dayItems.length === 0) return;
-
-        setError('');
-        try {
-            for (const item of dayItems) {
-                await transferSingleToDiary(item);
+            const results = await Promise.allSettled(
+                ids.map((id) =>
+                    axiosClient.patch<ScheduledMealResponse>(`/schedule/${id}`, { isEaten: eaten })
+                )
+            );
+            const updated = new Map<string, ScheduledMealResponse>();
+            for (const r of results) {
+                if (r.status === 'fulfilled') updated.set(r.value.data.id, r.value.data);
             }
-            setSuccessMsg(t('calendar.transferredDay', { count: dayItems.length }));
-            await fetchSchedule();
-        } catch {
-            setError(t('calendar.transferError'));
+            setScheduledMeals((prev) => prev.map((m) => updated.get(m.id) ?? m));
+
+            if (updated.size < ids.length) {
+                setError(t('calendar.eaten.error'));
+            } else if (ids.length > 1) {
+                setSuccessMsg(t('calendar.eaten.dayMarked', { count: ids.length }));
+            }
+        } finally {
+            setMarkingIds((prev) => prev.filter((id) => !ids.includes(id)));
         }
     };
 
-    // --- Sumowanie dnia (zapisane + szkic) ---
+    const handleToggleEaten = (item: ScheduledMealResponse) =>
+        setEatenFlag([item.id], !isScheduledMealEaten(item));
+
+    const handleMarkDayEaten = (dateKey: string) =>
+        setEatenFlag(
+            scheduledMeals
+                .filter((m) => m.scheduledDate === dateKey && !isScheduledMealEaten(m))
+                .map((m) => m.id),
+            true
+        );
+
+    // --- Day totals (saved + draft) ---
     const getDaySummary = (dateKey: string) => {
         const dayScheduled = scheduledMeals.filter((m) => m.scheduledDate === dateKey);
         const dayDraft = draftDays[dateKey];
@@ -458,6 +443,7 @@ export default function Calendar() {
         let protein = 0;
         let fats = 0;
         let carbs = 0;
+        let eatenCalories = 0;
 
         for (const item of dayScheduled) {
             const replacedByDraft =
@@ -469,6 +455,7 @@ export default function Calendar() {
             protein += item.protein;
             fats += item.fats;
             carbs += item.carbs;
+            if (isScheduledMealEaten(item)) eatenCalories += item.calories;
         }
 
         if (dayDraft) {
@@ -485,6 +472,7 @@ export default function Calendar() {
             protein: Math.round(protein),
             fats: Math.round(fats),
             carbs: Math.round(carbs),
+            eatenCalories: Math.round(eatenCalories),
         };
     };
 
@@ -517,7 +505,7 @@ export default function Calendar() {
 
     return (
         <div className="max-w-7xl mx-auto mt-2 mb-12 flex flex-col gap-4">
-            {/* Górny pasek sterowania */}
+            {/* Top toolbar */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex bg-gray-100 p-1 rounded-xl">
@@ -616,7 +604,7 @@ export default function Calendar() {
                 </div>
             )}
 
-            {/* Pasek trybu podglądu wygenerowanego planu */}
+            {/* Generated plan preview banner */}
             {draftDayCount > 0 && (
                 <div className="bg-amber-50 border border-amber-300 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-0.5">
@@ -626,10 +614,37 @@ export default function Calendar() {
                         <span className="text-xs text-amber-800">
                             {t('calendar.draft.bannerHint')}
                         </span>
-                        {draftWarnings.length > 0 && (
-                            <span className="text-xs text-red-700 mt-1">
-                                ⚠ {draftWarnings.join(' · ')}
+                        {lastGenOptions && (
+                            <span className="text-xs text-amber-800">
+                                {t('calendar.draft.sourceUsed')}:{' '}
+                                <strong>
+                                    {t(`calendar.generate.sources.${lastGenOptions.mealSource}`)}
+                                </strong>
                             </span>
+                        )}
+                        {draftWarnings.length > 0 && (
+                            <ul className="text-xs text-red-700 mt-1 list-none flex flex-col gap-0.5">
+                                {(showAllWarnings ? draftWarnings : draftWarnings.slice(0, 3)).map(
+                                    (w, i) => (
+                                        <li key={i}>⚠ {translatePlanWarning(w, t)}</li>
+                                    )
+                                )}
+                                {draftWarnings.length > 3 && (
+                                    <li>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowAllWarnings((v) => !v)}
+                                            className="underline cursor-pointer"
+                                        >
+                                            {showAllWarnings
+                                                ? t('calendar.draft.hideWarnings')
+                                                : t('calendar.draft.moreWarnings', {
+                                                    count: draftWarnings.length - 3,
+                                                })}
+                                        </button>
+                                    </li>
+                                )}
+                            </ul>
                         )}
                     </div>
 
@@ -656,7 +671,7 @@ export default function Calendar() {
                 </div>
             )}
 
-            {/* Siatka kalendarza (widok tygodniowy lub dzienny) */}
+            {/* Calendar grid (week or day view) */}
             {loading ? (
                 <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center text-gray-500 text-sm">
                     {t('common.loading')}
@@ -699,7 +714,7 @@ export default function Calendar() {
                                                 : 'border-gray-200'
                                     }`}
                                 >
-                                    {/* Nagłówek dnia */}
+                                    {/* Day header */}
                                     <div
                                         className={`px-3 py-2.5 border-b flex flex-col gap-1.5 ${
                                             isToday
@@ -729,18 +744,16 @@ export default function Calendar() {
                                             {uneatenSavedCount > 0 && !hasDraft && (
                                                 <button
                                                     type="button"
-                                                    onClick={() =>
-                                                        handleTransferDayToDiary(dateKey)
-                                                    }
-                                                    title={t('calendar.transferDayHint')}
+                                                    onClick={() => handleMarkDayEaten(dateKey)}
+                                                    title={t('calendar.eaten.markDayHint')}
                                                     className="text-[11px] px-2 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 font-semibold hover:bg-emerald-600 hover:text-white transition cursor-pointer"
                                                 >
-                                                    → {t('nav.diary')}
+                                                    → {t('calendar.eaten.markDay')}
                                                 </button>
                                             )}
                                         </div>
 
-                                        {/* Akcje zatwierdzania dnia ze szkicu (UC-5.8) */}
+                                        {/* Draft day approval actions (UC-5.8) */}
                                         {hasDraft && (
                                             <div className="flex flex-wrap gap-1 pt-1">
                                                 <button
@@ -774,7 +787,7 @@ export default function Calendar() {
                                         )}
                                     </div>
 
-                                    {/* Sloty pór posiłków */}
+                                    {/* Meal type slots */}
                                     <div className="flex-1 divide-y divide-gray-100">
                                         {visibleMealTypes.map((mealType) => {
                                             const savedItems =
@@ -825,7 +838,7 @@ export default function Calendar() {
                                                         </div>
                                                     </div>
 
-                                                    {/* Zapisane posiłki */}
+                                                    {/* Saved meals */}
                                                     {savedItems.map((item) => {
                                                         const eaten = isScheduledMealEaten(item);
                                                         const isPrep =
@@ -856,7 +869,7 @@ export default function Calendar() {
                                                                     {eaten && (
                                                                         <span
                                                                             title={t(
-                                                                                'calendar.inDiaryBadge'
+                                                                                'calendar.eaten.badge'
                                                                             )}
                                                                             className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0"
                                                                         >
@@ -920,19 +933,22 @@ export default function Calendar() {
                                                                     >
                                                                         {t('calendar.slot.swap')}
                                                                     </button>
-                                                                    {!eaten && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() =>
-                                                                                handleTransferItemToDiary(
-                                                                                    item
-                                                                                )
-                                                                            }
-                                                                            className="text-emerald-700 hover:underline cursor-pointer"
-                                                                        >
-                                                                            → {t('nav.diary')}
-                                                                        </button>
-                                                                    )}
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={markingIds.includes(item.id)}
+                                                                        onClick={() =>
+                                                                            handleToggleEaten(item)
+                                                                        }
+                                                                        className={`cursor-pointer disabled:opacity-50 ${
+                                                                            eaten
+                                                                                ? 'text-gray-500 hover:text-gray-800'
+                                                                                : 'text-emerald-700 hover:underline'
+                                                                        }`}
+                                                                    >
+                                                                        {eaten
+                                                                            ? t('calendar.eaten.undo')
+                                                                            : `→ ${t('calendar.eaten.mark')}`}
+                                                                    </button>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() =>
@@ -949,7 +965,7 @@ export default function Calendar() {
                                                         );
                                                     })}
 
-                                                    {/* Szkic wygenerowanego slotu */}
+                                                    {/* Generated slot draft */}
                                                     {draftSlot && (
                                                         <div className="p-2 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/50 text-xs flex flex-col gap-1">
                                                             <div className="flex items-start justify-between gap-1">
@@ -1028,7 +1044,7 @@ export default function Calendar() {
                                         })}
                                     </div>
 
-                                    {/* Stopka z podsumowaniem dnia */}
+                                    {/* Day summary footer */}
                                     <div className="px-3 py-2.5 bg-gray-50 border-t border-gray-200 text-xs flex flex-col gap-1">
                                         <div className="flex items-center justify-between">
                                             <span className="font-bold text-gray-800">
@@ -1059,6 +1075,33 @@ export default function Calendar() {
                                             </div>
                                         )}
 
+                                        {summary.eatenCalories > 0 && (
+                                            <div className="text-[11px] text-gray-500 flex justify-between">
+                                                <span>
+                                                    {t('calendar.eaten.eatenShort')}{' '}
+                                                    <strong className="text-emerald-700">
+                                                        {summary.eatenCalories}
+                                                    </strong>
+                                                </span>
+                                                {targetCalories > 0 && (
+                                                    <span>
+                                                        {t('calendar.eaten.remainingShort')}{' '}
+                                                        <strong
+                                                            className={
+                                                                targetCalories - summary.eatenCalories < 0
+                                                                    ? 'text-red-600'
+                                                                    : 'text-gray-700'
+                                                            }
+                                                        >
+                                                            {Math.round(
+                                                                targetCalories - summary.eatenCalories
+                                                            )}
+                                                        </strong>
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+
                                         <div className="text-[11px] text-gray-500 flex justify-between">
                                             <span>
                                                 {t('macros.proteinShort')} {summary.protein}g
@@ -1078,7 +1121,7 @@ export default function Calendar() {
                 </div>
             )}
 
-            {/* Modale */}
+            {/* Modals */}
             {showGenerateModal && (
                 <GeneratePlanModal
                     initialDate={toDateKey(selectedDate)}

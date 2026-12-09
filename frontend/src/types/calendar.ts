@@ -184,3 +184,24 @@ export function isScheduledMealPrepDay(item: ScheduledMealResponse): boolean {
     if (typeof item.isPrepDay === 'boolean') return item.isPrepDay;
     return false;
 }
+
+export interface MacroTotals {
+    calories: number;
+    protein: number;
+    fats: number;
+    carbs: number;
+}
+
+
+export interface DailyBalanceResponse {
+    date: string;
+    profileConfigured: boolean;
+    targets: MacroTotals;
+    planned: MacroTotals;
+    eaten: MacroTotals;
+    remainingToPlan: MacroTotals;
+    remainingToEat: MacroTotals;
+    plannedPercent: MacroTotals;
+    eatenPercent: MacroTotals;
+    meals: ScheduledMealResponse[];
+}
