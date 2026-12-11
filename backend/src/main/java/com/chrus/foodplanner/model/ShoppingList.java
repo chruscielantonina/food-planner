@@ -31,10 +31,16 @@ public class ShoppingList {
     @Column(name = "name")
     private String name;
 
-    @Column(name = "date_from", nullable = false)
+    /**
+     * Start of the planned date range. Null for a manually created list without a date range.
+     */
+    @Column(name = "date_from")
     private LocalDate dateFrom;
 
-    @Column(name = "date_to", nullable = false)
+    /**
+     * End of the planned date range. Null for a manually created list without a date range.
+     */
+    @Column(name = "date_to")
     private LocalDate dateTo;
 
     @CreationTimestamp

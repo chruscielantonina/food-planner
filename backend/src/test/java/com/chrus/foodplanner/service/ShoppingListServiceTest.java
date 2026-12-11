@@ -258,6 +258,53 @@ class ShoppingListServiceTest {
     }
 
     /**
+     * Verifies that pantry stock already subtracted from an item (e.g. during generation)
+     * is not subtracted a second time, and only new stock reduces the amount.
+     */
+    @Test
+    void shouldNotDeductSamePantryStockTwice() {
+        User user = createUser();
+        ShoppingList list = createShoppingList(user);
+        Ingredient eggs = createIngredient("Eggs");
+
+        ShoppingListItem eggsItem = new ShoppingListItem();
+        eggsItem.setId(UUID.randomUUID());
+        eggsItem.setShoppingList(list);
+        eggsItem.setIngredient(eggs);
+        eggsItem.setAmount(210.0);
+        eggsItem.setUnit("g");
+        eggsItem.setBought(false);
+        eggsItem.setPantryDeductedAmount(30.0);
+
+        Pantry pantry = new Pantry();
+        pantry.setId(UUID.randomUUID());
+        pantry.setUser(user);
+
+        PantryItem pantryEggs = new PantryItem();
+        pantryEggs.setIngredient(eggs);
+        pantryEggs.setAmount(30.0);
+        pantryEggs.setUnit("g");
+
+        when(shoppingListRepository.findByIdAndUserId(list.getId(), user.getId())).thenReturn(Optional.of(list));
+        when(shoppingListItemRepository.findByShoppingListIdOrderByIsBoughtAscIdAsc(list.getId()))
+                .thenReturn(List.of(eggsItem));
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.of(pantry));
+        when(pantryItemRepository.findAllByPantryIdOrderByExpirationDate(pantry.getId()))
+                .thenReturn(List.of(pantryEggs));
+
+        ShoppingListResponse first = shoppingListService.deductPantryItems(list.getId(), user);
+        assertThat(eggsItem.getAmount()).isEqualTo(210.0);
+        assertThat(first.getItems().get(0).getPantryDeductedAmount()).isEqualTo(30.0);
+        verify(shoppingListItemRepository, never()).save(any(ShoppingListItem.class));
+
+        // 50 g more eggs arrive in the pantry: only the new 50 g is subtracted
+        pantryEggs.setAmount(80.0);
+        shoppingListService.deductPantryItems(list.getId(), user);
+        assertThat(eggsItem.getAmount()).isEqualTo(160.0);
+        assertThat(eggsItem.getPantryDeductedAmount()).isEqualTo(80.0);
+    }
+
+    /**
      * Verifies that transferring bought items adds each item to the pantry via {@link PantryService}
      * and deletes the transferred items from the shopping list.
      */
@@ -287,6 +334,52 @@ class ShoppingListServiceTest {
         assertThat(response.getTransferredCount()).isEqualTo(1);
         assertThat(response.getTransferredItems()).containsExactly(pantryResponse);
         verify(shoppingListItemRepository).deleteAll(List.of(boughtItem));
+    }
+
+    /**
+     * Verifies that a manually created list without a name or dates has no date range,
+     * receives the default "Lista zakupów <today>" name, and has no items.
+     */
+    @Test
+    void shouldCreateUndatedEmptyShoppingListWithDefaultName() {
+        User user = createUser();
+        ShoppingListCreateRequest request = new ShoppingListCreateRequest();
+
+        when(shoppingListRepository.save(any(ShoppingList.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+
+        ShoppingListResponse response = shoppingListService.createShoppingList(request, user);
+
+        LocalDate today = LocalDate.now();
+        assertThat(response.getDateFrom()).isNull();
+        assertThat(response.getDateTo()).isNull();
+        assertThat(response.getName()).isEqualTo(
+                "Lista zakupów " + today.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")));
+        assertThat(response.getItems()).isEmpty();
+        verifyNoInteractions(scheduledMealRepository, shoppingListItemRepository);
+    }
+
+    /**
+     * Verifies that creating a manual list keeps the trimmed custom name and rejects an inverted date range.
+     */
+    @Test
+    void shouldCreateEmptyShoppingListWithCustomName_andRejectInvertedRange() {
+        User user = createUser();
+        ShoppingListCreateRequest request = new ShoppingListCreateRequest();
+        request.setName("  Weekend party  ");
+        request.setDateFrom(LocalDate.of(2026, 12, 12));
+        request.setDateTo(LocalDate.of(2026, 12, 13));
+
+        when(shoppingListRepository.save(any(ShoppingList.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+
+        assertThat(shoppingListService.createShoppingList(request, user).getName()).isEqualTo("Weekend party");
+
+        ShoppingListCreateRequest inverted = new ShoppingListCreateRequest();
+        inverted.setDateFrom(LocalDate.of(2026, 12, 13));
+        inverted.setDateTo(LocalDate.of(2026, 12, 12));
+        assertThatThrownBy(() -> shoppingListService.createShoppingList(inverted, user))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private User createUser() {

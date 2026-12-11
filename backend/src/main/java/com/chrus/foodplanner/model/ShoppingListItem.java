@@ -39,4 +39,12 @@ public class ShoppingListItem {
 
     @Column(name = "is_bought", nullable = false)
     private boolean isBought = false;
+
+    /**
+     * Amount of pantry stock (in this item's unit) already subtracted from {@link #amount},
+     * either during generation or by a later pantry deduction. Prevents subtracting the same
+     * stock twice. Nullable so existing databases can be updated without a default value.
+     */
+    @Column(name = "pantry_deducted_amount")
+    private Double pantryDeductedAmount;
 }

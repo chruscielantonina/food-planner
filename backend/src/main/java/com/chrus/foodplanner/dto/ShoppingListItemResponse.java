@@ -22,4 +22,10 @@ public class ShoppingListItemResponse {
      * (in the same unit), helping the user decide what can be removed or skipped.
      */
     private double inPantryAmount;
+
+    /**
+     * Part of {@link #inPantryAmount} that has already been subtracted from {@link #amount}
+     * (during generation or by "deduct pantry"), so the frontend does not suggest subtracting it again.
+     */
+    private double pantryDeductedAmount;
 }

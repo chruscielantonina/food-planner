@@ -14,6 +14,7 @@ import Meals from './components/Meals';
 import Diary from './components/Diary';
 import Pantry from './components/Pantry';
 import Calendar from './components/Calendar';
+import ShoppingLists from './components/ShoppingLists';
 import Welcome from './components/Welcome';
 import AdminPanel from './components/AdminPanel';
 import AdminUsers from './components/AdminUsers';
@@ -52,6 +53,7 @@ function App() {
                             <Route path="profile/diet" element={<DieteticProfile />} />
                             <Route path="calendar" element={<Calendar />} />
                             <Route path="pantry" element={<Pantry />} />
+                            <Route path="shopping-lists" element={<ShoppingLists />} />
                         </Route>
 
                         <Route element={<ProtectedRoute requiredRole="ADMIN" />}>

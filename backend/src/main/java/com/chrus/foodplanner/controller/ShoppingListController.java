@@ -42,6 +42,21 @@ public class ShoppingListController {
     }
 
     /**
+     * Creates a new, empty shopping list that the user fills in manually (no meal plan generation).
+     *
+     * @param request     the validated creation request with an optional name and optional date range
+     * @param currentUser the currently authenticated user
+     * @return HTTP 201 Created containing the newly created, empty {@link ShoppingListResponse}
+     */
+    @PostMapping
+    public ResponseEntity<ShoppingListResponse> createShoppingList(
+            @Valid @RequestBody ShoppingListCreateRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(shoppingListService.createShoppingList(request, currentUser));
+    }
+
+    /**
      * Retrieves all shopping lists belonging to the authenticated user, sorted newest first.
      *
      * @param currentUser the currently authenticated user

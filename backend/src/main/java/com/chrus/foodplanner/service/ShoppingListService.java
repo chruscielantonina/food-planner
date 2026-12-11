@@ -26,6 +26,7 @@ public class ShoppingListService {
     private static final String DEFAULT_INGREDIENT_UNIT = "g";
     private static final String DEFAULT_CUSTOM_UNIT = "szt";
     private static final DateTimeFormatter LIST_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final String UNDATED_LIST_NAME_PREFIX = "Lista zakupów ";
 
     private final ShoppingListRepository shoppingListRepository;
     private final ShoppingListItemRepository shoppingListItemRepository;
@@ -85,13 +86,16 @@ public class ShoppingListService {
         List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
         boolean shouldSubtractPantry = !Boolean.FALSE.equals(request.getSubtractPantry());
 
+        Map<UUID, Double> deductedGramsByIngredient = new HashMap<>();
         if (shouldSubtractPantry && !activePantryItems.isEmpty()) {
             Map<UUID, Double> pantryGramsByIngredient = buildPantryIngredientTotals(activePantryItems, DEFAULT_INGREDIENT_UNIT);
             for (Map.Entry<UUID, Double> pantryEntry : pantryGramsByIngredient.entrySet()) {
                 UUID ingId = pantryEntry.getKey();
                 if (requiredGramsByIngredient.containsKey(ingId)) {
-                    double remaining = requiredGramsByIngredient.get(ingId) - pantryEntry.getValue();
+                    double required = requiredGramsByIngredient.get(ingId);
+                    double remaining = required - pantryEntry.getValue();
                     requiredGramsByIngredient.put(ingId, remaining);
+                    deductedGramsByIngredient.put(ingId, Math.min(required, pantryEntry.getValue()));
                 }
             }
         }
@@ -120,11 +124,43 @@ public class ShoppingListService {
             item.setAmount(neededAmount);
             item.setUnit(DEFAULT_INGREDIENT_UNIT);
             item.setBought(false);
+            item.setPantryDeductedAmount(round2(deductedGramsByIngredient.getOrDefault(entry.getKey(), 0.0)));
             itemsToSave.add(item);
         }
 
         List<ShoppingListItem> savedItems = shoppingListItemRepository.saveAll(itemsToSave);
         return buildListResponse(savedList, savedItems, activePantryItems);
+    }
+
+    /**
+     * Creates an empty shopping list without generating items from the meal plan, so the user
+     * can build it manually. The date range is optional: when both dates are missing the list
+     * has no date range, and when only one is given it is used for both ends. A blank name falls
+     * back to the default date-range name, or to "Lista zakupów dd.MM.yyyy" (today) for an undated list.
+     *
+     * @param request     the creation parameters with an optional name and optional date range
+     * @param currentUser the currently authenticated user
+     * @return the newly created, empty {@link ShoppingListResponse}
+     * @throws IllegalArgumentException if {@code dateFrom} is after {@code dateTo}
+     */
+    @Transactional
+    public ShoppingListResponse createShoppingList(ShoppingListCreateRequest request, User currentUser) {
+        LocalDate dateFrom = request.getDateFrom() != null ? request.getDateFrom() : request.getDateTo();
+        LocalDate dateTo = request.getDateTo() != null ? request.getDateTo() : dateFrom;
+        if (dateFrom != null && dateFrom.isAfter(dateTo)) {
+            throw new IllegalArgumentException("dateFrom cannot be after dateTo.");
+        }
+
+        ShoppingList shoppingList = new ShoppingList();
+        shoppingList.setUser(currentUser);
+        shoppingList.setDateFrom(dateFrom);
+        shoppingList.setDateTo(dateTo);
+        shoppingList.setName((request.getName() != null && !request.getName().isBlank())
+                ? request.getName().trim()
+                : buildDefaultName(dateFrom, dateTo));
+
+        ShoppingList savedList = shoppingListRepository.save(shoppingList);
+        return buildListResponse(savedList, Collections.emptyList(), getActivePantryItems(currentUser));
     }
 
     /**
@@ -330,7 +366,8 @@ public class ShoppingListService {
     /**
      * Synchronizes an existing shopping list against current non-expired home pantry stock.
      * Unbought items that are fully covered by pantry stock are deleted, while partially covered
-     * items have their required quantities reduced accordingly.
+     * items have their required quantities reduced accordingly. Stock that was already subtracted
+     * from an item (during generation or a previous deduction) is not subtracted again.
      *
      * @param listId      the unique identifier of the shopping list to synchronize
      * @param currentUser the currently authenticated user
@@ -348,7 +385,8 @@ public class ShoppingListService {
             if (item.isBought()) {
                 continue;
             }
-            double availableInPantry = calculatePantryStockForItem(item, activePantryItems);
+            double alreadyDeducted = getPantryDeductedAmount(item);
+            double availableInPantry = round2(calculatePantryStockForItem(item, activePantryItems) - alreadyDeducted);
             if (availableInPantry <= 0) {
                 continue;
             }
@@ -358,6 +396,7 @@ public class ShoppingListService {
                 shoppingListItemRepository.delete(item);
             } else {
                 item.setAmount(remaining);
+                item.setPantryDeductedAmount(round2(alreadyDeducted + availableInPantry));
                 shoppingListItemRepository.save(item);
             }
         }
@@ -456,6 +495,13 @@ public class ShoppingListService {
             ingredientsById.putIfAbsent(ing.getId(), ing);
             requiredGramsByIngredient.merge(ing.getId(), scaledGrams, Double::sum);
         }
+    }
+
+    /*
+     * Returns how much pantry stock has already been subtracted from the item (null-safe for older rows).
+     */
+    private double getPantryDeductedAmount(ShoppingListItem item) {
+        return item.getPantryDeductedAmount() != null ? item.getPantryDeductedAmount() : 0.0;
     }
 
     /*
@@ -591,14 +637,19 @@ public class ShoppingListService {
                 .unit(item.getUnit())
                 .isBought(item.isBought())
                 .inPantryAmount(inPantry)
+                .pantryDeductedAmount(Math.min(inPantry, getPantryDeductedAmount(item)))
                 .build();
     }
 
     /*
      * Generates a default human-readable shopping list name from its date range
      * (e.g. "30.11.2026 - 06.12.2026", or a single date if dateFrom equals dateTo).
+     * An undated list is named after today's date (e.g. "Lista zakupów 11.12.2026").
      */
     private String buildDefaultName(LocalDate dateFrom, LocalDate dateTo) {
+        if (dateFrom == null || dateTo == null) {
+            return UNDATED_LIST_NAME_PREFIX + LocalDate.now().format(LIST_NAME_DATE_FORMAT);
+        }
         String fromFormatted = dateFrom.format(LIST_NAME_DATE_FORMAT);
         if (dateFrom.equals(dateTo)) {
             return fromFormatted;
