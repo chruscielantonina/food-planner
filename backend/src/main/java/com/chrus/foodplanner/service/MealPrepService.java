@@ -168,6 +168,7 @@ public class MealPrepService {
                 .id(batch.getId())
                 .mealId(meal.getId())
                 .mealName(meal.getName())
+                .mealNameEn(meal.getNameEn())
                 .cookedDate(batch.getCookedDate())
                 .totalServings(batch.getTotalServings())
                 .remainingServings(batch.getRemainingServings())

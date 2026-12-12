@@ -17,10 +17,12 @@ public class GeneratedMealSlotResponse {
     private MealTypeEnum mealType;
     private UUID mealId;
     private String mealName;
+    private String mealNameEn;
     private double servings;
 
     private UUID leadingIngredientId;
     private String leadingIngredientName;
+    private String leadingIngredientNameEn;
 
     private double calories;
     private double protein;

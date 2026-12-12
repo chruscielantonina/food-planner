@@ -11,6 +11,7 @@ export interface Meal {
     id: string;
     userId: string;
     name: string;
+    nameEn: string | null;
     defaultServings: number;
     isPublic: boolean;
     isFavorite: boolean;
@@ -21,6 +22,7 @@ export interface Meal {
     createdAt: string;
     ingredients: MealIngredient[];
     tags: Tag[];
+    recipeSteps: string[];
 }
 
 export interface MealIngredientRequest {
@@ -30,9 +32,11 @@ export interface MealIngredientRequest {
 
 export interface MealRequest {
     name: string;
+    nameEn: string | null;
     defaultServings: number;
     parentMealId: string | null;
     leadingIngredientId: string | null;
     ingredients: MealIngredientRequest[];
     tagIds: string[];
+    recipeSteps: string[];
 }

@@ -12,6 +12,7 @@ import type {
 } from '../types/diary';
 import type { Ingredient } from '../types/ingredient';
 import IngredientFormModal from './IngredientFormModal';
+import { localizedName } from '../utils/localizedName';
 
 interface AddEntryModalProps {
     mealType: MealType;
@@ -87,6 +88,7 @@ function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
     return {
         id: String(raw.id),
         name: String(raw.name ?? ''),
+        nameEn: raw.nameEn ? String(raw.nameEn) : null,
         calories: hasCalculated
             ? round1(totalCalories / servings)
             : Number(raw.totalCalories ?? raw.calories ?? raw.kcal ?? 0),
@@ -230,9 +232,13 @@ export default function AddEntryModal({
         setQuantity('100');
     };
 
-    const filteredMeals = meals.filter((m) =>
-        m.name.toLowerCase().includes(search.toLowerCase())
-    );
+    const filteredMeals = meals.filter((m) => {
+        const query = search.toLowerCase();
+        return (
+            m.name.toLowerCase().includes(query) ||
+            (m.nameEn?.toLowerCase().includes(query) ?? false)
+        );
+    });
 
     const filteredIngredients = ingredients
         .filter((i) => {
@@ -255,10 +261,7 @@ export default function AddEntryModal({
         e.preventDefault();
         if (!activeItem || Number.isNaN(parsedQty) || parsedQty <= 0) return;
 
-        const entryName =
-            activeTab === 'INGREDIENT' && isEn && selectedIngredient?.nameEn
-                ? selectedIngredient.nameEn
-                : activeItem.name;
+        const entryName = localizedName(activeItem.name, activeItem.nameEn, isEn);
 
         onAdd({
             mealType,
@@ -374,7 +377,7 @@ export default function AddEntryModal({
                                         >
                                             <div>
                                                 <div className="font-medium text-gray-800 flex items-center gap-2">
-                                                    <span>{meal.name}</span>
+                                                    <span>{localizedName(meal.name, meal.nameEn, isEn)}</span>
                                                     {warnings.length > 0 && (
                                                         <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
                                                             {t('addEntry.exclusionBadge')}

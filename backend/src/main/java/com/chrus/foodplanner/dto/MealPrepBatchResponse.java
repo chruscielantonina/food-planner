@@ -13,6 +13,7 @@ public class MealPrepBatchResponse {
     private UUID id;
     private UUID mealId;
     private String mealName;
+    private String mealNameEn;
 
     private LocalDate cookedDate;
     private double totalServings;

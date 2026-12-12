@@ -34,6 +34,7 @@ export interface CatalogTag {
 export interface CatalogMeal {
     id: string;
     name: string;
+    nameEn?: string | null;
     calories: number;
     protein: number;
     fat: number;

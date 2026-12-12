@@ -17,6 +17,7 @@ public class ScheduledMealResponse {
     private UUID batchId;
 
     private String name;
+    private String nameEn;
     private String unit;
 
     private LocalDate scheduledDate;

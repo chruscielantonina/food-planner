@@ -161,11 +161,13 @@ public class ScheduledMealService {
         double fats = 0;
         double carbs = 0;
         String name;
+        String nameEn;
         String unit;
 
         if (entry.getMeal() != null) {
             Meal meal = entry.getMeal();
             name = meal.getName();
+            nameEn = meal.getNameEn();
             unit = "porcja";
 
             int defaultServings = Math.max(1, meal.getDefaultServings());
@@ -184,6 +186,7 @@ public class ScheduledMealService {
         } else {
             Ingredient ing = entry.getIngredient();
             name = ing.getName();
+            nameEn = ing.getNameEn();
             unit = "g";
 
             double factor = entry.getServings() / 100.0;
@@ -199,6 +202,7 @@ public class ScheduledMealService {
                 .ingredientId(entry.getIngredient() != null ? entry.getIngredient().getId() : null)
                 .batchId(entry.getBatch() != null ? entry.getBatch().getId() : null)
                 .name(name)
+                .nameEn(nameEn)
                 .unit(unit)
                 .scheduledDate(entry.getScheduledDate())
                 .scheduledTime(entry.getScheduledTime())

@@ -69,18 +69,18 @@ class RecommendationServiceTest {
 
     /**
      * Verifies that generating a plan preview throws {@link IllegalArgumentException}
-     * when the requested date range exceeds 14 days.
+     * when the requested date range exceeds 31 days.
      */
     @Test
-    void shouldThrowIllegalArgumentException_whenPlanRangeExceeds14Days() {
+    void shouldThrowIllegalArgumentException_whenPlanRangeExceeds31Days() {
         User user = createUser();
         MealPlanGenerateRequest request = new MealPlanGenerateRequest();
         request.setDateFrom(LocalDate.of(2026, 12, 1));
-        request.setDateTo(LocalDate.of(2026, 12, 20));
+        request.setDateTo(LocalDate.of(2027, 1, 5));
 
         assertThatThrownBy(() -> recommendationService.generatePlanPreview(request, user))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Plan generation range cannot exceed 14 days.");
+                .hasMessage("Plan generation range cannot exceed 31 days.");
     }
 
     /**

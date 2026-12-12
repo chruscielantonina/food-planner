@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
@@ -19,6 +19,14 @@ interface SelectedIngredientRow {
     amount: string;
     unit: IngredientUnit;
 }
+
+interface RecipeStepRow {
+    // Local key that keeps React rows stable while steps are reordered
+    key: number;
+    text: string;
+}
+
+const MAX_RECIPE_STEPS = 50;
 
 function formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) return '0';
@@ -77,6 +85,12 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
     const isEdit = Boolean(meal);
 
     const [name, setName] = useState(meal?.name ?? '');
+    const [nameEn, setNameEn] = useState(meal?.nameEn ?? '');
+    const [recipeSteps, setRecipeSteps] = useState<RecipeStepRow[]>(() =>
+        (meal?.recipeSteps ?? []).map((text, index) => ({ key: index, text }))
+    );
+    // Next free key for newly added steps (saved steps use keys 0..n-1)
+    const stepKeyRef = useRef(meal?.recipeSteps?.length ?? 0);
     const [defaultServings, setDefaultServings] = useState(
         meal ? String(meal.defaultServings) : '1'
     );
@@ -109,7 +123,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                 const res = await axiosClient.get<Ingredient[]>('/ingredients');
                 setAvailableIngredients(res.data);
 
-                // Uzupełnia wagi miar dla składników już zapisanych w edytowanym posiłku
+                // Refresh unit weights for ingredients already saved in the edited meal
                 const byId = new Map(res.data.map((ing) => [ing.id, ing]));
                 setSelectedIngredients((prev) =>
                     prev.map((row) => {
@@ -212,6 +226,30 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         }
     };
 
+    const handleAddStep = () => {
+        setRecipeSteps((prev) =>
+            prev.length >= MAX_RECIPE_STEPS ? prev : [...prev, { key: stepKeyRef.current++, text: '' }]
+        );
+    };
+
+    const handleStepChange = (key: number, text: string) => {
+        setRecipeSteps((prev) => prev.map((step) => (step.key === key ? { ...step, text } : step)));
+    };
+
+    const handleRemoveStep = (key: number) => {
+        setRecipeSteps((prev) => prev.filter((step) => step.key !== key));
+    };
+
+    const handleMoveStep = (index: number, direction: -1 | 1) => {
+        setRecipeSteps((prev) => {
+            const target = index + direction;
+            if (target < 0 || target >= prev.length) return prev;
+            const next = [...prev];
+            [next[index], next[target]] = [next[target], next[index]];
+            return next;
+        });
+    };
+
     const totals = useMemo(() => {
         return selectedIngredients.reduce(
             (acc, row) => {
@@ -261,11 +299,13 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
 
         const payload: MealRequest = {
             name: trimmedName,
+            nameEn: nameEn.trim() || null,
             defaultServings: parsedServings,
             parentMealId: meal?.parentMealId ?? null,
             leadingIngredientId,
             ingredients: parsedIngredients,
             tagIds: selectedTagIds,
+            recipeSteps: recipeSteps.map((step) => step.text.trim()).filter(Boolean),
         };
 
         setSaving(true);
@@ -353,6 +393,20 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                 className="border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
                             />
                         </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                        <label className="text-sm font-bold text-gray-700">
+                            {t('meals.nameEnLabel')}
+                        </label>
+                        <input
+                            type="text"
+                            value={nameEn}
+                            onChange={(e) => setNameEn(e.target.value)}
+                            placeholder={t('meals.nameEnPlaceholder')}
+                            maxLength={255}
+                            className="border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
+                        />
                     </div>
 
                     <div className="flex flex-col gap-2">
@@ -548,6 +602,78 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                     </div>
                                 )}
                             </div>
+                        )}
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="text-sm font-bold text-gray-700">
+                                {t('meals.recipeLabel')}
+                            </label>
+                            <span className="text-xs text-gray-400">{t('meals.recipeHint')}</span>
+                        </div>
+
+                        {recipeSteps.length === 0 ? (
+                            <p className="text-xs text-gray-400 italic py-1">{t('meals.noRecipe')}</p>
+                        ) : (
+                            <ol className="flex flex-col gap-2">
+                                {recipeSteps.map((step, index) => (
+                                    <li key={step.key} className="flex items-start gap-2">
+                                        <span className="w-6 h-6 mt-1.5 shrink-0 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
+                                            {index + 1}
+                                        </span>
+                                        <textarea
+                                            value={step.text}
+                                            onChange={(e) => handleStepChange(step.key, e.target.value)}
+                                            placeholder={t('meals.stepPlaceholder', { number: index + 1 })}
+                                            rows={2}
+                                            maxLength={2000}
+                                            className="flex-1 border border-gray-300 p-2 rounded text-sm resize-y focus:outline-none focus:border-emerald-500"
+                                        />
+                                        <div className="flex flex-col gap-0.5 shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleMoveStep(index, -1)}
+                                                disabled={index === 0}
+                                                title={t('meals.moveStepUp')}
+                                                aria-label={t('meals.moveStepUp')}
+                                                className="text-xs px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:border-emerald-400 disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                                            >
+                                                ↑
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleMoveStep(index, 1)}
+                                                disabled={index === recipeSteps.length - 1}
+                                                title={t('meals.moveStepDown')}
+                                                aria-label={t('meals.moveStepDown')}
+                                                className="text-xs px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:border-emerald-400 disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                                            >
+                                                ↓
+                                            </button>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRemoveStep(step.key)}
+                                            title={t('meals.removeStep')}
+                                            aria-label={t('meals.removeStep')}
+                                            className="text-gray-400 hover:text-red-600 text-xl leading-none px-1 mt-1 cursor-pointer"
+                                        >
+                                            ×
+                                        </button>
+                                    </li>
+                                ))}
+                            </ol>
+                        )}
+
+                        {recipeSteps.length < MAX_RECIPE_STEPS && (
+                            <button
+                                type="button"
+                                onClick={handleAddStep}
+                                className="self-start text-sm text-emerald-700 font-semibold hover:underline cursor-pointer"
+                            >
+                                + {t('meals.addStep')}
+                            </button>
                         )}
                     </div>
 

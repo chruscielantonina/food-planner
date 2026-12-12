@@ -9,6 +9,7 @@ import com.chrus.foodplanner.repository.IngredientRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.TagRepository;
 import com.chrus.foodplanner.repository.UserExclusionRepository;
+import com.chrus.foodplanner.repository.UserFavoriteMealRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -44,6 +45,9 @@ class MealServiceTest {
 
     @Mock
     private UserExclusionRepository userExclusionRepository;
+
+    @Mock
+    private UserFavoriteMealRepository userFavoriteMealRepository;
 
     @InjectMocks
     private MealService mealService;
@@ -255,9 +259,48 @@ class MealServiceTest {
 
         MealResponse cloned = mealService.cloneMeal(baseMeal.getId(), cloner);
 
-        assertThat(cloned.getName()).isEqualTo("Pancakes (variant)");
+        assertThat(cloned.getName()).isEqualTo("Pancakes (wariant)");
         assertThat(cloned.getParentMealId()).isEqualTo(baseMeal.getId());
         assertThat(cloned.getDefaultServings()).isEqualTo(2);
+    }
+
+    /**
+     * Verifies that creating a meal stores a trimmed English name and keeps only non-blank recipe steps in order.
+     */
+    @Test
+    void shouldStoreEnglishNameAndOrderedRecipeSteps_whenCreatingMeal() {
+        User user = createUser(RoleEnum.USER);
+        MealRequest request = new MealRequest();
+        request.setName("Owsianka");
+        request.setNameEn("  Oatmeal  ");
+        request.setRecipeSteps(java.util.Arrays.asList(" Boil milk. ", "", null, "Add oats and stir."));
+
+        when(mealRepository.save(any(Meal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MealResponse response = mealService.createMeal(request, user);
+
+        assertThat(response.getNameEn()).isEqualTo("Oatmeal");
+        assertThat(response.getRecipeSteps()).containsExactly("Boil milk.", "Add oats and stir.");
+    }
+
+    /**
+     * Verifies that a variant copies the English name with a suffix and the recipe steps of the base meal.
+     */
+    @Test
+    void shouldCopyEnglishNameAndRecipeSteps_whenCloningMeal() {
+        User author = createUser(RoleEnum.ADMIN);
+        User cloner = createUser(RoleEnum.USER);
+        Meal baseMeal = createMeal(author, "Naleśniki", true);
+        baseMeal.setNameEn("Pancakes");
+        baseMeal.setRecipeSteps(new java.util.ArrayList<>(List.of("Mix.", "Fry.")));
+
+        when(mealRepository.findById(baseMeal.getId())).thenReturn(Optional.of(baseMeal));
+        when(mealRepository.save(any(Meal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MealResponse cloned = mealService.cloneMeal(baseMeal.getId(), cloner);
+
+        assertThat(cloned.getNameEn()).isEqualTo("Pancakes (variant)");
+        assertThat(cloned.getRecipeSteps()).containsExactly("Mix.", "Fry.");
     }
 
     /**

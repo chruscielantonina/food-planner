@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import type { Meal } from '../types/meal';
 import TagSelector from './TagSelector';
 import MealFormModal from './MealFormModal';
+import { localizedName } from '../utils/localizedName';
 
 type ScopeFilter = 'all' | 'favorites' | 'mine' | 'public';
 
@@ -80,9 +81,12 @@ export default function Meals() {
                     tagIds.forEach((id) => params.append('tagIds', id));
                     params.append('filterExclusions', String(exclusions));
                     const response = await axiosClient.get<Meal[]>('/meals/filter', { params });
+                    const query = trimmed.toLowerCase();
                     data = trimmed
-                        ? response.data.filter((m) =>
-                            m.name.toLowerCase().includes(trimmed.toLowerCase())
+                        ? response.data.filter(
+                            (m) =>
+                                m.name.toLowerCase().includes(query) ||
+                                (m.nameEn?.toLowerCase().includes(query) ?? false)
                         )
                         : response.data;
                 } else if (trimmed) {
@@ -124,8 +128,12 @@ export default function Meals() {
                 if (scope === 'public') return meal.isPublic;
                 return true;
             })
-            .sort((a, b) => a.name.localeCompare(b.name));
-    }, [meals, scope, currentUserId]);
+            .sort((a, b) =>
+                localizedName(a.name, a.nameEn, isEn).localeCompare(
+                    localizedName(b.name, b.nameEn, isEn)
+                )
+            );
+    }, [meals, scope, currentUserId, isEn]);
 
     const handleSaved = (saved: Meal) => {
         const wasEdit = Boolean(editingMeal);
@@ -390,7 +398,7 @@ export default function Meals() {
                                     <div className="flex flex-col gap-1.5 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-medium text-gray-800">
-                                                {meal.name}
+                                                {localizedName(meal.name, meal.nameEn, isEn)}
                                             </span>
                                             {meal.isPublic ? (
                                                 <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
@@ -571,7 +579,7 @@ export default function Meals() {
                                     </button>
                                 )}
                                 <h3 className="text-xl font-bold text-gray-800">
-                                    {selectedMeal.name}
+                                    {localizedName(selectedMeal.name, selectedMeal.nameEn, isEn)}
                                 </h3>
                                 {selectedMeal.isPublic ? (
                                     <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
@@ -728,6 +736,30 @@ export default function Meals() {
                                             );
                                         })}
                                     </div>
+                                )}
+                            </div>
+
+                            <div className="border-t border-gray-100 pt-4">
+                                <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                                    {t('meals.recipeLabel')}
+                                </div>
+                                {(selectedMeal.recipeSteps ?? []).length === 0 ? (
+                                    <p className="text-sm italic text-gray-400">
+                                        {t('meals.noRecipe')}
+                                    </p>
+                                ) : (
+                                    <ol className="flex flex-col gap-3">
+                                        {selectedMeal.recipeSteps.map((step, index) => (
+                                            <li key={index} className="flex gap-3">
+                                                <span className="w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
+                                                    {index + 1}
+                                                </span>
+                                                <p className="text-gray-700 leading-relaxed whitespace-pre-line pt-0.5">
+                                                    {step}
+                                                </p>
+                                            </li>
+                                        ))}
+                                    </ol>
                                 )}
                             </div>
 

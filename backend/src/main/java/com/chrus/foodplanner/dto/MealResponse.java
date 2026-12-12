@@ -14,6 +14,7 @@ public class MealResponse {
     private UUID id;
     private UUID userId;
     private String name;
+    private String nameEn;
     private int defaultServings;
     @JsonProperty("isPublic")
     private boolean isPublic;
@@ -29,4 +30,5 @@ public class MealResponse {
 
     private List<MealIngredientResponse> ingredients;
     private List<TagResponse> tags;
+    private List<String> recipeSteps;
 }

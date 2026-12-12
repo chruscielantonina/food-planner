@@ -29,6 +29,7 @@ public class ApplyMealPlanResponse {
         private MealTypeEnum mealType;
         private UUID mealId;
         private String mealName;
+        private String mealNameEn;
         private double servings;
     }
 }

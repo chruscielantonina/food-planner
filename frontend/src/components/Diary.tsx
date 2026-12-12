@@ -6,6 +6,8 @@ import type { TFunction } from 'i18next';
 import axiosClient from '../api/axiosClient';
 import AddEntryModal from './AddEntryModal';
 import ProfileOnboardingModal from './ProfileOnboardingModal';
+import NutritionProgressBar from './NutritionProgressBar';
+import { localizedName } from '../utils/localizedName';
 import type {
     DiaryEntry,
     DietProfileSummary,
@@ -38,11 +40,11 @@ function round1(val: number): number {
     return Math.round(val * 10) / 10;
 }
 
-function toDiaryRow(item: ScheduledMealResponse): DiaryRow {
+function toDiaryRow(item: ScheduledMealResponse, isEn: boolean): DiaryRow {
     return {
         id: item.id,
         mealType: item.mealType,
-        name: item.name,
+        name: localizedName(item.name, item.nameEn, isEn),
         quantity: round1(item.servings),
         unit: item.mealId ? 'portion' : item.unit || 'g',
         calories: Math.round(item.calories),
@@ -166,12 +168,12 @@ async function fetchDayMeals(key: string): Promise<ScheduledMealResponse[] | nul
 export default function Diary() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
+    const isEn = i18n.language.startsWith('en');
 
     const unitLabel = (unit: string) => (isPortionUnit(unit) ? t('units.portion') : unit);
 
     const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
     const [dayMeals, setDayMeals] = useState<ScheduledMealResponse[]>([]);
-    const [loadedDateKey, setLoadedDateKey] = useState<string | null>(null);
     const [actionError, setActionError] = useState('');
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);
     const [profileLoaded, setProfileLoaded] = useState(false);
@@ -230,38 +232,32 @@ export default function Diary() {
     }, []);
 
     const applyDay = useCallback(
-        (key: string, meals: ScheduledMealResponse[] | null) => {
+        (meals: ScheduledMealResponse[] | null) => {
             setDayMeals(meals ?? []);
             setActionError(meals ? '' : t('diary.loadError'));
-            setLoadedDateKey(key);
         },
         [t]
     );
 
     const loadDay = useCallback(
-        async (key: string) => applyDay(key, await fetchDayMeals(key)),
+        async (key: string) => applyDay(await fetchDayMeals(key)),
         [applyDay]
     );
 
     useEffect(() => {
         let cancelled = false;
         fetchDayMeals(dateKey).then((meals) => {
-            if (!cancelled) applyDay(dateKey, meals);
+            if (!cancelled) applyDay(meals);
         });
         return () => {
             cancelled = true;
         };
     }, [dateKey, applyDay]);
 
-    const entriesLoading = loadedDateKey !== dateKey;
 
     const entries = useMemo(
-        () => dayMeals.filter(isScheduledMealEaten).map(toDiaryRow),
-        [dayMeals]
-    );
-    const plannedNotEaten = useMemo(
-        () => dayMeals.filter((m) => !isScheduledMealEaten(m)),
-        [dayMeals]
+        () => dayMeals.filter(isScheduledMealEaten).map((item) => toDiaryRow(item, isEn)),
+        [dayMeals, isEn]
     );
 
     const runAction = async (action: () => Promise<unknown>) => {
@@ -278,11 +274,11 @@ export default function Diary() {
     const visibleMealTypes = useMemo(() => {
         if (profile?.preferredMealTypes && profile.preferredMealTypes.length > 0) {
             const used = new Set<MealType>(profile.preferredMealTypes);
-            for (const m of dayMeals) used.add(m.mealType);
+            for (const e of entries) used.add(e.mealType);
             return ALL_MEAL_TYPES.filter((type) => used.has(type));
         }
         return ALL_MEAL_TYPES;
-    }, [profile, dayMeals]);
+    }, [profile, entries]);
 
     const totals = useMemo(() => {
         return entries.reduce(
@@ -358,11 +354,6 @@ export default function Diary() {
         setSelectedDate(new Date(year, month - 1, day));
     };
 
-    const progressPercent = (consumed: number, target: number) => {
-        if (!target || target <= 0) return 0;
-        return Math.min(100, Math.round((consumed / target) * 100));
-    };
-
     return (
         <div className="max-w-3xl mx-auto mt-4 pb-28 flex flex-col gap-4">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -431,33 +422,11 @@ export default function Diary() {
                 </div>
             )}
 
-            {!entriesLoading && entries.length === 0 && plannedNotEaten.length > 0 && (
-                <div className="bg-amber-50 border border-amber-200 text-amber-900 text-sm px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2">
-                    <span>{t('diary.plannedHint', { count: plannedNotEaten.length })}</span>
-                    <button
-                        type="button"
-                        onClick={() =>
-                            runAction(() =>
-                                Promise.all(
-                                    plannedNotEaten.map((m) =>
-                                        axiosClient.patch(`/schedule/${m.id}`, { isEaten: true })
-                                    )
-                                )
-                            )
-                        }
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
-                    >
-                        → {t('diary.markAllPlanned')}
-                    </button>
-                </div>
-            )}
-
             <div className="flex flex-col gap-3">
                 {visibleMealTypes.map((mealType) => {
                     const mealLabel = t(`mealTypes.${mealType}`);
                     const sectionEntries = entries.filter((e) => e.mealType === mealType);
-                    const sectionPlanned = plannedNotEaten.filter((m) => m.mealType === mealType);
-                    const hasEntries = sectionEntries.length > 0 || sectionPlanned.length > 0;
+                    const hasEntries = sectionEntries.length > 0;
                     const isCollapsed = Boolean(collapsedSections[mealType]);
                     const sectionTotals = sectionEntries.reduce(
                         (acc, e) => ({
@@ -650,32 +619,6 @@ export default function Diary() {
                                             </div>
                                         </div>
                                     ))}
-
-                                    {/* Planned in the calendar, not moved to the diary yet */}
-                                    {sectionPlanned.map((item) => (
-                                        <div
-                                            key={item.id}
-                                            className="flex items-center justify-between gap-3 py-3 opacity-70"
-                                        >
-                                            <div className="min-w-0">
-                                                <div className="text-sm font-medium text-gray-700 truncate">
-                                                    {item.name}
-                                                </div>
-                                                <div className="text-xs text-gray-500 mt-0.5">
-                                                    {t('diary.plannedBadge')} · {round1(item.servings)}{' '}
-                                                    {unitLabel(item.mealId ? 'portion' : item.unit || 'g')} ·{' '}
-                                                    {Math.round(item.calories)} kcal
-                                                </div>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleSetEaten(item.id, true)}
-                                                className="shrink-0 text-xs px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-600 hover:text-white transition cursor-pointer"
-                                            >
-                                                → {t('calendar.eaten.mark')}
-                                            </button>
-                                        </div>
-                                    ))}
                                 </div>
                             )}
                         </section>
@@ -688,81 +631,34 @@ export default function Diary() {
                     <div className="max-w-3xl mx-auto px-5 py-3.5">
                         {profile && profile.targetCalories > 0 ? (
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                <div>
-                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">{t('diary.calories')}</span>
-                                        <span
-                                            className={
-                                                totals.calories > profile.targetCalories
-                                                    ? 'text-red-600 font-semibold'
-                                                    : ''
-                                            }
-                                        >
-                                            {totals.calories}/{Math.round(profile.targetCalories)} kcal
-                                        </span>
-                                    </div>
-                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                        <div
-                                            className={`h-full transition-all ${
-                                                totals.calories > profile.targetCalories ? 'bg-red-500' : 'bg-emerald-600'
-                                            }`}
-                                            style={{
-                                                width: `${progressPercent(totals.calories, profile.targetCalories)}%`,
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">{t('diary.protein')}</span>
-                                        <span>
-                                            {Math.round(totals.protein)}/{Math.round(profile.targetProteinG)}g
-                                        </span>
-                                    </div>
-                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                        <div
-                                            className="h-full bg-blue-500 transition-all"
-                                            style={{
-                                                width: `${progressPercent(totals.protein, profile.targetProteinG)}%`,
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">{t('diary.fat')}</span>
-                                        <span>
-                                            {Math.round(totals.fat)}/{Math.round(profile.targetFatsG)}g
-                                        </span>
-                                    </div>
-                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                        <div
-                                            className="h-full bg-amber-500 transition-all"
-                                            style={{
-                                                width: `${progressPercent(totals.fat, profile.targetFatsG)}%`,
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <div className="flex justify-between text-xs text-gray-600 mb-1.5">
-                                        <span className="font-semibold text-gray-800">{t('diary.carbs')}</span>
-                                        <span>
-                                            {Math.round(totals.carbs)}/{Math.round(profile.targetCarbsG)}g
-                                        </span>
-                                    </div>
-                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                        <div
-                                            className="h-full bg-violet-500 transition-all"
-                                            style={{
-                                                width: `${progressPercent(totals.carbs, profile.targetCarbsG)}%`,
-                                            }}
-                                        />
-                                    </div>
-                                </div>
+                                <NutritionProgressBar
+                                    label={t('diary.calories')}
+                                    value={totals.calories}
+                                    target={profile.targetCalories}
+                                    unit="kcal"
+                                    barClassName="bg-emerald-600"
+                                />
+                                <NutritionProgressBar
+                                    label={t('diary.protein')}
+                                    value={totals.protein}
+                                    target={profile.targetProteinG}
+                                    unit="g"
+                                    barClassName="bg-blue-500"
+                                />
+                                <NutritionProgressBar
+                                    label={t('diary.fat')}
+                                    value={totals.fat}
+                                    target={profile.targetFatsG}
+                                    unit="g"
+                                    barClassName="bg-amber-500"
+                                />
+                                <NutritionProgressBar
+                                    label={t('diary.carbs')}
+                                    value={totals.carbs}
+                                    target={profile.targetCarbsG}
+                                    unit="g"
+                                    barClassName="bg-violet-500"
+                                />
                             </div>
                         ) : (
                             <div className="flex flex-wrap items-center justify-between gap-3 py-1">

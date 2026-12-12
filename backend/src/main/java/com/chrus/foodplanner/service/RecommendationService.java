@@ -323,6 +323,7 @@ public class RecommendationService {
                         .mealType(entry.getMealType())
                         .mealId(entry.getMeal().getId())
                         .mealName(entry.getMeal().getName())
+                        .mealNameEn(entry.getMeal().getNameEn())
                         .servings(entry.getServings())
                         .build())
                 .collect(Collectors.toList());
@@ -622,7 +623,7 @@ public class RecommendationService {
             }
             ScaledIngredientAccumulator acc = aggregated.computeIfAbsent(
                     ing.getId(),
-                    k -> new ScaledIngredientAccumulator(ing.getId(), ing.getName())
+                    k -> new ScaledIngredientAccumulator(ing.getId(), ing.getName(), ing.getNameEn())
             );
             acc.weightG += mi.getWeightG() * scaleFactor;
         }
@@ -631,6 +632,7 @@ public class RecommendationService {
                 .map(acc -> ScaledIngredientDto.builder()
                         .ingredientId(acc.ingredientId)
                         .ingredientName(acc.ingredientName)
+                        .ingredientNameEn(acc.ingredientNameEn)
                         .weightG(round1(acc.weightG))
                         .build())
                 .collect(Collectors.toList());
@@ -696,9 +698,11 @@ public class RecommendationService {
                 .mealType(candidate.slotType())
                 .mealId(meal.getId())
                 .mealName(meal.getName())
+                .mealNameEn(meal.getNameEn())
                 .servings(candidate.servings())
                 .leadingIngredientId(leading != null ? leading.getId() : null)
                 .leadingIngredientName(leading != null ? leading.getName() : null)
+                .leadingIngredientNameEn(leading != null ? leading.getNameEn() : null)
                 .calories(round1(m.calories()))
                 .protein(round1(m.protein()))
                 .fats(round1(m.fats()))
@@ -1244,11 +1248,13 @@ public class RecommendationService {
     private static class ScaledIngredientAccumulator {
         final UUID ingredientId;
         final String ingredientName;
+        final String ingredientNameEn;
         double weightG = 0.0;
 
-        ScaledIngredientAccumulator(UUID ingredientId, String ingredientName) {
+        ScaledIngredientAccumulator(UUID ingredientId, String ingredientName, String ingredientNameEn) {
             this.ingredientId = ingredientId;
             this.ingredientName = ingredientName;
+            this.ingredientNameEn = ingredientNameEn;
         }
     }
 

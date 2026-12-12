@@ -13,5 +13,6 @@ import java.util.UUID;
 public class ScaledIngredientDto {
     private UUID ingredientId;
     private String ingredientName;
+    private String ingredientNameEn;
     private double weightG;
 }

@@ -5,6 +5,7 @@ import { getBackendErrorMessage } from '../api/errors';
 import type { MealType } from '../types/diary';
 import type { Meal } from '../types/meal';
 import type { MealPrepBatchResponse, MealPrepRequest } from '../types/calendar';
+import { localizedName } from '../utils/localizedName';
 
 interface MealPrepModalProps {
     initialDate: string;
@@ -46,7 +47,8 @@ export default function MealPrepModal({
                                           onClose,
                                           onChanged,
                                       }: MealPrepModalProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
 
     const [tab, setTab] = useState<'create' | 'active'>(
         activeBatches.length > 0 ? 'active' : 'create'
@@ -255,7 +257,7 @@ export default function MealPrepModal({
                                 >
                                     {meals.map((m) => (
                                         <option key={m.id} value={m.id}>
-                                            {m.name}
+                                            {localizedName(m.name, m.nameEn, isEn)}
                                         </option>
                                     ))}
                                 </select>
@@ -439,7 +441,7 @@ export default function MealPrepModal({
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="font-semibold text-gray-800">
-                                                {batch.mealName}
+                                                {localizedName(batch.mealName, batch.mealNameEn, isEn)}
                                             </div>
                                             <div className="text-xs text-gray-500">
                                                 {t('calendar.prep.cookedOn')}: {batch.cookedDate} ·{' '}

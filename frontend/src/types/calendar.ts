@@ -8,6 +8,7 @@ export interface ScheduledMealResponse {
     ingredientId: string | null;
     batchId: string | null;
     name: string;
+    nameEn?: string | null;
     unit: string | null;
     scheduledDate: string;
     scheduledTime: string | null;
@@ -44,18 +45,20 @@ export interface ScheduledMealUpdateRequest {
 
 export interface ScaledIngredientDto {
     ingredientId: string;
-    name: string;
+    ingredientName: string;
+    ingredientNameEn?: string | null;
     weightG: number;
-    calories?: number;
 }
 
 export interface GeneratedMealSlotResponse {
     mealType: MealType;
     mealId: string;
     mealName: string;
+    mealNameEn?: string | null;
     servings: number;
     leadingIngredientId: string | null;
     leadingIngredientName: string | null;
+    leadingIngredientNameEn?: string | null;
     calories: number;
     protein: number;
     fats: number;
@@ -144,6 +147,7 @@ export interface MealPrepBatchResponse {
     id: string;
     mealId: string;
     mealName: string;
+    mealNameEn?: string | null;
     cookedDate: string;
     totalServings: number;
     remainingServings: number;

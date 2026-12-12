@@ -16,6 +16,8 @@ import GeneratePlanModal, { type GenerationOptionsSnapshot } from './GeneratePla
 import ScheduleSlotModal, { type SlotModalMode } from './ScheduleSlotModal';
 import MealPrepModal from './MealPrepModal';
 import { translatePlanWarning } from '../utils/mealSource';
+import { localizedName } from '../utils/localizedName';
+import { isOverTarget, progressPercent } from '../utils/nutrition';
 
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
@@ -66,14 +68,10 @@ function round1(val: number): number {
     return Math.round(val * 10) / 10;
 }
 
-function progressPercent(value: number, target: number): number {
-    if (!target || target <= 0) return 0;
-    return Math.min(100, Math.round((value / target) * 100));
-}
-
 export default function Calendar() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
+    const isEn = i18n.language.startsWith('en');
 
     const [viewMode, setViewMode] = useState<ViewMode>('week');
     const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
@@ -257,7 +255,14 @@ export default function Calendar() {
                 delete copy[dateKey];
                 return copy;
             });
-            setSuccessMsg(t('calendar.draft.dayApproved', { date: dateKey }));
+            setSuccessMsg(
+                t('calendar.draft.dayApproved', {
+                    date: new Intl.DateTimeFormat(locale, {
+                        day: 'numeric',
+                        month: 'long',
+                    }).format(parseDateKey(dateKey)),
+                })
+            );
             await fetchSchedule();
         } catch {
             setError(t('calendar.draft.approveError'));
@@ -864,7 +869,7 @@ export default function Calendar() {
                                                                                 🍲
                                                                             </span>
                                                                         )}
-                                                                        {item.name}
+                                                                        {localizedName(item.name, item.nameEn, isEn)}
                                                                     </span>
                                                                     {eaten && (
                                                                         <span
@@ -970,7 +975,11 @@ export default function Calendar() {
                                                         <div className="p-2 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/50 text-xs flex flex-col gap-1">
                                                             <div className="flex items-start justify-between gap-1">
                                                                 <span className="font-semibold text-gray-800 leading-tight">
-                                                                    {draftSlot.mealName}
+                                                                    {localizedName(
+                                                                        draftSlot.mealName,
+                                                                        draftSlot.mealNameEn,
+                                                                        isEn
+                                                                    )}
                                                                 </span>
                                                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 font-semibold shrink-0">
                                                                     {t('calendar.draft.badge')}
@@ -1047,7 +1056,13 @@ export default function Calendar() {
                                     {/* Day summary footer */}
                                     <div className="px-3 py-2.5 bg-gray-50 border-t border-gray-200 text-xs flex flex-col gap-1">
                                         <div className="flex items-center justify-between">
-                                            <span className="font-bold text-gray-800">
+                                            <span
+                                                className={`font-bold ${
+                                                    isOverTarget(summary.calories, targetCalories)
+                                                        ? 'text-red-600'
+                                                        : 'text-gray-800'
+                                                }`}
+                                            >
                                                 {summary.calories} kcal
                                             </span>
                                             {targetCalories > 0 && (
@@ -1061,7 +1076,7 @@ export default function Calendar() {
                                             <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
                                                 <div
                                                     className={`h-full transition-all ${
-                                                        summary.calories > targetCalories * 1.15
+                                                        isOverTarget(summary.calories, targetCalories)
                                                             ? 'bg-red-500'
                                                             : 'bg-emerald-600'
                                                     }`}
@@ -1102,16 +1117,26 @@ export default function Calendar() {
                                             </div>
                                         )}
 
-                                        <div className="text-[11px] text-gray-500 flex justify-between">
-                                            <span>
-                                                {t('macros.proteinShort')} {summary.protein}g
-                                            </span>
-                                            <span>
-                                                {t('macros.fatShort')} {summary.fats}g
-                                            </span>
-                                            <span>
-                                                {t('macros.carbsShort')} {summary.carbs}g
-                                            </span>
+                                        <div className="text-[11px] text-gray-500 flex flex-wrap justify-between gap-x-1.5">
+                                            {(
+                                                [
+                                                    ['proteinShort', summary.protein, profile?.targetProteinG ?? 0],
+                                                    ['fatShort', summary.fats, profile?.targetFatsG ?? 0],
+                                                    ['carbsShort', summary.carbs, profile?.targetCarbsG ?? 0],
+                                                ] as const
+                                            ).map(([key, value, target]) => (
+                                                <span
+                                                    key={key}
+                                                    className={
+                                                        isOverTarget(value, target)
+                                                            ? 'text-red-600 font-semibold'
+                                                            : ''
+                                                    }
+                                                >
+                                                    {t(`macros.${key}`)} {value}
+                                                    {target > 0 ? `/${Math.round(target)}` : ''}g
+                                                </span>
+                                            ))}
                                         </div>
                                     </div>
                                 </div>

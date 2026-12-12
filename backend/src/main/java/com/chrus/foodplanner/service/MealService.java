@@ -9,6 +9,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -37,7 +38,9 @@ public class MealService {
     @Transactional
     public MealResponse createMeal(MealRequest request, User currentUser) {
         Meal meal = new Meal();
-        meal.setName(request.getName());
+        meal.setName(request.getName().trim());
+        meal.setNameEn(normalizeNameEn(request.getNameEn()));
+        meal.setRecipeSteps(normalizeRecipeSteps(request.getRecipeSteps()));
         meal.setDefaultServings(
                 request.getDefaultServings() != null && request.getDefaultServings() > 0
                         ? request.getDefaultServings()
@@ -116,6 +119,7 @@ public class MealService {
                 .id(meal.getId())
                 .userId(meal.getUser() != null ? meal.getUser().getId() : null)
                 .name(meal.getName())
+                .nameEn(meal.getNameEn())
                 .defaultServings(meal.getDefaultServings())
                 .isPublic(meal.isPublic())
                 .isFavorite(isFavorite)
@@ -150,7 +154,31 @@ public class MealService {
                                 mt.getTag().getId(),
                                 mt.getTag().getName()
                         )).collect(Collectors.toList()) : List.of())
+                .recipeSteps(meal.getRecipeSteps() != null ? List.copyOf(meal.getRecipeSteps()) : List.of())
                 .build();
+    }
+
+    /**
+     * Trims the optional English name and stores blank values as null.
+     */
+    private String normalizeNameEn(String nameEn) {
+        if (nameEn == null || nameEn.isBlank()) {
+            return null;
+        }
+        return nameEn.trim();
+    }
+
+    /**
+     * Trims recipe steps and drops blank ones, keeping the original order.
+     */
+    private List<String> normalizeRecipeSteps(List<String> steps) {
+        if (steps == null) {
+            return new ArrayList<>();
+        }
+        return steps.stream()
+                .filter(step -> step != null && !step.isBlank())
+                .map(String::trim)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     @Transactional
@@ -163,7 +191,14 @@ public class MealService {
             throw new AccessDeniedException("You don't have permission to edit this meal");
         }
 
-        meal.setName(request.getName());
+        meal.setName(request.getName().trim());
+        meal.setNameEn(normalizeNameEn(request.getNameEn()));
+
+        if (meal.getRecipeSteps() == null) {
+            meal.setRecipeSteps(new ArrayList<>());
+        }
+        meal.getRecipeSteps().clear();
+        meal.getRecipeSteps().addAll(normalizeRecipeSteps(request.getRecipeSteps()));
 
         if (request.getDefaultServings() != null && request.getDefaultServings() > 0) {
             meal.setDefaultServings(request.getDefaultServings());
@@ -332,7 +367,11 @@ public class MealService {
         }
 
         Meal clonedMeal = new Meal();
-        clonedMeal.setName(baseMeal.getName() + " (variant)");
+        clonedMeal.setName(baseMeal.getName() + " (wariant)");
+        clonedMeal.setNameEn(baseMeal.getNameEn() != null ? baseMeal.getNameEn() + " (variant)" : null);
+        clonedMeal.setRecipeSteps(baseMeal.getRecipeSteps() != null
+                ? new ArrayList<>(baseMeal.getRecipeSteps())
+                : new ArrayList<>());
         clonedMeal.setDefaultServings(baseMeal.getDefaultServings());
         clonedMeal.setUser(currentUser);
         clonedMeal.setPublic(false);

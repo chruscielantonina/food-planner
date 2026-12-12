@@ -19,6 +19,7 @@ import {
     translateBackendMessage,
     translatePlanWarning,
 } from '../utils/mealSource';
+import { localizedName } from '../utils/localizedName';
 
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
 
@@ -194,8 +195,19 @@ export default function ScheduleSlotModal({
 
     const filteredMeals = useMemo(() => {
         const q = search.trim().toLowerCase();
-        return meals.filter((m) => !q || m.name.toLowerCase().includes(q));
-    }, [meals, search]);
+        return meals
+            .filter(
+                (m) =>
+                    !q ||
+                    m.name.toLowerCase().includes(q) ||
+                    (m.nameEn?.toLowerCase().includes(q) ?? false)
+            )
+            .sort((a, b) =>
+                localizedName(a.name, a.nameEn, isEn).localeCompare(
+                    localizedName(b.name, b.nameEn, isEn)
+                )
+            );
+    }, [meals, search, isEn]);
 
     const filteredIngredients = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -270,9 +282,11 @@ export default function ScheduleSlotModal({
                     mealType,
                     mealId: selectedMeal.id,
                     mealName: selectedMeal.name,
+                    mealNameEn: selectedMeal.nameEn,
                     servings: parsedAmount,
                     leadingIngredientId: selectedMeal.leadingIngredientId ?? null,
-                    leadingIngredientName: null,
+                    leadingIngredientName: selectedMeal.leadingIngredientName ?? null,
+                    leadingIngredientNameEn: selectedMeal.leadingIngredientNameEn ?? null,
                     calories: round1(perServing.calories * parsedAmount),
                     protein: round1(perServing.protein * parsedAmount),
                     fats: round1(perServing.fats * parsedAmount),
@@ -481,7 +495,7 @@ export default function ScheduleSlotModal({
                         <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
                             <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
                                 <div className="font-semibold text-gray-800">
-                                    {editingScheduled.name}
+                                    {localizedName(editingScheduled.name, editingScheduled.nameEn, isEn)}
                                 </div>
                                 <div className="text-xs text-gray-500 mt-0.5">
                                     {Math.round(editingScheduled.calories)} kcal ·{' '}
@@ -683,7 +697,7 @@ export default function ScheduleSlotModal({
                                         >
                                             <div className="min-w-0 flex-1">
                                                 <div className="font-semibold text-sm text-gray-800 flex flex-wrap items-center gap-1.5">
-                                                    <span>{rec.mealName}</span>
+                                                    <span>{localizedName(rec.mealName, rec.mealNameEn, isEn)}</span>
                                                     <span className="text-xs font-normal text-gray-500">
                                                         ({round1(rec.servings)} {t('units.portion')})
                                                     </span>
@@ -804,7 +818,7 @@ export default function ScheduleSlotModal({
                                                             : 'hover:bg-gray-50 text-gray-700'
                                                     }`}
                                                 >
-                                                    <span className="truncate">{m.name}</span>
+                                                    <span className="truncate">{localizedName(m.name, m.nameEn, isEn)}</span>
                                                     <span className="text-xs font-bold text-emerald-700 shrink-0">
                                                         {Math.round(ps.calories)} kcal
                                                     </span>
@@ -910,7 +924,7 @@ export default function ScheduleSlotModal({
                                             />
                                             <div>
                                                 <div className="font-semibold text-sm text-gray-800">
-                                                    {b.mealName}
+                                                    {localizedName(b.mealName, b.mealNameEn, isEn)}
                                                 </div>
                                                 <div className="text-xs text-gray-500">
                                                     {t('calendar.prep.cookedOn')}: {b.cookedDate} ·{' '}
