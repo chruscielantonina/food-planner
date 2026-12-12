@@ -37,8 +37,10 @@ function round1(value: number): number {
 function normalizeTags(rawTags: unknown): CatalogTag[] {
     if (!Array.isArray(rawTags)) return [];
     return rawTags
-        .filter((t): t is { id: string; name: string } => Boolean(t && t.id && t.name))
-        .map((t) => ({ id: String(t.id), name: String(t.name) }));
+        .filter((t): t is { id: string; name: string; nameEn?: string | null } =>
+            Boolean(t && t.id && t.name)
+        )
+        .map((t) => ({ id: String(t.id), name: String(t.name), nameEn: t.nameEn ? String(t.nameEn) : null }));
 }
 
 function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
@@ -191,7 +193,9 @@ export default function AddEntryModal({
 
         for (const tag of item.tags) {
             if (excludedTagIds.has(tag.id)) {
-                warnings.push(t('addEntry.warningTag', { name: tag.name }));
+                warnings.push(
+                    t('addEntry.warningTag', { name: localizedName(tag.name, tag.nameEn, isEn) })
+                );
             }
         }
 
@@ -207,7 +211,11 @@ export default function AddEntryModal({
                 if (excludedIngredientIds.has(ingId)) {
                     const match = exclusions.find((e) => e.ingredientId === ingId);
                     warnings.push(
-                        t('addEntry.warningIngredient', { name: match?.ingredientName ?? ingId })
+                        t('addEntry.warningIngredient', {
+                            name: match?.ingredientName
+                                ? localizedName(match.ingredientName, match.ingredientNameEn, isEn)
+                                : ingId,
+                        })
                     );
                 }
             }

@@ -35,6 +35,9 @@ export default function Layout() {
                                     <Link to="/shopping-lists" className="hover:text-emerald-200 transition">
                                         {t('nav.shoppingList')}
                                     </Link>
+                                    <Link to="/summary" className="hover:text-emerald-200 transition">
+                                        {t('nav.summary')}
+                                    </Link>
                                 </>
                             )}
                             <Link to="/meals" className="hover:text-emerald-200 transition">

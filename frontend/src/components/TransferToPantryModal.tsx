@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
+import { localizedName } from '../utils/localizedName';
 import { getBackendErrorMessage } from '../api/errors';
 import type {
     ShoppingListItemResponse,
@@ -25,7 +26,8 @@ export default function TransferToPantryModal({
                                                   onClose,
                                                   onTransferred,
                                               }: TransferToPantryModalProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
 
     const [defaultExpiration, setDefaultExpiration] = useState('');
     // Per-item expiration dates; an empty value means "use the default date"
@@ -126,7 +128,9 @@ export default function TransferToPantryModal({
                                 className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                             >
                                 <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                    <span className="font-medium text-gray-800 text-sm">{item.name}</span>
+                                    <span className="font-medium text-gray-800 text-sm">
+                                        {localizedName(item.name, item.nameEn, isEn)}
+                                    </span>
                                     <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                                         {formatAmount(item.amount)} {item.unit}
                                     </span>

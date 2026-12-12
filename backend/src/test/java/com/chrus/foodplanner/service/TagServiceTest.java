@@ -59,6 +59,29 @@ class TagServiceTest {
     }
 
     /**
+     * Verifies that the optional English name is normalized like the main name and blank values become null.
+     */
+    @Test
+    void shouldStoreNormalizedEnglishName_whenCreatingTag() {
+        TagRequest request = new TagRequest();
+        request.setName("Wegańskie");
+        request.setNameEn("  Vegan ");
+
+        when(tagRepository.existsByNameIgnoreCase("wegańskie")).thenReturn(false);
+        when(tagRepository.save(any(Tag.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        TagResponse response = tagService.create(request);
+        assertThat(response.getNameEn()).isEqualTo("vegan");
+
+        TagRequest blankEn = new TagRequest();
+        blankEn.setName("Obiad");
+        blankEn.setNameEn("   ");
+        when(tagRepository.existsByNameIgnoreCase("obiad")).thenReturn(false);
+
+        assertThat(tagService.create(blankEn).getNameEn()).isNull();
+    }
+
+    /**
      * Verifies that creating a duplicate tag throws {@link IllegalArgumentException}.
      */
     @Test

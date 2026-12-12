@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
 import TagSelector from './TagSelector';
+import { localizedName } from '../utils/localizedName';
 
 interface ProfileResponse {
     id?: string;
@@ -25,8 +26,10 @@ interface UserExclusionResponse {
     userId: string;
     ingredientId: string | null;
     ingredientName: string | null;
+    ingredientNameEn?: string | null;
     tagId: string | null;
     tagName: string | null;
+    tagNameEn?: string | null;
 }
 
 interface ProfileValues {
@@ -209,7 +212,8 @@ function SelectField({ label, value, onChange, options, prefix }: SelectFieldPro
 }
 
 export default function DieteticProfile() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
 
     const [gender, setGender] = useState('FEMALE');
     const [dieteticGoal, setDieteticGoal] = useState('MAINTAIN');
@@ -431,7 +435,10 @@ export default function DieteticProfile() {
 
     const formattedExclusions =
         tagExclusions.length > 0
-            ? tagExclusions.map((e) => e.tagName).filter(Boolean).join(', ')
+            ? tagExclusions
+                .filter((e) => e.tagName)
+                .map((e) => localizedName(e.tagName as string, e.tagNameEn, isEn))
+                .join(', ')
             : t('dietProfile.noExclusions');
 
     const valueOrLoading = (value: string) => (loading ? t('common.loading') : value);

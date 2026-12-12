@@ -12,7 +12,8 @@
     "users": "Users",
     "pantry": "Pantry",
     "calendar": "Calendar",
-    "shoppingList": "Shopping list"
+    "shoppingList": "Shopping list",
+    "summary": "Summary"
   },
   "admin": {
     "title": "Admin panel",
@@ -302,7 +303,9 @@
     "yes": "Yes",
     "no": "No",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "nameEnPlaceholder": "English name (optional)",
+    "nameEnMissing": "no English name"
   },
   "tagSelector": {
     "defaultLabel": "Select tags",
@@ -314,7 +317,8 @@
     "newPlaceholder": "New tag name (2–30 characters)",
     "create": "Add",
     "invalidLength": "Tag name must be between 2 and 30 characters.",
-    "createError": "Failed to add the tag. It may already exist."
+    "createError": "Failed to add the tag. It may already exist.",
+    "newEnPlaceholder": "English name (optional)"
   },
   "userMenu": {
     "ariaLabel": "User menu",
@@ -764,5 +768,52 @@
       "onList": "on list",
       "expired": "expired"
     }
+  },
+  "summary": {
+    "title": "Period summary",
+    "description": "Average daily calories, macronutrients and vitamins in the selected period compared with your needs.",
+    "from": "From",
+    "to": "To",
+    "presets": {
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "thisWeek": "This week",
+      "prevWeek": "Previous week",
+      "thisMonth": "This month"
+    },
+    "sourceEaten": "Eaten (diary)",
+    "sourcePlanned": "Planned (calendar)",
+    "sourceEatenHint": "Only meals moved to the diary are counted.",
+    "sourcePlannedHint": "All meals planned in the calendar are counted.",
+    "rangeRequired": "Select a date range.",
+    "invalidRange": "The start date cannot be after the end date.",
+    "rangeTooLong": "The range can be at most {{max}} days.",
+    "loadError": "Failed to load the summary.",
+    "macrosTitle": "Calories and macronutrients",
+    "daysInRange": "Days in period",
+    "daysWithEaten": "Days with diary entries",
+    "daysWithPlanned": "Days with planned meals",
+    "avgCalories": "Average kcal per day",
+    "averageHint": "Daily average over all {{days}} days of the period, compared with your daily target.",
+    "noEatenData": "No diary entries in this period.",
+    "noPlannedData": "No planned meals in this period.",
+    "noProfile": "Your dietetic profile is not set up, so the targets are default values.",
+    "vitaminsTitle": "Vitamins (% RDI)",
+    "vitaminsHint": "Average daily intake compared with the recommended daily intake. Below 80% means a deficiency.",
+    "vitaminNames": {
+      "VITAMIN_A": "Vitamin A",
+      "VITAMIN_C": "Vitamin C",
+      "VITAMIN_D": "Vitamin D",
+      "VITAMIN_E": "Vitamin E",
+      "VITAMIN_B12": "Vitamin B12"
+    },
+    "status": {
+      "DEFICIENT": "deficient",
+      "OPTIMAL": "optimal",
+      "HIGH": "above target"
+    },
+    "dailyTitle": "Day by day",
+    "day": "Day",
+    "entries": "Entries"
   }
 }

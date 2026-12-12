@@ -11,6 +11,8 @@ public class ShoppingListItemResponse {
     private UUID id;
     private UUID ingredientId;
     private String name;
+    /** English ingredient name; null for custom (non-catalog) products. */
+    private String nameEn;
     private boolean isCustom;
 
     private double amount;

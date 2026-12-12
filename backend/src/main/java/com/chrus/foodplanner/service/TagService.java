@@ -31,16 +31,17 @@ public class TagService {
 
         Tag tag = new Tag();
         tag.setName(normalizedName);
+        tag.setNameEn(normalizeNameEn(request.getNameEn()));
         Tag savedTag = tagRepository.save(tag);
 
-        return new TagResponse(savedTag.getId(), savedTag.getName());
+        return mapToResponse(savedTag);
     }
 
     @Transactional(readOnly = true)
     public List<TagResponse> findAllByOrderByNameAsc() {
         return tagRepository.findAllByOrderByNameAsc()
                 .stream()
-                .map(tag -> new TagResponse(tag.getId(), tag.getName()))
+                .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
@@ -60,10 +61,11 @@ public class TagService {
                 throw new IllegalArgumentException("Tag with this name already exists.");
             }
             tag.setName(normalizedName);
-            tag = tagRepository.save(tag);
         }
+        tag.setNameEn(normalizeNameEn(request.getNameEn()));
+        tag = tagRepository.save(tag);
 
-        return new TagResponse(tag.getId(), tag.getName());
+        return mapToResponse(tag);
     }
 
     @Transactional
@@ -76,5 +78,20 @@ public class TagService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tag not found"));
 
         tagRepository.delete(tag);
+    }
+
+    private TagResponse mapToResponse(Tag tag) {
+        return new TagResponse(tag.getId(), tag.getName(), tag.getNameEn());
+    }
+
+    /**
+     * Normalizes the optional English name the same way as the main name (trimmed, lowercase);
+     * blank values are stored as null.
+     */
+    private String normalizeNameEn(String nameEn) {
+        if (nameEn == null || nameEn.isBlank()) {
+            return null;
+        }
+        return nameEn.trim().toLowerCase();
     }
 }

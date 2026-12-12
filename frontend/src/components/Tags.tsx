@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { AuthContext } from '../context/AuthContext';
 import type { Tag } from './TagSelector';
+import { localizedName } from '../utils/localizedName';
 
 export default function Tags() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
     const authContext = useContext(AuthContext);
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
@@ -13,8 +15,10 @@ export default function Tags() {
     const [tags, setTags] = useState<Tag[]>([]);
     const [search, setSearch] = useState('');
     const [newTagName, setNewTagName] = useState('');
+    const [newTagNameEn, setNewTagNameEn] = useState('');
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editingName, setEditingName] = useState('');
+    const [editingNameEn, setEditingNameEn] = useState('');
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
@@ -38,8 +42,12 @@ export default function Tags() {
         setSuccessMsg('');
 
         try {
-            await axiosClient.post('/tags', { name: newTagName.trim() });
+            await axiosClient.post('/tags', {
+                name: newTagName.trim(),
+                nameEn: newTagNameEn.trim() || null,
+            });
             setNewTagName('');
+            setNewTagNameEn('');
             setSuccessMsg(t('tags.created'));
             await fetchTags();
         } catch {
@@ -50,6 +58,7 @@ export default function Tags() {
     const startEditing = (tag: Tag) => {
         setEditingId(tag.id);
         setEditingName(tag.name);
+        setEditingNameEn(tag.nameEn ?? '');
         setDeletingId(null);
         setError('');
         setSuccessMsg('');
@@ -60,9 +69,13 @@ export default function Tags() {
         setSuccessMsg('');
 
         try {
-            await axiosClient.put(`/tags/${id}`, { name: editingName.trim() });
+            await axiosClient.put(`/tags/${id}`, {
+                name: editingName.trim(),
+                nameEn: editingNameEn.trim() || null,
+            });
             setEditingId(null);
             setEditingName('');
+            setEditingNameEn('');
             setSuccessMsg(t('tags.updated'));
             await fetchTags();
         } catch {
@@ -84,15 +97,23 @@ export default function Tags() {
         }
     };
 
-    const filteredTags = tags.filter((tag) =>
-        tag.name.toLowerCase().includes(search.toLowerCase())
-    );
+    const filteredTags = tags
+        .filter((tag) => {
+            const query = search.toLowerCase();
+            return (
+                tag.name.toLowerCase().includes(query) ||
+                (tag.nameEn?.toLowerCase().includes(query) ?? false)
+            );
+        })
+        .sort((a, b) =>
+            localizedName(a.name, a.nameEn, isEn).localeCompare(localizedName(b.name, b.nameEn, isEn))
+        );
 
     return (
         <div className="max-w-3xl mx-auto mt-10 p-6 bg-white rounded-lg shadow-md flex flex-col gap-6">
             <h2 className="text-2xl font-bold text-emerald-600">{t('tags.title')}</h2>
 
-            <form onSubmit={handleCreate} className="flex gap-3">
+            <form onSubmit={handleCreate} className="flex flex-wrap gap-3">
                 <input
                     type="text"
                     placeholder={t('tags.newPlaceholder')}
@@ -100,8 +121,16 @@ export default function Tags() {
                     onChange={(e) => setNewTagName(e.target.value)}
                     minLength={2}
                     maxLength={30}
-                    className="flex-1 border border-gray-300 p-2 rounded focus:outline-none focus:border-emerald-500"
+                    className="flex-1 min-w-48 border border-gray-300 p-2 rounded focus:outline-none focus:border-emerald-500"
                     required
+                />
+                <input
+                    type="text"
+                    placeholder={t('tags.nameEnPlaceholder')}
+                    value={newTagNameEn}
+                    onChange={(e) => setNewTagNameEn(e.target.value)}
+                    maxLength={30}
+                    className="flex-1 min-w-48 border border-gray-300 p-2 rounded focus:outline-none focus:border-emerald-500"
                 />
                 <button
                     type="submit"
@@ -132,14 +161,22 @@ export default function Tags() {
                             className="p-3 flex items-center justify-between gap-4"
                         >
                             {editingId === tag.id ? (
-                                <div className="flex flex-1 items-center gap-2">
+                                <div className="flex flex-1 flex-wrap items-center gap-2">
                                     <input
                                         type="text"
                                         value={editingName}
                                         onChange={(e) => setEditingName(e.target.value)}
                                         minLength={2}
                                         maxLength={30}
-                                        className="flex-1 border border-gray-300 p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
+                                        className="flex-1 min-w-36 border border-gray-300 p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
+                                    />
+                                    <input
+                                        type="text"
+                                        value={editingNameEn}
+                                        onChange={(e) => setEditingNameEn(e.target.value)}
+                                        placeholder={t('tags.nameEnPlaceholder')}
+                                        maxLength={30}
+                                        className="flex-1 min-w-36 border border-gray-300 p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
                                     />
                                     <button
                                         type="button"
@@ -158,7 +195,15 @@ export default function Tags() {
                                 </div>
                             ) : (
                                 <>
-                                    <span className="font-medium text-gray-800">{tag.name}</span>
+                                    <span className="flex flex-wrap items-baseline gap-2">
+                                        <span className="font-medium text-gray-800">
+                                            {localizedName(tag.name, tag.nameEn, isEn)}
+                                        </span>
+                                        {/* The other language's name, so both are visible when managing tags */}
+                                        <span className="text-xs text-gray-400">
+                                            {tag.nameEn ? (isEn ? tag.name : tag.nameEn) : t('tags.nameEnMissing')}
+                                        </span>
+                                    </span>
 
                                     {isAdmin && (
                                         <div className="flex items-center gap-2">

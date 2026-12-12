@@ -2,6 +2,8 @@ export interface PantryItemResponse {
     id: string;
     ingredientId: string | null;
     name: string;
+    /** English ingredient name; null for custom (non-catalog) products */
+    nameEn?: string | null;
     isCustom?: boolean;
     custom?: boolean;
     amount: number;

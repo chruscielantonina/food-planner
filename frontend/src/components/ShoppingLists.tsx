@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
+import { localizedName } from '../utils/localizedName';
 import { getBackendErrorMessage } from '../api/errors';
 import type { PantryResponse } from '../types/pantry';
 import {
@@ -44,6 +45,7 @@ function progressPercent(bought: number, total: number): number {
 export default function ShoppingLists() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
+    const isEn = i18n.language.startsWith('en');
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [lists, setLists] = useState<ShoppingListResponse[]>([]);
@@ -342,7 +344,7 @@ export default function ShoppingLists() {
                                     bought ? 'text-gray-400 line-through' : 'text-gray-800'
                                 }`}
                             >
-                                {item.name}
+                                {localizedName(item.name, item.nameEn, isEn)}
                             </span>
                             <span
                                 className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
@@ -472,7 +474,7 @@ export default function ShoppingLists() {
                         >
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
                                 <span className={expired ? 'text-gray-400 line-through' : 'text-gray-800'}>
-                                    {p.name}
+                                    {localizedName(p.name, p.nameEn, isEn)}
                                 </span>
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 font-semibold">
                                     {formatAmount(p.amount)}

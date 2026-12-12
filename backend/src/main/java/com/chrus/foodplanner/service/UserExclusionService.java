@@ -99,9 +99,11 @@ public class UserExclusionService {
 
                 exclusion.getIngredient() != null ? exclusion.getIngredient().getId() : null,
                 exclusion.getIngredient() != null ? exclusion.getIngredient().getName() : null,
+                exclusion.getIngredient() != null ? exclusion.getIngredient().getNameEn() : null,
 
                 exclusion.getTag() != null ? exclusion.getTag().getId() : null,
-                exclusion.getTag() != null ? exclusion.getTag().getName() : null
+                exclusion.getTag() != null ? exclusion.getTag().getName() : null,
+                exclusion.getTag() != null ? exclusion.getTag().getNameEn() : null
         );
     }
 

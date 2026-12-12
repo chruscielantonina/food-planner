@@ -19,4 +19,8 @@ public class Tag {
 
     @Column(unique = true, nullable = false)
     private String name;
+
+    /** Optional English name shown when the UI language is English. */
+    @Column(name = "name_en")
+    private String nameEn;
 }

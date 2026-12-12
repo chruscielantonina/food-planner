@@ -152,7 +152,8 @@ public class MealService {
                 .tags(meal.getTags() != null ? meal.getTags().stream()
                         .map(mt -> new TagResponse(
                                 mt.getTag().getId(),
-                                mt.getTag().getName()
+                                mt.getTag().getName(),
+                                mt.getTag().getNameEn()
                         )).collect(Collectors.toList()) : List.of())
                 .recipeSteps(meal.getRecipeSteps() != null ? List.copyOf(meal.getRecipeSteps()) : List.of())
                 .build();

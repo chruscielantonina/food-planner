@@ -434,7 +434,7 @@ export default function Meals() {
                                                         key={tag.id}
                                                         className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
                                                     >
-                                                        #{tag.name}
+                                                        #{localizedName(tag.name, tag.nameEn, isEn)}
                                                     </span>
                                                 ))}
                                             </div>
@@ -774,7 +774,7 @@ export default function Meals() {
                                                 key={tag.id}
                                                 className="text-xs px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium"
                                             >
-                                                #{tag.name}
+                                                #{localizedName(tag.name, tag.nameEn, isEn)}
                                             </span>
                                         ))}
                                     </div>

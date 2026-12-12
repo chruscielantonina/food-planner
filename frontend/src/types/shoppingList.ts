@@ -2,6 +2,8 @@ export interface ShoppingListItemResponse {
     id: string;
     ingredientId: string | null;
     name: string;
+    /** English ingredient name; null for custom (non-catalog) products */
+    nameEn?: string | null;
     // Lombok boolean getters (isCustom / isBought) are serialized by Jackson without the "is" prefix
     isCustom?: boolean;
     custom?: boolean;

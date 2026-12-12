@@ -29,6 +29,7 @@ export interface DiaryEntry {
 export interface CatalogTag {
     id: string;
     name: string;
+    nameEn?: string | null;
 }
 
 export interface CatalogMeal {
@@ -58,8 +59,10 @@ export interface UserExclusion {
     userId: string;
     ingredientId: string | null;
     ingredientName: string | null;
+    ingredientNameEn?: string | null;
     tagId: string | null;
     tagName: string | null;
+    tagNameEn?: string | null;
 }
 
 export interface DietProfileSummary {

@@ -317,6 +317,7 @@ public class PantryService {
                 .id(item.getId())
                 .ingredientId(isCustom ? null : item.getIngredient().getId())
                 .name(name)
+                .nameEn(isCustom ? null : item.getIngredient().getNameEn())
                 .isCustom(isCustom)
                 .amount(item.getAmount())
                 .unit(item.getUnit())

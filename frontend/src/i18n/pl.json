@@ -12,7 +12,8 @@
     "users": "Użytkownicy",
     "pantry": "Spiżarnia",
     "calendar": "Kalendarz",
-    "shoppingList": "Lista zakupów"
+    "shoppingList": "Lista zakupów",
+    "summary": "Podsumowanie"
   },
   "admin": {
     "title": "Panel administratora",
@@ -302,7 +303,9 @@
     "yes": "Tak",
     "no": "Nie",
     "edit": "Edytuj",
-    "delete": "Usuń"
+    "delete": "Usuń",
+    "nameEnPlaceholder": "Nazwa po angielsku (opcjonalnie)",
+    "nameEnMissing": "brak nazwy EN"
   },
   "tagSelector": {
     "defaultLabel": "Wybierz tagi",
@@ -314,7 +317,8 @@
     "newPlaceholder": "Nazwa nowego tagu (2–30 znaków)",
     "create": "Dodaj",
     "invalidLength": "Nazwa tagu musi mieć od 2 do 30 znaków.",
-    "createError": "Nie udało się dodać tagu. Być może taki tag już istnieje."
+    "createError": "Nie udało się dodać tagu. Być może taki tag już istnieje.",
+    "newEnPlaceholder": "Nazwa EN (opcjonalnie)"
   },
   "userMenu": {
     "ariaLabel": "Menu użytkownika",
@@ -764,5 +768,52 @@
       "onList": "na liście",
       "expired": "przeterminowane"
     }
+  },
+  "summary": {
+    "title": "Podsumowanie okresowe",
+    "description": "Średnie dzienne spożycie kalorii, makroskładników i witamin w wybranym okresie na tle Twojego zapotrzebowania.",
+    "from": "Od",
+    "to": "Do",
+    "presets": {
+      "last7": "Ostatnie 7 dni",
+      "last30": "Ostatnie 30 dni",
+      "thisWeek": "Ten tydzień",
+      "prevWeek": "Poprzedni tydzień",
+      "thisMonth": "Ten miesiąc"
+    },
+    "sourceEaten": "Zjedzone (dziennik)",
+    "sourcePlanned": "Zaplanowane (kalendarz)",
+    "sourceEatenHint": "Liczone są tylko posiłki przeniesione do dziennika.",
+    "sourcePlannedHint": "Liczone są wszystkie posiłki zaplanowane w kalendarzu.",
+    "rangeRequired": "Wybierz zakres dat.",
+    "invalidRange": "Data początkowa nie może być późniejsza niż końcowa.",
+    "rangeTooLong": "Zakres może mieć najwyżej {{max}} dni.",
+    "loadError": "Nie udało się pobrać podsumowania.",
+    "macrosTitle": "Kalorie i makroskładniki",
+    "daysInRange": "Dni w okresie",
+    "daysWithEaten": "Dni z wpisami w dzienniku",
+    "daysWithPlanned": "Dni z zaplanowanymi posiłkami",
+    "avgCalories": "Średnio kcal dziennie",
+    "averageHint": "Średnia dzienna liczona na wszystkie {{days}} dni okresu, w porównaniu z dziennym celem.",
+    "noEatenData": "Brak wpisów w dzienniku w tym okresie.",
+    "noPlannedData": "Brak zaplanowanych posiłków w tym okresie.",
+    "noProfile": "Nie masz uzupełnionego profilu dietetycznego, więc cele są wartościami domyślnymi.",
+    "vitaminsTitle": "Witaminy (% RWS)",
+    "vitaminsHint": "Średnie dzienne spożycie względem zalecanego dziennego spożycia. Poniżej 80% oznacza niedobór.",
+    "vitaminNames": {
+      "VITAMIN_A": "Witamina A",
+      "VITAMIN_C": "Witamina C",
+      "VITAMIN_D": "Witamina D",
+      "VITAMIN_E": "Witamina E",
+      "VITAMIN_B12": "Witamina B12"
+    },
+    "status": {
+      "DEFICIENT": "niedobór",
+      "OPTIMAL": "w normie",
+      "HIGH": "powyżej normy"
+    },
+    "dailyTitle": "Dzień po dniu",
+    "day": "Dzień",
+    "entries": "Wpisy"
   }
 }

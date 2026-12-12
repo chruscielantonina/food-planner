@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
+import { localizedName } from '../utils/localizedName';
 
 export interface Tag {
     id: string;
     name: string;
+    nameEn?: string | null;
 }
 
 interface TagSelectorProps {
@@ -26,7 +28,8 @@ export default function TagSelector({
                                         variant = 'default',
                                         allowCreate = false,
                                     }: TagSelectorProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
 
     const [tags, setTags] = useState<Tag[]>([]);
     const [search, setSearch] = useState('');
@@ -35,6 +38,7 @@ export default function TagSelector({
 
     const [creating, setCreating] = useState(false);
     const [newTagName, setNewTagName] = useState('');
+    const [newTagNameEn, setNewTagNameEn] = useState('');
     const [createError, setCreateError] = useState('');
     const [savingTag, setSavingTag] = useState(false);
 
@@ -64,6 +68,7 @@ export default function TagSelector({
     const openCreate = () => {
         // Prefill with the search text, since that is usually the missing tag
         setNewTagName(search.trim());
+        setNewTagNameEn('');
         setCreateError('');
         setCreating(true);
     };
@@ -71,6 +76,7 @@ export default function TagSelector({
     const closeCreate = () => {
         setCreating(false);
         setNewTagName('');
+        setNewTagNameEn('');
         setCreateError('');
     };
 
@@ -95,7 +101,10 @@ export default function TagSelector({
         setSavingTag(true);
         setCreateError('');
         try {
-            const response = await axiosClient.post<Tag>('/tags', { name: trimmed });
+            const response = await axiosClient.post<Tag>('/tags', {
+                name: trimmed,
+                nameEn: newTagNameEn.trim() || null,
+            });
             const created = response.data;
             setTags((prev) =>
                 [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
@@ -110,9 +119,29 @@ export default function TagSelector({
         }
     };
 
-    const filteredTags = tags.filter((tag) =>
-        tag.name.toLowerCase().includes(search.toLowerCase())
-    );
+    const handleCreateKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        // Enter must create the tag, not submit the surrounding form
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            handleCreateTag();
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            closeCreate();
+        }
+    };
+
+    const filteredTags = tags
+        .filter((tag) => {
+            const query = search.toLowerCase();
+            return (
+                tag.name.toLowerCase().includes(query) ||
+                (tag.nameEn?.toLowerCase().includes(query) ?? false)
+            );
+        })
+        .sort((a, b) =>
+            localizedName(a.name, a.nameEn, isEn).localeCompare(localizedName(b.name, b.nameEn, isEn))
+        );
 
     const selectedClasses =
         variant === 'danger'
@@ -150,7 +179,7 @@ export default function TagSelector({
 
             {allowCreate && creating && (
                 <div className="flex flex-col gap-1 bg-gray-50 border border-gray-200 rounded p-2">
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <input
                             type="text"
                             autoFocus
@@ -158,18 +187,17 @@ export default function TagSelector({
                             maxLength={TAG_MAX_LENGTH}
                             placeholder={t('tagSelector.newPlaceholder')}
                             onChange={(e) => setNewTagName(e.target.value)}
-                            onKeyDown={(e) => {
-                                // Enter must create the tag, not submit the surrounding form
-                                if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    handleCreateTag();
-                                } else if (e.key === 'Escape') {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    closeCreate();
-                                }
-                            }}
-                            className="flex-1 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
+                            onKeyDown={handleCreateKeyDown}
+                            className="flex-1 min-w-36 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
+                        />
+                        <input
+                            type="text"
+                            value={newTagNameEn}
+                            maxLength={TAG_MAX_LENGTH}
+                            placeholder={t('tagSelector.newEnPlaceholder')}
+                            onChange={(e) => setNewTagNameEn(e.target.value)}
+                            onKeyDown={handleCreateKeyDown}
+                            className="flex-1 min-w-36 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
                         />
                         <button
                             type="button"
@@ -211,7 +239,7 @@ export default function TagSelector({
                                         isSelected ? selectedClasses : unselectedClasses
                                     }`}
                                 >
-                                    {tag.name}
+                                    {localizedName(tag.name, tag.nameEn, isEn)}
                                 </button>
                             );
                         })

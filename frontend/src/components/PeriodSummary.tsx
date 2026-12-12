@@ -1,0 +1,408 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import axiosClient from '../api/axiosClient';
+import { getBackendErrorMessage } from '../api/errors';
+import NutritionProgressBar from './NutritionProgressBar';
+import { isOverTarget } from '../utils/nutrition';
+import type { MacroTotals } from '../types/calendar';
+import type { PeriodSummaryResponse, VitaminStatus, VitaminStatusDto } from '../types/analytics';
+
+type SummarySource = 'EATEN' | 'PLANNED';
+type RangePreset = 'last7' | 'last30' | 'thisWeek' | 'prevWeek' | 'thisMonth';
+
+// Same limit as AnalyticsService.MAX_ANALYTICS_DAYS on the backend
+const MAX_RANGE_DAYS = 90;
+
+const PRESETS: RangePreset[] = ['last7', 'last30', 'thisWeek', 'prevWeek', 'thisMonth'];
+
+function toDateKey(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function parseDateKey(dateKey: string): Date {
+    const [y, m, d] = dateKey.split('-').map(Number);
+    return new Date(y, m - 1, d);
+}
+
+function addDays(date: Date, delta: number): Date {
+    const next = new Date(date);
+    next.setDate(next.getDate() + delta);
+    return next;
+}
+
+function getStartOfWeek(date: Date): Date {
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const day = d.getDay() === 0 ? 7 : d.getDay();
+    return addDays(d, 1 - day);
+}
+
+function getPresetRange(preset: RangePreset): { from: string; to: string } {
+    const today = new Date();
+    switch (preset) {
+        case 'last30':
+            return { from: toDateKey(addDays(today, -29)), to: toDateKey(today) };
+        case 'thisWeek':
+            return { from: toDateKey(getStartOfWeek(today)), to: toDateKey(today) };
+        case 'prevWeek': {
+            const start = addDays(getStartOfWeek(today), -7);
+            return { from: toDateKey(start), to: toDateKey(addDays(start, 6)) };
+        }
+        case 'thisMonth':
+            return {
+                from: toDateKey(new Date(today.getFullYear(), today.getMonth(), 1)),
+                to: toDateKey(today),
+            };
+        case 'last7':
+        default:
+            return { from: toDateKey(addDays(today, -6)), to: toDateKey(today) };
+    }
+}
+
+function daysBetweenInclusive(from: string, to: string): number {
+    const ms = parseDateKey(to).getTime() - parseDateKey(from).getTime();
+    return Math.round(ms / 86_400_000) + 1;
+}
+
+function formatNumber(value: number, digits = 1): string {
+    const factor = 10 ** digits;
+    return String(Math.round(value * factor) / factor);
+}
+
+const STATUS_CLASSES: Record<VitaminStatus, { badge: string; bar: string }> = {
+    DEFICIENT: { badge: 'bg-red-100 text-red-700', bar: 'bg-red-500' },
+    OPTIMAL: { badge: 'bg-emerald-100 text-emerald-800', bar: 'bg-emerald-600' },
+    HIGH: { badge: 'bg-amber-100 text-amber-800', bar: 'bg-amber-500' },
+};
+
+/**
+ * Period summary (UC-6.3): average daily calories, macronutrients and vitamin RWS coverage
+ * for a selected date range, based on eaten (diary) or planned (calendar) meals.
+ */
+export default function PeriodSummary() {
+    const { t, i18n } = useTranslation();
+    const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
+
+    const [dateFrom, setDateFrom] = useState(() => getPresetRange('last7').from);
+    const [dateTo, setDateTo] = useState(() => getPresetRange('last7').to);
+    const [source, setSource] = useState<SummarySource>('EATEN');
+
+    const [data, setData] = useState<PeriodSummaryResponse | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+
+    const rangeDays = dateFrom && dateTo ? daysBetweenInclusive(dateFrom, dateTo) : 0;
+    const rangeError = !dateFrom || !dateTo
+        ? t('summary.rangeRequired')
+        : rangeDays < 1
+            ? t('summary.invalidRange')
+            : rangeDays > MAX_RANGE_DAYS
+                ? t('summary.rangeTooLong', { max: MAX_RANGE_DAYS })
+                : '';
+
+    const fetchSummary = useCallback(async (from: string, to: string) => {
+        setLoading(true);
+        setError('');
+        try {
+            const res = await axiosClient.get<PeriodSummaryResponse>('/analytics/period-summary', {
+                params: { dateFrom: from, dateTo: to },
+            });
+            setData(res.data);
+        } catch (err) {
+            setData(null);
+            setError(getBackendErrorMessage(err) ?? t('summary.loadError'));
+        } finally {
+            setLoading(false);
+        }
+    }, [t]);
+
+    useEffect(() => {
+        if (rangeError) return;
+        // Fetching is the external sync this effect exists for
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        fetchSummary(dateFrom, dateTo);
+    }, [dateFrom, dateTo, rangeError, fetchSummary]);
+
+    const applyPreset = (preset: RangePreset) => {
+        const range = getPresetRange(preset);
+        setDateFrom(range.from);
+        setDateTo(range.to);
+    };
+
+    const activePreset = PRESETS.find((p) => {
+        const range = getPresetRange(p);
+        return range.from === dateFrom && range.to === dateTo;
+    });
+
+    const isEaten = source === 'EATEN';
+    const average: MacroTotals | null = data
+        ? isEaten ? data.eatenDailyAverage : data.plannedDailyAverage
+        : null;
+    const daysWithEntries = data ? (isEaten ? data.daysWithEatenMeals : data.daysWithPlannedMeals) : 0;
+
+    const formatDay = (dateKey: string) =>
+        new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(
+            parseDateKey(dateKey)
+        );
+
+    const formatRange = (from: string, to: string) => {
+        const fmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+        return from === to ? fmt.format(parseDateKey(from)) : `${fmt.format(parseDateKey(from))} – ${fmt.format(parseDateKey(to))}`;
+    };
+
+    const vitaminLabel = (vit: VitaminStatusDto) =>
+        t(`summary.vitaminNames.${vit.code}`, { defaultValue: vit.name });
+
+    return (
+        <div className="max-w-4xl mx-auto mt-4 mb-10 flex flex-col gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-4">
+                <div>
+                    <h2 className="text-2xl font-bold text-emerald-600">{t('summary.title')}</h2>
+                    <p className="text-sm text-gray-500 mt-1">{t('summary.description')}</p>
+                </div>
+
+                <div className="flex flex-wrap items-end gap-3">
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs font-bold text-gray-600">{t('summary.from')}</span>
+                        <input
+                            type="date"
+                            value={dateFrom}
+                            max={dateTo || undefined}
+                            onChange={(e) => setDateFrom(e.target.value)}
+                            className="border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                        />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs font-bold text-gray-600">{t('summary.to')}</span>
+                        <input
+                            type="date"
+                            value={dateTo}
+                            min={dateFrom || undefined}
+                            onChange={(e) => setDateTo(e.target.value)}
+                            className="border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                        />
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                        {PRESETS.map((preset) => (
+                            <button
+                                key={preset}
+                                type="button"
+                                onClick={() => applyPreset(preset)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                                    activePreset === preset
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                }`}
+                            >
+                                {t(`summary.presets.${preset}`)}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-lg max-w-md">
+                    {(['EATEN', 'PLANNED'] as SummarySource[]).map((s) => (
+                        <button
+                            key={s}
+                            type="button"
+                            onClick={() => setSource(s)}
+                            className={`py-2 rounded-md text-sm font-semibold transition cursor-pointer ${
+                                source === s
+                                    ? 'bg-white text-emerald-700 shadow-sm'
+                                    : 'text-gray-600 hover:text-gray-800'
+                            }`}
+                        >
+                            {s === 'EATEN' ? t('summary.sourceEaten') : t('summary.sourcePlanned')}
+                        </button>
+                    ))}
+                </div>
+                <p className="text-xs text-gray-500 -mt-2">
+                    {isEaten ? t('summary.sourceEatenHint') : t('summary.sourcePlannedHint')}
+                </p>
+
+                {rangeError && <p className="text-sm text-red-600">{rangeError}</p>}
+            </div>
+
+            {error && (
+                <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>
+            )}
+
+            {loading && !data && (
+                <p className="text-sm text-gray-500 text-center py-6">{t('common.loading')}</p>
+            )}
+
+            {data && average && !rangeError && (
+                <div className={`flex flex-col gap-4 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-4">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h3 className="text-lg font-bold text-gray-800">{t('summary.macrosTitle')}</h3>
+                            <span className="text-xs text-gray-500">{formatRange(data.dateFrom, data.dateTo)}</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                                <div className="text-xs text-gray-500">{t('summary.daysInRange')}</div>
+                                <div className="text-xl font-bold text-gray-800">{data.totalDays}</div>
+                            </div>
+                            <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                                <div className="text-xs text-gray-500">
+                                    {isEaten ? t('summary.daysWithEaten') : t('summary.daysWithPlanned')}
+                                </div>
+                                <div className="text-xl font-bold text-gray-800">
+                                    {daysWithEntries}
+                                    <span className="text-sm font-normal text-gray-500"> / {data.totalDays}</span>
+                                </div>
+                            </div>
+                            <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                                <div className="text-xs text-gray-500">{t('summary.avgCalories')}</div>
+                                <div
+                                    className={`text-xl font-bold ${
+                                        isOverTarget(average.calories, data.dailyTargets.calories)
+                                            ? 'text-red-600'
+                                            : 'text-emerald-700'
+                                    }`}
+                                >
+                                    {Math.round(average.calories)} kcal
+                                </div>
+                            </div>
+                        </div>
+
+                        {daysWithEntries === 0 ? (
+                            <p className="text-sm text-gray-400 italic">
+                                {isEaten ? t('summary.noEatenData') : t('summary.noPlannedData')}
+                            </p>
+                        ) : (
+                            <>
+                                <p className="text-xs text-gray-500">
+                                    {t('summary.averageHint', { days: data.totalDays })}
+                                </p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                                    <NutritionProgressBar
+                                        label={t('diary.calories')}
+                                        value={average.calories}
+                                        target={data.dailyTargets.calories}
+                                        unit="kcal"
+                                        barClassName="bg-emerald-600"
+                                    />
+                                    <NutritionProgressBar
+                                        label={t('diary.protein')}
+                                        value={average.protein}
+                                        target={data.dailyTargets.protein}
+                                        unit="g"
+                                        barClassName="bg-blue-500"
+                                    />
+                                    <NutritionProgressBar
+                                        label={t('diary.fat')}
+                                        value={average.fats}
+                                        target={data.dailyTargets.fats}
+                                        unit="g"
+                                        barClassName="bg-amber-500"
+                                    />
+                                    <NutritionProgressBar
+                                        label={t('diary.carbs')}
+                                        value={average.carbs}
+                                        target={data.dailyTargets.carbs}
+                                        unit="g"
+                                        barClassName="bg-violet-500"
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {!data.profileConfigured && (
+                            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                                {t('summary.noProfile')}
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-3">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-800">{t('summary.vitaminsTitle')}</h3>
+                            <p className="text-xs text-gray-500 mt-0.5">{t('summary.vitaminsHint')}</p>
+                        </div>
+
+                        <div className="flex flex-col divide-y divide-gray-100">
+                            {data.vitamins.map((vit) => {
+                                const percent = isEaten ? vit.eatenRwsPercent : vit.plannedRwsPercent;
+                                const avg = isEaten ? vit.eatenDailyAverage : vit.plannedDailyAverage;
+                                const status = isEaten ? vit.eatenStatus : vit.plannedStatus;
+                                const classes = STATUS_CLASSES[status] ?? STATUS_CLASSES.OPTIMAL;
+                                return (
+                                    <div key={vit.code} className="py-2.5 flex flex-col gap-1.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                            <span className="font-semibold text-gray-800">{vitaminLabel(vit)}</span>
+                                            <span className="flex items-center gap-2 text-xs text-gray-600">
+                                                <span>
+                                                    {formatNumber(avg)} / {formatNumber(vit.dailyTarget)} {vit.unit}
+                                                </span>
+                                                <span className="font-bold text-gray-800">{Math.round(percent)}%</span>
+                                                <span className={`px-2 py-0.5 rounded-full font-semibold ${classes.badge}`}>
+                                                    {t(`summary.status.${status}`)}
+                                                </span>
+                                            </span>
+                                        </div>
+                                        <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                            <div
+                                                className={`h-full ${classes.bar}`}
+                                                style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-3">
+                        <h3 className="text-lg font-bold text-gray-800">{t('summary.dailyTitle')}</h3>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead>
+                                <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
+                                    <th className="py-2 pr-3 font-semibold">{t('summary.day')}</th>
+                                    <th className="py-2 px-3 font-semibold text-right">kcal</th>
+                                    <th className="py-2 px-3 font-semibold text-right">{t('macros.proteinShort')}</th>
+                                    <th className="py-2 px-3 font-semibold text-right">{t('macros.fatShort')}</th>
+                                    <th className="py-2 px-3 font-semibold text-right">{t('macros.carbsShort')}</th>
+                                    <th className="py-2 pl-3 font-semibold text-right">{t('summary.entries')}</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {data.dailyBreakdown.map((day) => {
+                                    const macros = isEaten ? day.eaten : day.planned;
+                                    const count = isEaten ? day.eatenMealsCount : day.plannedMealsCount;
+                                    const over = isOverTarget(macros.calories, data.dailyTargets.calories);
+                                    return (
+                                        <tr
+                                            key={day.date}
+                                            className={`border-b border-gray-100 last:border-0 ${
+                                                count === 0 ? 'text-gray-400' : 'text-gray-700'
+                                            }`}
+                                        >
+                                            <td className="py-2 pr-3 whitespace-nowrap">{formatDay(day.date)}</td>
+                                            <td
+                                                className={`py-2 px-3 text-right font-semibold ${
+                                                    over ? 'text-red-600' : ''
+                                                }`}
+                                            >
+                                                {Math.round(macros.calories)}
+                                            </td>
+                                            <td className="py-2 px-3 text-right">{formatNumber(macros.protein)}</td>
+                                            <td className="py-2 px-3 text-right">{formatNumber(macros.fats)}</td>
+                                            <td className="py-2 px-3 text-right">{formatNumber(macros.carbs)}</td>
+                                            <td className="py-2 pl-3 text-right">{count}</td>
+                                        </tr>
+                                    );
+                                })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}

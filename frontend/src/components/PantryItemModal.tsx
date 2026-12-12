@@ -220,7 +220,9 @@ export default function PantryItemModal({
                         ) : (
                             <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
                                 <div className="text-xs text-gray-500">{t('pantry.productLabel')}</div>
-                                <div className="font-semibold text-gray-800">{item.name}</div>
+                                <div className="font-semibold text-gray-800">
+                                    {isEn && item.nameEn ? item.nameEn : item.name}
+                                </div>
                             </div>
                         )
                     ) : (

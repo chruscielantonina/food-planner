@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
+import { localizedName } from '../utils/localizedName';
 import {
     isCustomPantryItem,
     type PantryItemResponse,
@@ -43,6 +44,7 @@ function getExpirationCategory(item: PantryItemResponse): Exclude<StatusFilter, 
 export default function Pantry() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
+    const isEn = i18n.language.startsWith('en');
 
     const [pantry, setPantry] = useState<PantryResponse | null>(null);
     const [loading, setLoading] = useState(true);
@@ -79,7 +81,11 @@ export default function Pantry() {
     const visibleItems = useMemo(() => {
         const query = search.trim().toLowerCase();
         return items.filter((item) => {
-            if (query && !item.name.toLowerCase().includes(query)) {
+            if (
+                query &&
+                !item.name.toLowerCase().includes(query) &&
+                !(item.nameEn?.toLowerCase().includes(query) ?? false)
+            ) {
                 return false;
             }
             if (statusFilter !== 'all' && getExpirationCategory(item) !== statusFilter) {
@@ -304,7 +310,7 @@ export default function Pantry() {
                                 <div className="flex flex-col gap-1.5 min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-medium text-gray-800">
-                                            {item.name}
+                                            {localizedName(item.name, item.nameEn, isEn)}
                                         </span>
                                         <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                                             {formatAmount(item.amount)}

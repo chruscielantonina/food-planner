@@ -13,7 +13,9 @@ public class UserExclusionResponse {
 
     private UUID ingredientId;
     private String ingredientName;
+    private String ingredientNameEn;
 
     private UUID tagId;
     private String tagName;
+    private String tagNameEn;
 }
