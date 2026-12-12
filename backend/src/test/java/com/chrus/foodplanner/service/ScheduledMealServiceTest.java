@@ -284,6 +284,86 @@ class ScheduledMealServiceTest {
         verify(scheduledMealRepository, never()).delete(any());
     }
 
+    /**
+     * Verifies that another user's private meal cannot be scheduled, even when its ID is known.
+     */
+    @Test
+    void shouldThrowResourceNotFoundException_whenSchedulingAnotherUsersPrivateMeal() {
+        User user = createUser();
+        User owner = createUser();
+        Meal privateMeal = createMealWithRice(1, 100.0);
+        privateMeal.setPublic(false);
+        privateMeal.setUser(owner);
+
+        ScheduledMealRequest request = new ScheduledMealRequest();
+        request.setMealId(privateMeal.getId());
+        request.setScheduledDate(LocalDate.of(2026, 12, 2));
+        request.setMealType(MealTypeEnum.LUNCH);
+        request.setServings(1.0);
+
+        when(mealRepository.findById(privateMeal.getId())).thenReturn(Optional.of(privateMeal));
+
+        assertThatThrownBy(() -> scheduledMealService.createScheduledMeal(request, user))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Meal not found: " + privateMeal.getId());
+
+        verify(scheduledMealRepository, never()).save(any());
+    }
+
+    /**
+     * Verifies that a scheduled entry cannot be switched to another user's private meal.
+     */
+    @Test
+    void shouldThrowResourceNotFoundException_whenReplacingWithAnotherUsersPrivateMeal() {
+        User user = createUser();
+        User owner = createUser();
+        Meal privateMeal = createMealWithRice(1, 100.0);
+        privateMeal.setPublic(false);
+        privateMeal.setUser(owner);
+
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setId(UUID.randomUUID());
+        entry.setUser(user);
+        entry.setMeal(createMealWithRice(1, 100.0));
+        entry.setServings(1.0);
+
+        ScheduledMealUpdateRequest request = new ScheduledMealUpdateRequest();
+        request.setMealId(privateMeal.getId());
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId()))
+                .thenReturn(Optional.of(entry));
+        when(mealRepository.findById(privateMeal.getId())).thenReturn(Optional.of(privateMeal));
+
+        assertThatThrownBy(() -> scheduledMealService.updateScheduledMeal(entry.getId(), request, user))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(scheduledMealRepository, never()).save(any());
+    }
+
+    /**
+     * Verifies that the owner can schedule their own private meal.
+     */
+    @Test
+    void shouldScheduleOwnPrivateMeal() {
+        User user = createUser();
+        Meal privateMeal = createMealWithRice(1, 100.0);
+        privateMeal.setPublic(false);
+        privateMeal.setUser(user);
+
+        ScheduledMealRequest request = new ScheduledMealRequest();
+        request.setMealId(privateMeal.getId());
+        request.setScheduledDate(LocalDate.of(2026, 12, 2));
+        request.setMealType(MealTypeEnum.LUNCH);
+        request.setServings(1.0);
+
+        when(mealRepository.findById(privateMeal.getId())).thenReturn(Optional.of(privateMeal));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealResponse response = scheduledMealService.createScheduledMeal(request, user);
+
+        assertThat(response.getMealId()).isEqualTo(privateMeal.getId());
+    }
+
     private User createUser() {
         User user = new User();
         user.setId(UUID.randomUUID());
@@ -308,6 +388,7 @@ class ScheduledMealServiceTest {
         meal.setId(UUID.randomUUID());
         meal.setName("Rice Bowl");
         meal.setDefaultServings(defaultServings);
+        meal.setPublic(true);
 
         MealIngredient mi = new MealIngredient();
         mi.setMeal(meal);

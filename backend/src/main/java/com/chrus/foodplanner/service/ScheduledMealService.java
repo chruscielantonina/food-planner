@@ -64,13 +64,9 @@ public class ScheduledMealService {
         entry.setPrepDay(false);
 
         if (hasMeal) {
-            Meal meal = mealRepository.findById(request.getMealId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + request.getMealId()));
-            entry.setMeal(meal);
+            entry.setMeal(findAccessibleMeal(request.getMealId(), currentUser));
         } else {
-            Ingredient ingredient = ingredientRepository.findById(request.getIngredientId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + request.getIngredientId()));
-            entry.setIngredient(ingredient);
+            entry.setIngredient(findVisibleIngredient(request.getIngredientId()));
         }
 
         ScheduledMeal saved = scheduledMealRepository.save(entry);
@@ -97,14 +93,10 @@ public class ScheduledMealService {
             }
 
             if (request.getMealId() != null) {
-                Meal newMeal = mealRepository.findById(request.getMealId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + request.getMealId()));
-                entry.setMeal(newMeal);
+                entry.setMeal(findAccessibleMeal(request.getMealId(), currentUser));
                 entry.setIngredient(null);
             } else {
-                Ingredient newIngredient = ingredientRepository.findById(request.getIngredientId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + request.getIngredientId()));
-                entry.setIngredient(newIngredient);
+                entry.setIngredient(findVisibleIngredient(request.getIngredientId()));
                 entry.setMeal(null);
             }
         }
@@ -217,6 +209,26 @@ public class ScheduledMealService {
                 .fats(round1(fats))
                 .carbs(round1(carbs))
                 .build();
+    }
+
+    /**
+     * Loads a meal the user is allowed to schedule: a public meal or one of their own.
+     * Another user's private meal is reported as not found, so its existence is not revealed.
+     */
+    private Meal findAccessibleMeal(UUID mealId, User currentUser) {
+        return mealRepository.findById(mealId)
+                .filter(meal -> meal.isPublic()
+                        || (meal.getUser() != null && meal.getUser().getId().equals(currentUser.getId())))
+                .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + mealId));
+    }
+
+    /**
+     * Loads an ingredient that can be scheduled; hidden (soft-deleted) ingredients are rejected.
+     */
+    private Ingredient findVisibleIngredient(UUID ingredientId) {
+        return ingredientRepository.findById(ingredientId)
+                .filter(ingredient -> !ingredient.isHidden())
+                .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + ingredientId));
     }
 
     private double safe(Double value) {
