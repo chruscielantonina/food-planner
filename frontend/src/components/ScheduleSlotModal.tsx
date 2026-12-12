@@ -404,6 +404,7 @@ export default function ScheduleSlotModal({
                 scheduledDate: editDate,
                 mealType: editMealType,
                 scheduledTime: editTime || null,
+                clearScheduledTime: !editTime,
             });
             onScheduleChanged();
         } catch {
@@ -532,12 +533,25 @@ export default function ScheduleSlotModal({
                                     <span className="block text-xs font-bold text-gray-600 mb-1">
                                         {t('calendar.slot.timeOptional')}
                                     </span>
-                                        <input
-                                            type="time"
-                                            value={editTime}
-                                            onChange={(e) => setEditTime(e.target.value)}
-                                            className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                        />
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="time"
+                                                value={editTime}
+                                                onChange={(e) => setEditTime(e.target.value)}
+                                                className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                            />
+                                            {editTime && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setEditTime('')}
+                                                    title={t('calendar.slot.clearTime')}
+                                                    aria-label={t('calendar.slot.clearTime')}
+                                                    className="shrink-0 px-2 py-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                                                >
+                                                    ×
+                                                </button>
+                                            )}
+                                        </div>
                                     </label>
                                 </div>
 

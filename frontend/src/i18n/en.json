@@ -600,6 +600,7 @@
       "choose": "Choose",
       "swap": "Swap",
       "timeOptional": "Time (opt.)",
+      "clearTime": "Remove time",
       "dateLabel": "Date",
       "mealTypeLabel": "Meal type",
       "recommendError": "Failed to load recommendations.",

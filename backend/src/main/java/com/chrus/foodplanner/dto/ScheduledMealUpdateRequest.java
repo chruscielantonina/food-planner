@@ -20,4 +20,10 @@ public class ScheduledMealUpdateRequest {
     private MealTypeEnum mealType;
     private LocalDate scheduledDate;
     private LocalTime scheduledTime;
+
+    /**
+     * When true, the scheduled time is removed. Needed because a null scheduledTime
+     * means "leave unchanged" in this partial update.
+     */
+    private Boolean clearScheduledTime;
 }

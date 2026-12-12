@@ -3,6 +3,7 @@ package com.chrus.foodplanner.repository;
 import com.chrus.foodplanner.model.Meal;
 import com.chrus.foodplanner.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -51,4 +52,15 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
      * @return a list of meals belonging to the specified user
      */
     List<Meal> findAllByUser(User user);
+
+    /**
+     * Clears the parent link of all variants created from the given meal,
+     * so that the base meal can be deleted while its variants remain as regular meals.
+     *
+     * @param parent the base meal that is about to be deleted
+     * @return the number of detached variants
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Meal m SET m.parentMeal = NULL WHERE m.parentMeal = :parent")
+    int detachVariants(@Param("parent") Meal parent);
 }

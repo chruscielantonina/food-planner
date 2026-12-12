@@ -271,6 +271,9 @@ public class MealService {
         }
 
         userFavoriteMealRepository.deleteAllByMealId(meal.getId());
+        // Variants of this meal stay as regular meals; detach them explicitly so the delete
+        // also works on databases created before parent_meal_id had ON DELETE SET NULL
+        mealRepository.detachVariants(meal);
         mealRepository.delete(meal);
     }
 
@@ -367,8 +370,9 @@ public class MealService {
         }
 
         Meal clonedMeal = new Meal();
-        clonedMeal.setName(baseMeal.getName() + " (wariant)");
-        clonedMeal.setNameEn(baseMeal.getNameEn() != null ? baseMeal.getNameEn() + " (variant)" : null);
+        // The variant keeps the original names; the "Variant" badge marks it and the user can rename it
+        clonedMeal.setName(baseMeal.getName());
+        clonedMeal.setNameEn(baseMeal.getNameEn());
         clonedMeal.setRecipeSteps(baseMeal.getRecipeSteps() != null
                 ? new ArrayList<>(baseMeal.getRecipeSteps())
                 : new ArrayList<>());

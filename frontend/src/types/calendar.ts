@@ -41,6 +41,7 @@ export interface ScheduledMealUpdateRequest {
     mealType?: MealType;
     scheduledDate?: string;
     scheduledTime?: string | null;
+    clearScheduledTime?: boolean;
 }
 
 export interface ScaledIngredientDto {

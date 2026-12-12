@@ -180,6 +180,37 @@ class ScheduledMealServiceTest {
     }
 
     /**
+     * Verifies that clearScheduledTime removes the time, while a null scheduledTime alone keeps it.
+     */
+    @Test
+    void shouldClearScheduledTime_onlyWhenExplicitlyRequested() {
+        User user = createUser();
+        Meal meal = createMealWithRice(1, 100.0);
+
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setId(UUID.randomUUID());
+        entry.setUser(user);
+        entry.setMeal(meal);
+        entry.setServings(1.0);
+        entry.setScheduledTime(java.time.LocalTime.of(8, 30));
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId()))
+                .thenReturn(Optional.of(entry));
+        when(scheduledMealRepository.save(entry)).thenReturn(entry);
+
+        ScheduledMealUpdateRequest keepRequest = new ScheduledMealUpdateRequest();
+        keepRequest.setServings(1.5);
+        scheduledMealService.updateScheduledMeal(entry.getId(), keepRequest, user);
+        assertThat(entry.getScheduledTime()).isEqualTo(java.time.LocalTime.of(8, 30));
+
+        ScheduledMealUpdateRequest clearRequest = new ScheduledMealUpdateRequest();
+        clearRequest.setClearScheduledTime(true);
+        ScheduledMealResponse response = scheduledMealService.updateScheduledMeal(entry.getId(), clearRequest, user);
+        assertThat(entry.getScheduledTime()).isNull();
+        assertThat(response.getScheduledTime()).isNull();
+    }
+
+    /**
      * Verifies that requesting more servings than available in the linked batch throws {@link IllegalArgumentException}.
      */
     @Test

@@ -132,7 +132,9 @@ public class ScheduledMealService {
         if (request.getScheduledDate() != null) {
             entry.setScheduledDate(request.getScheduledDate());
         }
-        if (request.getScheduledTime() != null) {
+        if (Boolean.TRUE.equals(request.getClearScheduledTime())) {
+            entry.setScheduledTime(null);
+        } else if (request.getScheduledTime() != null) {
             entry.setScheduledTime(request.getScheduledTime());
         }
 

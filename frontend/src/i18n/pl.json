@@ -600,6 +600,7 @@
       "choose": "Wybierz",
       "swap": "Zamień",
       "timeOptional": "Godzina (opc.)",
+      "clearTime": "Usuń godzinę",
       "dateLabel": "Data",
       "mealTypeLabel": "Pora posiłku",
       "recommendError": "Nie udało się pobrać rekomendacji.",

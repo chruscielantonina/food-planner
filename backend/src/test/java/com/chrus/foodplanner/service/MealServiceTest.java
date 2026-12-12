@@ -150,6 +150,7 @@ class MealServiceTest {
 
         mealService.deleteMeal(meal.getId(), admin);
 
+        verify(mealRepository).detachVariants(meal);
         verify(mealRepository).delete(meal);
     }
 
@@ -259,7 +260,7 @@ class MealServiceTest {
 
         MealResponse cloned = mealService.cloneMeal(baseMeal.getId(), cloner);
 
-        assertThat(cloned.getName()).isEqualTo("Pancakes (wariant)");
+        assertThat(cloned.getName()).isEqualTo("Pancakes");
         assertThat(cloned.getParentMealId()).isEqualTo(baseMeal.getId());
         assertThat(cloned.getDefaultServings()).isEqualTo(2);
     }
@@ -284,7 +285,7 @@ class MealServiceTest {
     }
 
     /**
-     * Verifies that a variant copies the English name with a suffix and the recipe steps of the base meal.
+     * Verifies that a variant copies the English name unchanged and the recipe steps of the base meal.
      */
     @Test
     void shouldCopyEnglishNameAndRecipeSteps_whenCloningMeal() {
@@ -299,7 +300,7 @@ class MealServiceTest {
 
         MealResponse cloned = mealService.cloneMeal(baseMeal.getId(), cloner);
 
-        assertThat(cloned.getNameEn()).isEqualTo("Pancakes (variant)");
+        assertThat(cloned.getNameEn()).isEqualTo("Pancakes");
         assertThat(cloned.getRecipeSteps()).containsExactly("Mix.", "Fry.");
     }
 
