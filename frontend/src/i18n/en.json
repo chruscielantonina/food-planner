@@ -309,7 +309,12 @@
     "searchPlaceholder": "Search tags...",
     "loading": "Loading tags...",
     "loadError": "Failed to load the tag list.",
-    "empty": "No matching tags."
+    "empty": "No matching tags.",
+    "add": "Add tag",
+    "newPlaceholder": "New tag name (2–30 characters)",
+    "create": "Add",
+    "invalidLength": "Tag name must be between 2 and 30 characters.",
+    "createError": "Failed to add the tag. It may already exist."
   },
   "userMenu": {
     "ariaLabel": "User menu",

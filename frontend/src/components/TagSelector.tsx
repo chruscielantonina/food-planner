@@ -12,13 +12,19 @@ interface TagSelectorProps {
     onChange: (tagIds: string[]) => void;
     label?: string;
     variant?: 'default' | 'danger';
+    /** Shows "+ Add tag" so the user can create a tag in place (UC-9.2); the new tag is selected */
+    allowCreate?: boolean;
 }
+
+const TAG_MIN_LENGTH = 2;
+const TAG_MAX_LENGTH = 30;
 
 export default function TagSelector({
                                         selectedTagIds,
                                         onChange,
                                         label,
                                         variant = 'default',
+                                        allowCreate = false,
                                     }: TagSelectorProps) {
     const { t } = useTranslation();
 
@@ -26,6 +32,11 @@ export default function TagSelector({
     const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+
+    const [creating, setCreating] = useState(false);
+    const [newTagName, setNewTagName] = useState('');
+    const [createError, setCreateError] = useState('');
+    const [savingTag, setSavingTag] = useState(false);
 
     useEffect(() => {
         const fetchTags = async () => {
@@ -47,6 +58,55 @@ export default function TagSelector({
             onChange(selectedTagIds.filter((tagId) => tagId !== id));
         } else {
             onChange([...selectedTagIds, id]);
+        }
+    };
+
+    const openCreate = () => {
+        // Prefill with the search text, since that is usually the missing tag
+        setNewTagName(search.trim());
+        setCreateError('');
+        setCreating(true);
+    };
+
+    const closeCreate = () => {
+        setCreating(false);
+        setNewTagName('');
+        setCreateError('');
+    };
+
+    const handleCreateTag = async () => {
+        const trimmed = newTagName.trim();
+        if (trimmed.length < TAG_MIN_LENGTH || trimmed.length > TAG_MAX_LENGTH) {
+            setCreateError(t('tagSelector.invalidLength'));
+            return;
+        }
+
+        // If the tag already exists, just select it instead of creating a duplicate
+        const existing = tags.find((tag) => tag.name.toLowerCase() === trimmed.toLowerCase());
+        if (existing) {
+            if (!selectedTagIds.includes(existing.id)) {
+                onChange([...selectedTagIds, existing.id]);
+            }
+            setSearch('');
+            closeCreate();
+            return;
+        }
+
+        setSavingTag(true);
+        setCreateError('');
+        try {
+            const response = await axiosClient.post<Tag>('/tags', { name: trimmed });
+            const created = response.data;
+            setTags((prev) =>
+                [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+            );
+            onChange([...selectedTagIds, created.id]);
+            setSearch('');
+            closeCreate();
+        } catch {
+            setCreateError(t('tagSelector.createError'));
+        } finally {
+            setSavingTag(false);
         }
     };
 
@@ -77,6 +137,59 @@ export default function TagSelector({
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
             />
+
+            {allowCreate && !creating && (
+                <button
+                    type="button"
+                    onClick={openCreate}
+                    className="self-end text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                    + {t('tagSelector.add')}
+                </button>
+            )}
+
+            {allowCreate && creating && (
+                <div className="flex flex-col gap-1 bg-gray-50 border border-gray-200 rounded p-2">
+                    <div className="flex gap-2">
+                        <input
+                            type="text"
+                            autoFocus
+                            value={newTagName}
+                            maxLength={TAG_MAX_LENGTH}
+                            placeholder={t('tagSelector.newPlaceholder')}
+                            onChange={(e) => setNewTagName(e.target.value)}
+                            onKeyDown={(e) => {
+                                // Enter must create the tag, not submit the surrounding form
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleCreateTag();
+                                } else if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    closeCreate();
+                                }
+                            }}
+                            className="flex-1 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
+                        />
+                        <button
+                            type="button"
+                            onClick={handleCreateTag}
+                            disabled={savingTag}
+                            className="px-3 py-1.5 rounded text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-50 cursor-pointer"
+                        >
+                            {t('tagSelector.create')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={closeCreate}
+                            className="px-3 py-1.5 rounded text-xs font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition cursor-pointer"
+                        >
+                            {t('common.cancel')}
+                        </button>
+                    </div>
+                    {createError && <p className="text-xs text-red-600">{createError}</p>}
+                </div>
+            )}
 
             {loading && <p className="text-sm text-gray-500">{t('tagSelector.loading')}</p>}
             {error && <p className="text-sm text-red-500">{error}</p>}

@@ -20,6 +20,8 @@ import {
     translatePlanWarning,
 } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
+import MealFormModal from './MealFormModal';
+import IngredientFormModal from './IngredientFormModal';
 
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
 
@@ -111,6 +113,8 @@ export default function ScheduleSlotModal({
     const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
     const [manualAmount, setManualAmount] = useState('1');
     const [manualTime, setManualTime] = useState('');
+    const [showNewMealModal, setShowNewMealModal] = useState(false);
+    const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
 
     // --- Tab: Batch (UC-5.5) ---
     const [selectedBatchId, setSelectedBatchId] = useState<string>(
@@ -410,485 +414,173 @@ export default function ScheduleSlotModal({
     };
 
     return (
-        <div
-            onClick={onClose}
-            className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-        >
+        <>
             <div
-                onClick={(e) => e.stopPropagation()}
-                className="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden"
+                onClick={onClose}
+                className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
             >
-                <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-                    <div>
-                        <h3 className="text-lg font-bold text-gray-800">
-                            {isEditMode
-                                ? t('calendar.slot.editTitle')
-                                : replaceScheduledMealId || isDraftMode
-                                    ? t('calendar.slot.replaceTitle')
-                                    : t('calendar.slot.addTitle')}
-                        </h3>
-                        <p className="text-xs text-gray-500">
-                            {date} · {t(`mealTypes.${mealType}`)}
-                        </p>
+                <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden"
+                >
+                    <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-800">
+                                {isEditMode
+                                    ? t('calendar.slot.editTitle')
+                                    : replaceScheduledMealId || isDraftMode
+                                        ? t('calendar.slot.replaceTitle')
+                                        : t('calendar.slot.addTitle')}
+                            </h3>
+                            <p className="text-xs text-gray-500">
+                                {date} · {t(`mealTypes.${mealType}`)}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label={t('common.cancel')}
+                            className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2 cursor-pointer"
+                        >
+                            ×
+                        </button>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label={t('common.cancel')}
-                        className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2 cursor-pointer"
-                    >
-                        ×
-                    </button>
-                </div>
 
-                {!isEditMode && (
-                    <div className="px-6 pt-4">
-                        <div className="flex gap-1.5 bg-gray-100 p-1 rounded-lg">
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('recommend')}
-                                className={`flex-1 py-2 rounded-md text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                                    activeTab === 'recommend'
-                                        ? 'bg-white text-emerald-700 shadow-sm'
-                                        : 'text-gray-600 hover:text-gray-800'
-                                }`}
-                            >
-                                🎲 {t('calendar.slot.tabRecommend')}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('manual')}
-                                className={`flex-1 py-2 rounded-md text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                                    activeTab === 'manual'
-                                        ? 'bg-white text-emerald-700 shadow-sm'
-                                        : 'text-gray-600 hover:text-gray-800'
-                                }`}
-                            >
-                                {t('calendar.slot.tabManual')}
-                            </button>
-                            {!isDraftMode && !replaceScheduledMealId && activeBatches.length > 0 && (
+                    {!isEditMode && (
+                        <div className="px-6 pt-4">
+                            <div className="flex gap-1.5 bg-gray-100 p-1 rounded-lg">
                                 <button
                                     type="button"
-                                    onClick={() => setActiveTab('batch')}
+                                    onClick={() => setActiveTab('recommend')}
                                     className={`flex-1 py-2 rounded-md text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                                        activeTab === 'batch'
+                                        activeTab === 'recommend'
                                             ? 'bg-white text-emerald-700 shadow-sm'
                                             : 'text-gray-600 hover:text-gray-800'
                                     }`}
                                 >
-                                    🍲 {t('calendar.slot.tabBatch')} ({activeBatches.length})
+                                    🎲 {t('calendar.slot.tabRecommend')}
                                 </button>
-                            )}
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('manual')}
+                                    className={`flex-1 py-2 rounded-md text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                                        activeTab === 'manual'
+                                            ? 'bg-white text-emerald-700 shadow-sm'
+                                            : 'text-gray-600 hover:text-gray-800'
+                                    }`}
+                                >
+                                    {t('calendar.slot.tabManual')}
+                                </button>
+                                {!isDraftMode && !replaceScheduledMealId && activeBatches.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('batch')}
+                                        className={`flex-1 py-2 rounded-md text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                                            activeTab === 'batch'
+                                                ? 'bg-white text-emerald-700 shadow-sm'
+                                                : 'text-gray-600 hover:text-gray-800'
+                                        }`}
+                                    >
+                                        🍲 {t('calendar.slot.tabBatch')} ({activeBatches.length})
+                                    </button>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                )}
-
-                <div className="px-6 py-4 flex-1 overflow-y-auto flex flex-col gap-4">
-                    {error && (
-                        <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded p-2.5">
-                            {error}
-                        </p>
                     )}
 
-                    {/* === EDIT === */}
-                    {isEditMode && editingScheduled && (
-                        <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
-                            <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                                <div className="font-semibold text-gray-800">
-                                    {localizedName(editingScheduled.name, editingScheduled.nameEn, isEn)}
-                                </div>
-                                <div className="text-xs text-gray-500 mt-0.5">
-                                    {Math.round(editingScheduled.calories)} kcal ·{' '}
-                                    {t('macros.proteinShort')} {round1(editingScheduled.protein)}g ·{' '}
-                                    {t('macros.fatShort')} {round1(editingScheduled.fats)}g ·{' '}
-                                    {t('macros.carbsShort')} {round1(editingScheduled.carbs)}g
-                                </div>
-                            </div>
+                    <div className="px-6 py-4 flex-1 overflow-y-auto flex flex-col gap-4">
+                        {error && (
+                            <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded p-2.5">
+                                {error}
+                            </p>
+                        )}
 
-                            <div className="grid grid-cols-2 gap-3">
-                                <label className="block">
+                        {/* === EDIT === */}
+                        {isEditMode && editingScheduled && (
+                            <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
+                                <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                                    <div className="font-semibold text-gray-800">
+                                        {localizedName(editingScheduled.name, editingScheduled.nameEn, isEn)}
+                                    </div>
+                                    <div className="text-xs text-gray-500 mt-0.5">
+                                        {Math.round(editingScheduled.calories)} kcal ·{' '}
+                                        {t('macros.proteinShort')} {round1(editingScheduled.protein)}g ·{' '}
+                                        {t('macros.fatShort')} {round1(editingScheduled.fats)}g ·{' '}
+                                        {t('macros.carbsShort')} {round1(editingScheduled.carbs)}g
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <label className="block">
                                     <span className="block text-xs font-bold text-gray-600 mb-1">
                                         {editingScheduled.mealId
                                             ? t('addEntry.servings')
                                             : t('addEntry.amountGrams')}
                                     </span>
-                                    <input
-                                        type="number"
-                                        step="any"
-                                        min="0.01"
-                                        value={editServings}
-                                        onChange={(e) => setEditServings(e.target.value)}
-                                        className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                        required
-                                    />
-                                </label>
-
-                                <label className="block">
-                                    <span className="block text-xs font-bold text-gray-600 mb-1">
-                                        {t('calendar.slot.timeOptional')}
-                                    </span>
-                                    <input
-                                        type="time"
-                                        value={editTime}
-                                        onChange={(e) => setEditTime(e.target.value)}
-                                        className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                    />
-                                </label>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <label className="block">
-                                    <span className="block text-xs font-bold text-gray-600 mb-1">
-                                        {t('calendar.slot.dateLabel')}
-                                    </span>
-                                    <input
-                                        type="date"
-                                        value={editDate}
-                                        onChange={(e) => setEditDate(e.target.value)}
-                                        className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                        required
-                                    />
-                                </label>
-
-                                <label className="block">
-                                    <span className="block text-xs font-bold text-gray-600 mb-1">
-                                        {t('calendar.slot.mealTypeLabel')}
-                                    </span>
-                                    <select
-                                        value={editMealType}
-                                        onChange={(e) => setEditMealType(e.target.value as MealType)}
-                                        className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                    >
-                                        {ALL_MEAL_TYPES.map((mt) => (
-                                            <option key={mt} value={mt}>
-                                                {t(`mealTypes.${mt}`)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                            </div>
-
-                            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
-                                <button
-                                    type="button"
-                                    onClick={onClose}
-                                    className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition cursor-pointer"
-                                >
-                                    {t('common.cancel')}
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={saving}
-                                    className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-50 cursor-pointer"
-                                >
-                                    {t('common.save')}
-                                </button>
-                            </div>
-                        </form>
-                    )}
-
-                    {/* === RECOMMENDATIONS (UC-5.9) === */}
-                    {!isEditMode && activeTab === 'recommend' && (
-                        <div className="flex flex-col gap-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <select
-                                        value={mealSource}
-                                        onChange={(e) => {
-                                            setExcludedIds(draftSlot ? [draftSlot.mealId] : []);
-                                            const next = e.target.value as MealSource;
-                                            savePreferredMealSource(next);
-                                            setMealSource(next);
-                                        }}
-                                        className="border border-gray-300 bg-white px-2 py-1 rounded text-xs text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
-                                    >
-                                        {MEAL_SOURCES.map((src) => (
-                                            <option key={src} value={src}>
-                                                {t(`calendar.generate.sources.${src}`)}
-                                            </option>
-                                        ))}
-                                    </select>
-
-                                    <label className="flex items-center gap-1.5 cursor-pointer text-gray-700">
-                                        <input
-                                            type="checkbox"
-                                            checked={prioritizePantry}
-                                            onChange={(e) => setPrioritizePantry(e.target.checked)}
-                                            className="accent-emerald-600"
-                                        />
-                                        {t('calendar.slot.zeroWasteShort')}
-                                    </label>
-                                    <label className="flex items-center gap-1.5 cursor-pointer text-gray-700">
-                                        <input
-                                            type="checkbox"
-                                            checked={autoScale}
-                                            onChange={(e) => setAutoScale(e.target.checked)}
-                                            className="accent-emerald-600"
-                                        />
-                                        {t('calendar.slot.autoScaleShort')}
-                                    </label>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={handleLoadMoreRecommendations}
-                                    disabled={recLoading}
-                                    className="text-emerald-700 font-semibold hover:underline cursor-pointer disabled:opacity-50"
-                                >
-                                    ↻ {t('calendar.slot.moreOptions')}
-                                </button>
-                            </div>
-
-                            {recData && (
-                                <div className="grid grid-cols-2 gap-2 text-xs bg-emerald-50 border border-emerald-100 rounded-lg p-2.5">
-                                    <div>
-                                        <span className="text-gray-500">
-                                            {t('calendar.slot.remainingDay')}:
-                                        </span>{' '}
-                                        <strong className="text-gray-800">
-                                            {Math.round(recData.remainingDailyCalories)} kcal
-                                        </strong>
-                                    </div>
-                                    <div>
-                                        <span className="text-gray-500">
-                                            {t('calendar.slot.slotTarget')}:
-                                        </span>{' '}
-                                        <strong className="text-emerald-700">
-                                            {Math.round(recData.slotTargetCalories)} kcal
-                                        </strong>
-                                    </div>
-                                </div>
-                            )}
-
-                            {recData?.warnings && recData.warnings.length > 0 && (
-                                <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-                                    {recData.warnings.map((w) => translatePlanWarning(w, t)).join(' · ')}
-                                </div>
-                            )}
-
-                            {recLoading ? (
-                                <p className="text-sm text-gray-500 text-center py-6">
-                                    {t('common.loading')}
-                                </p>
-                            ) : !recData || recData.recommendations.length === 0 ? (
-                                <div className="text-center py-6 flex flex-col items-center gap-2">
-                                    <p className="text-sm text-gray-500">
-                                        {t('calendar.slot.noRecommendations')}
-                                    </p>
-                                    {excludedIds.length > 0 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setExcludedIds([]);
-                                                fetchRecommendations([]);
-                                            }}
-                                            className="text-xs text-emerald-700 font-semibold hover:underline cursor-pointer"
-                                        >
-                                            {t('calendar.slot.resetSkipped')}
-                                        </button>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="flex flex-col gap-2">
-                                    {recData.recommendations.map((rec) => (
-                                        <div
-                                            key={rec.mealId}
-                                            className="p-3 rounded-lg border border-gray-200 hover:border-emerald-400 transition flex items-center justify-between gap-3"
-                                        >
-                                            <div className="min-w-0 flex-1">
-                                                <div className="font-semibold text-sm text-gray-800 flex flex-wrap items-center gap-1.5">
-                                                    <span>{localizedName(rec.mealName, rec.mealNameEn, isEn)}</span>
-                                                    <span className="text-xs font-normal text-gray-500">
-                                                        ({round1(rec.servings)} {t('units.portion')})
-                                                    </span>
-                                                </div>
-                                                <div className="text-xs text-gray-500 mt-0.5">
-                                                    <strong className="text-emerald-700">
-                                                        {Math.round(rec.calories)} kcal
-                                                    </strong>{' '}
-                                                    · {t('macros.proteinShort')} {round1(rec.protein)}g ·{' '}
-                                                    {t('macros.fatShort')} {round1(rec.fats)}g ·{' '}
-                                                    {t('macros.carbsShort')} {round1(rec.carbs)}g
-                                                </div>
-                                                {(rec.expiringSoonIngredients?.length > 0 ||
-                                                    rec.matchedPantryIngredients?.length > 0) && (
-                                                    <div className="flex flex-wrap gap-1 mt-1.5">
-                                                        {rec.expiringSoonIngredients?.length > 0 && (
-                                                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
-                                                                Zero Waste: {rec.expiringSoonIngredients.join(', ')}
-                                                            </span>
-                                                        )}
-                                                        {rec.matchedPantryIngredients?.length > 0 &&
-                                                            rec.expiringSoonIngredients?.length === 0 && (
-                                                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                                                                    {t('calendar.slot.fromPantry')}:{' '}
-                                                                    {rec.matchedPantryIngredients.join(', ')}
-                                                                </span>
-                                                            )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <button
-                                                type="button"
-                                                disabled={saving}
-                                                onClick={() => handlePickRecommendation(rec)}
-                                                className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shrink-0 cursor-pointer disabled:opacity-50"
-                                            >
-                                                {t('calendar.slot.choose')}
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {/* === MANUAL CHOICE (UC-5.4) === */}
-                    {!isEditMode && activeTab === 'manual' && (
-                        <form onSubmit={handleManualSubmit} className="flex flex-col gap-3">
-                            {!isDraftMode && (
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setManualSource('MEAL');
-                                            setSelectedIngredient(null);
-                                            setManualAmount('1');
-                                        }}
-                                        className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer ${
-                                            manualSource === 'MEAL'
-                                                ? 'bg-emerald-600 text-white'
-                                                : 'bg-gray-100 text-gray-700'
-                                        }`}
-                                    >
-                                        {t('addEntry.tabMeals', { number: meals.length })}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setManualSource('INGREDIENT');
-                                            setSelectedMeal(null);
-                                            setManualAmount('100');
-                                        }}
-                                        className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer ${
-                                            manualSource === 'INGREDIENT'
-                                                ? 'bg-emerald-600 text-white'
-                                                : 'bg-gray-100 text-gray-700'
-                                        }`}
-                                    >
-                                        {t('addEntry.tabIngredients', { number: ingredients.length })}
-                                    </button>
-                                </div>
-                            )}
-
-                            <input
-                                type="text"
-                                placeholder={
-                                    manualSource === 'MEAL'
-                                        ? t('addEntry.searchMeal')
-                                        : t('addEntry.searchIngredient')
-                                }
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                            />
-
-                            <div className="max-h-52 overflow-y-auto border border-gray-200 rounded-lg divide-y divide-gray-100">
-                                {catalogLoading ? (
-                                    <p className="p-4 text-xs text-gray-500 text-center">
-                                        {t('common.loading')}
-                                    </p>
-                                ) : manualSource === 'MEAL' ? (
-                                    filteredMeals.length === 0 ? (
-                                        <p className="p-4 text-xs text-gray-400 text-center">
-                                            {t('addEntry.noMeals')}
-                                        </p>
-                                    ) : (
-                                        filteredMeals.map((m) => {
-                                            const ps = calcMealPerServing(m);
-                                            const active = selectedMeal?.id === m.id;
-                                            return (
-                                                <button
-                                                    key={m.id}
-                                                    type="button"
-                                                    onClick={() => setSelectedMeal(m)}
-                                                    className={`w-full text-left px-3 py-2.5 text-sm flex items-center justify-between gap-2 transition cursor-pointer ${
-                                                        active
-                                                            ? 'bg-emerald-50 text-emerald-800 font-semibold'
-                                                            : 'hover:bg-gray-50 text-gray-700'
-                                                    }`}
-                                                >
-                                                    <span className="truncate">{localizedName(m.name, m.nameEn, isEn)}</span>
-                                                    <span className="text-xs font-bold text-emerald-700 shrink-0">
-                                                        {Math.round(ps.calories)} kcal
-                                                    </span>
-                                                </button>
-                                            );
-                                        })
-                                    )
-                                ) : filteredIngredients.length === 0 ? (
-                                    <p className="p-4 text-xs text-gray-400 text-center">
-                                        {t('addEntry.noIngredients')}
-                                    </p>
-                                ) : (
-                                    filteredIngredients.map((ing) => {
-                                        const active = selectedIngredient?.id === ing.id;
-                                        return (
-                                            <button
-                                                key={ing.id}
-                                                type="button"
-                                                onClick={() => setSelectedIngredient(ing)}
-                                                className={`w-full text-left px-3 py-2.5 text-sm flex items-center justify-between gap-2 transition cursor-pointer ${
-                                                    active
-                                                        ? 'bg-emerald-50 text-emerald-800 font-semibold'
-                                                        : 'hover:bg-gray-50 text-gray-700'
-                                                }`}
-                                            >
-                                                <span className="truncate">
-                                                    {isEn && ing.nameEn ? ing.nameEn : ing.name}
-                                                </span>
-                                                <span className="text-xs font-bold text-emerald-700 shrink-0">
-                                                    {Math.round(ing.calories100g ?? 0)} kcal/100g
-                                                </span>
-                                            </button>
-                                        );
-                                    })
-                                )}
-                            </div>
-
-                            {(selectedMeal || selectedIngredient) && (
-                                <div className="flex flex-wrap items-end gap-3 bg-gray-50 p-3 rounded-lg border border-gray-200">
-                                    <label className="flex-1 min-w-28">
-                                        <span className="block text-xs font-bold text-gray-600 mb-1">
-                                            {manualSource === 'MEAL'
-                                                ? t('addEntry.servings')
-                                                : t('addEntry.amountGrams')}
-                                        </span>
                                         <input
                                             type="number"
                                             step="any"
                                             min="0.01"
-                                            value={manualAmount}
-                                            onChange={(e) => setManualAmount(e.target.value)}
-                                            className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                            value={editServings}
+                                            onChange={(e) => setEditServings(e.target.value)}
+                                            className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
                                             required
                                         />
                                     </label>
 
-                                    {!isDraftMode && (
-                                        <label className="w-32">
-                                            <span className="block text-xs font-bold text-gray-600 mb-1">
-                                                {t('calendar.slot.timeOptional')}
-                                            </span>
-                                            <input
-                                                type="time"
-                                                value={manualTime}
-                                                onChange={(e) => setManualTime(e.target.value)}
-                                                className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                            />
-                                        </label>
-                                    )}
+                                    <label className="block">
+                                    <span className="block text-xs font-bold text-gray-600 mb-1">
+                                        {t('calendar.slot.timeOptional')}
+                                    </span>
+                                        <input
+                                            type="time"
+                                            value={editTime}
+                                            onChange={(e) => setEditTime(e.target.value)}
+                                            className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                        />
+                                    </label>
+                                </div>
 
+                                <div className="grid grid-cols-2 gap-3">
+                                    <label className="block">
+                                    <span className="block text-xs font-bold text-gray-600 mb-1">
+                                        {t('calendar.slot.dateLabel')}
+                                    </span>
+                                        <input
+                                            type="date"
+                                            value={editDate}
+                                            onChange={(e) => setEditDate(e.target.value)}
+                                            className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                            required
+                                        />
+                                    </label>
+
+                                    <label className="block">
+                                    <span className="block text-xs font-bold text-gray-600 mb-1">
+                                        {t('calendar.slot.mealTypeLabel')}
+                                    </span>
+                                        <select
+                                            value={editMealType}
+                                            onChange={(e) => setEditMealType(e.target.value as MealType)}
+                                            className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                        >
+                                            {ALL_MEAL_TYPES.map((mt) => (
+                                                <option key={mt} value={mt}>
+                                                    {t(`mealTypes.${mt}`)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                </div>
+
+                                <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                                    <button
+                                        type="button"
+                                        onClick={onClose}
+                                        className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition cursor-pointer"
+                                    >
+                                        {t('common.cancel')}
+                                    </button>
                                     <button
                                         type="submit"
                                         disabled={saving}
@@ -897,79 +589,433 @@ export default function ScheduleSlotModal({
                                         {t('common.save')}
                                     </button>
                                 </div>
-                            )}
-                        </form>
-                    )}
+                            </form>
+                        )}
 
-                    {/* === FROM MEAL PREP / BATCH (UC-5.5) === */}
-                    {!isEditMode && activeTab === 'batch' && (
-                        <form onSubmit={handleBatchSubmit} className="flex flex-col gap-4">
-                            <div className="flex flex-col gap-2">
-                                {activeBatches.map((b) => (
-                                    <label
-                                        key={b.id}
-                                        className={`p-3 rounded-lg border flex items-center justify-between gap-3 cursor-pointer transition ${
-                                            selectedBatchId === b.id
-                                                ? 'border-emerald-600 bg-emerald-50'
-                                                : 'border-gray-200 hover:border-emerald-400'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2.5">
+                        {/* === RECOMMENDATIONS (UC-5.9) === */}
+                        {!isEditMode && activeTab === 'recommend' && (
+                            <div className="flex flex-col gap-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <select
+                                            value={mealSource}
+                                            onChange={(e) => {
+                                                setExcludedIds(draftSlot ? [draftSlot.mealId] : []);
+                                                const next = e.target.value as MealSource;
+                                                savePreferredMealSource(next);
+                                                setMealSource(next);
+                                            }}
+                                            className="border border-gray-300 bg-white px-2 py-1 rounded text-xs text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                                        >
+                                            {MEAL_SOURCES.map((src) => (
+                                                <option key={src} value={src}>
+                                                    {t(`calendar.generate.sources.${src}`)}
+                                                </option>
+                                            ))}
+                                        </select>
+
+                                        <label className="flex items-center gap-1.5 cursor-pointer text-gray-700">
                                             <input
-                                                type="radio"
-                                                name="batch"
-                                                checked={selectedBatchId === b.id}
-                                                onChange={() => setSelectedBatchId(b.id)}
+                                                type="checkbox"
+                                                checked={prioritizePantry}
+                                                onChange={(e) => setPrioritizePantry(e.target.checked)}
                                                 className="accent-emerald-600"
                                             />
-                                            <div>
-                                                <div className="font-semibold text-sm text-gray-800">
-                                                    {localizedName(b.mealName, b.mealNameEn, isEn)}
+                                            {t('calendar.slot.zeroWasteShort')}
+                                        </label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer text-gray-700">
+                                            <input
+                                                type="checkbox"
+                                                checked={autoScale}
+                                                onChange={(e) => setAutoScale(e.target.checked)}
+                                                className="accent-emerald-600"
+                                            />
+                                            {t('calendar.slot.autoScaleShort')}
+                                        </label>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={handleLoadMoreRecommendations}
+                                        disabled={recLoading}
+                                        className="text-emerald-700 font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                                    >
+                                        ↻ {t('calendar.slot.moreOptions')}
+                                    </button>
+                                </div>
+
+                                {recData && (
+                                    <div className="grid grid-cols-2 gap-2 text-xs bg-emerald-50 border border-emerald-100 rounded-lg p-2.5">
+                                        <div>
+                                        <span className="text-gray-500">
+                                            {t('calendar.slot.remainingDay')}:
+                                        </span>{' '}
+                                            <strong className="text-gray-800">
+                                                {Math.round(recData.remainingDailyCalories)} kcal
+                                            </strong>
+                                        </div>
+                                        <div>
+                                        <span className="text-gray-500">
+                                            {t('calendar.slot.slotTarget')}:
+                                        </span>{' '}
+                                            <strong className="text-emerald-700">
+                                                {Math.round(recData.slotTargetCalories)} kcal
+                                            </strong>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {recData?.warnings && recData.warnings.length > 0 && (
+                                    <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                                        {recData.warnings.map((w) => translatePlanWarning(w, t)).join(' · ')}
+                                    </div>
+                                )}
+
+                                {recLoading ? (
+                                    <p className="text-sm text-gray-500 text-center py-6">
+                                        {t('common.loading')}
+                                    </p>
+                                ) : !recData || recData.recommendations.length === 0 ? (
+                                    <div className="text-center py-6 flex flex-col items-center gap-2">
+                                        <p className="text-sm text-gray-500">
+                                            {t('calendar.slot.noRecommendations')}
+                                        </p>
+                                        {excludedIds.length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setExcludedIds([]);
+                                                    fetchRecommendations([]);
+                                                }}
+                                                className="text-xs text-emerald-700 font-semibold hover:underline cursor-pointer"
+                                            >
+                                                {t('calendar.slot.resetSkipped')}
+                                            </button>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col gap-2">
+                                        {recData.recommendations.map((rec) => (
+                                            <div
+                                                key={rec.mealId}
+                                                className="p-3 rounded-lg border border-gray-200 hover:border-emerald-400 transition flex items-center justify-between gap-3"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="font-semibold text-sm text-gray-800 flex flex-wrap items-center gap-1.5">
+                                                        <span>{localizedName(rec.mealName, rec.mealNameEn, isEn)}</span>
+                                                        <span className="text-xs font-normal text-gray-500">
+                                                        ({round1(rec.servings)} {t('units.portion')})
+                                                    </span>
+                                                    </div>
+                                                    <div className="text-xs text-gray-500 mt-0.5">
+                                                        <strong className="text-emerald-700">
+                                                            {Math.round(rec.calories)} kcal
+                                                        </strong>{' '}
+                                                        · {t('macros.proteinShort')} {round1(rec.protein)}g ·{' '}
+                                                        {t('macros.fatShort')} {round1(rec.fats)}g ·{' '}
+                                                        {t('macros.carbsShort')} {round1(rec.carbs)}g
+                                                    </div>
+                                                    {(rec.expiringSoonIngredients?.length > 0 ||
+                                                        rec.matchedPantryIngredients?.length > 0) && (
+                                                        <div className="flex flex-wrap gap-1 mt-1.5">
+                                                            {rec.expiringSoonIngredients?.length > 0 && (
+                                                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
+                                                                Zero Waste: {rec.expiringSoonIngredients.join(', ')}
+                                                            </span>
+                                                            )}
+                                                            {rec.matchedPantryIngredients?.length > 0 &&
+                                                                rec.expiringSoonIngredients?.length === 0 && (
+                                                                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                                                                    {t('calendar.slot.fromPantry')}:{' '}
+                                                                        {rec.matchedPantryIngredients.join(', ')}
+                                                                </span>
+                                                                )}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <div className="text-xs text-gray-500">
-                                                    {t('calendar.prep.cookedOn')}: {b.cookedDate} ·{' '}
-                                                    {Math.round(b.caloriesPerServing)} kcal /{' '}
-                                                    {t('units.portion')}
+                                                <button
+                                                    type="button"
+                                                    disabled={saving}
+                                                    onClick={() => handlePickRecommendation(rec)}
+                                                    className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shrink-0 cursor-pointer disabled:opacity-50"
+                                                >
+                                                    {t('calendar.slot.choose')}
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* === MANUAL CHOICE (UC-5.4) === */}
+                        {!isEditMode && activeTab === 'manual' && (
+                            <form onSubmit={handleManualSubmit} className="flex flex-col gap-3">
+                                {!isDraftMode && (
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setManualSource('MEAL');
+                                                setSelectedIngredient(null);
+                                                setManualAmount('1');
+                                            }}
+                                            className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer ${
+                                                manualSource === 'MEAL'
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-gray-100 text-gray-700'
+                                            }`}
+                                        >
+                                            {t('addEntry.tabMeals', { number: meals.length })}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setManualSource('INGREDIENT');
+                                                setSelectedMeal(null);
+                                                setManualAmount('100');
+                                            }}
+                                            className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer ${
+                                                manualSource === 'INGREDIENT'
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-gray-100 text-gray-700'
+                                            }`}
+                                        >
+                                            {t('addEntry.tabIngredients', { number: ingredients.length })}
+                                        </button>
+                                    </div>
+                                )}
+
+                                <input
+                                    type="text"
+                                    placeholder={
+                                        manualSource === 'MEAL'
+                                            ? t('addEntry.searchMeal')
+                                            : t('addEntry.searchIngredient')
+                                    }
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        manualSource === 'MEAL'
+                                            ? setShowNewMealModal(true)
+                                            : setShowNewIngredientModal(true)
+                                    }
+                                    className="self-end text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                                >
+                                    + {manualSource === 'MEAL' ? t('meals.add') : t('ingredients.add')}
+                                </button>
+
+                                <div className="max-h-52 overflow-y-auto border border-gray-200 rounded-lg divide-y divide-gray-100">
+                                    {catalogLoading ? (
+                                        <p className="p-4 text-xs text-gray-500 text-center">
+                                            {t('common.loading')}
+                                        </p>
+                                    ) : manualSource === 'MEAL' ? (
+                                        filteredMeals.length === 0 ? (
+                                            <p className="p-4 text-xs text-gray-400 text-center">
+                                                {t('addEntry.noMeals')}
+                                            </p>
+                                        ) : (
+                                            filteredMeals.map((m) => {
+                                                const ps = calcMealPerServing(m);
+                                                const active = selectedMeal?.id === m.id;
+                                                return (
+                                                    <button
+                                                        key={m.id}
+                                                        type="button"
+                                                        onClick={() => setSelectedMeal(m)}
+                                                        className={`w-full text-left px-3 py-2.5 text-sm flex items-center justify-between gap-2 transition cursor-pointer ${
+                                                            active
+                                                                ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                                                                : 'hover:bg-gray-50 text-gray-700'
+                                                        }`}
+                                                    >
+                                                        <span className="truncate">{localizedName(m.name, m.nameEn, isEn)}</span>
+                                                        <span className="text-xs font-bold text-emerald-700 shrink-0">
+                                                        {Math.round(ps.calories)} kcal
+                                                    </span>
+                                                    </button>
+                                                );
+                                            })
+                                        )
+                                    ) : filteredIngredients.length === 0 ? (
+                                        <p className="p-4 text-xs text-gray-400 text-center">
+                                            {t('addEntry.noIngredients')}
+                                        </p>
+                                    ) : (
+                                        filteredIngredients.map((ing) => {
+                                            const active = selectedIngredient?.id === ing.id;
+                                            return (
+                                                <button
+                                                    key={ing.id}
+                                                    type="button"
+                                                    onClick={() => setSelectedIngredient(ing)}
+                                                    className={`w-full text-left px-3 py-2.5 text-sm flex items-center justify-between gap-2 transition cursor-pointer ${
+                                                        active
+                                                            ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                                                            : 'hover:bg-gray-50 text-gray-700'
+                                                    }`}
+                                                >
+                                                <span className="truncate">
+                                                    {isEn && ing.nameEn ? ing.nameEn : ing.name}
+                                                </span>
+                                                    <span className="text-xs font-bold text-emerald-700 shrink-0">
+                                                    {Math.round(ing.calories100g ?? 0)} kcal/100g
+                                                </span>
+                                                </button>
+                                            );
+                                        })
+                                    )}
+                                </div>
+
+                                {(selectedMeal || selectedIngredient) && (
+                                    <div className="flex flex-wrap items-end gap-3 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                                        <label className="flex-1 min-w-28">
+                                        <span className="block text-xs font-bold text-gray-600 mb-1">
+                                            {manualSource === 'MEAL'
+                                                ? t('addEntry.servings')
+                                                : t('addEntry.amountGrams')}
+                                        </span>
+                                            <input
+                                                type="number"
+                                                step="any"
+                                                min="0.01"
+                                                value={manualAmount}
+                                                onChange={(e) => setManualAmount(e.target.value)}
+                                                className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                                required
+                                            />
+                                        </label>
+
+                                        {!isDraftMode && (
+                                            <label className="w-32">
+                                            <span className="block text-xs font-bold text-gray-600 mb-1">
+                                                {t('calendar.slot.timeOptional')}
+                                            </span>
+                                                <input
+                                                    type="time"
+                                                    value={manualTime}
+                                                    onChange={(e) => setManualTime(e.target.value)}
+                                                    className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                                />
+                                            </label>
+                                        )}
+
+                                        <button
+                                            type="submit"
+                                            disabled={saving}
+                                            className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-50 cursor-pointer"
+                                        >
+                                            {t('common.save')}
+                                        </button>
+                                    </div>
+                                )}
+                            </form>
+                        )}
+
+                        {/* === FROM MEAL PREP / BATCH (UC-5.5) === */}
+                        {!isEditMode && activeTab === 'batch' && (
+                            <form onSubmit={handleBatchSubmit} className="flex flex-col gap-4">
+                                <div className="flex flex-col gap-2">
+                                    {activeBatches.map((b) => (
+                                        <label
+                                            key={b.id}
+                                            className={`p-3 rounded-lg border flex items-center justify-between gap-3 cursor-pointer transition ${
+                                                selectedBatchId === b.id
+                                                    ? 'border-emerald-600 bg-emerald-50'
+                                                    : 'border-gray-200 hover:border-emerald-400'
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                <input
+                                                    type="radio"
+                                                    name="batch"
+                                                    checked={selectedBatchId === b.id}
+                                                    onChange={() => setSelectedBatchId(b.id)}
+                                                    className="accent-emerald-600"
+                                                />
+                                                <div>
+                                                    <div className="font-semibold text-sm text-gray-800">
+                                                        {localizedName(b.mealName, b.mealNameEn, isEn)}
+                                                    </div>
+                                                    <div className="text-xs text-gray-500">
+                                                        {t('calendar.prep.cookedOn')}: {b.cookedDate} ·{' '}
+                                                        {Math.round(b.caloriesPerServing)} kcal /{' '}
+                                                        {t('units.portion')}
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold shrink-0">
+                                            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold shrink-0">
                                             {t('calendar.prep.remainingShort', {
                                                 rem: round1(b.remainingServings),
                                                 total: round1(b.totalServings),
                                             })}
                                         </span>
-                                    </label>
-                                ))}
-                            </div>
+                                        </label>
+                                    ))}
+                                </div>
 
-                            <div className="flex items-end justify-between gap-3 pt-2 border-t border-gray-100">
-                                <label className="flex-1">
+                                <div className="flex items-end justify-between gap-3 pt-2 border-t border-gray-100">
+                                    <label className="flex-1">
                                     <span className="block text-xs font-bold text-gray-600 mb-1">
                                         {t('addEntry.servings')}
                                     </span>
-                                    <input
-                                        type="number"
-                                        step="any"
-                                        min="0.1"
-                                        value={batchServings}
-                                        onChange={(e) => setBatchServings(e.target.value)}
-                                        className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                        required
-                                    />
-                                </label>
-                                <button
-                                    type="submit"
-                                    disabled={saving || !selectedBatchId}
-                                    className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-50 cursor-pointer"
-                                >
-                                    {t('calendar.prep.assign')}
-                                </button>
-                            </div>
-                        </form>
-                    )}
+                                        <input
+                                            type="number"
+                                            step="any"
+                                            min="0.1"
+                                            value={batchServings}
+                                            onChange={(e) => setBatchServings(e.target.value)}
+                                            className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                            required
+                                        />
+                                    </label>
+                                    <button
+                                        type="submit"
+                                        disabled={saving || !selectedBatchId}
+                                        className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {t('calendar.prep.assign')}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+                    </div>
                 </div>
             </div>
-        </div>
+
+            {/* Rendered outside the slot modal so clicks inside do not close it */}
+            {showNewMealModal && (
+                <MealFormModal
+                    onClose={() => setShowNewMealModal(false)}
+                    onSaved={(created: Meal) => {
+                        setMeals((prev) => [created, ...prev.filter((m) => m.id !== created.id)]);
+                        setShowNewMealModal(false);
+                        // The list is sorted by name, so filter it to the new meal to keep it visible
+                        setSearch(created.name);
+                        setSelectedMeal(created);
+                        setManualAmount('1');
+                    }}
+                />
+            )}
+
+            {showNewIngredientModal && (
+                <IngredientFormModal
+                    onClose={() => setShowNewIngredientModal(false)}
+                    onSaved={(created: Ingredient) => {
+                        setIngredients((prev) => [created, ...prev.filter((i) => i.id !== created.id)]);
+                        setShowNewIngredientModal(false);
+                        setSearch(created.name);
+                        setSelectedIngredient(created);
+                        setManualAmount('100');
+                    }}
+                />
+            )}
+        </>
     );
 }

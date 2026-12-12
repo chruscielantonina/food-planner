@@ -5,6 +5,7 @@ import axiosClient from '../api/axiosClient';
 import type { Ingredient } from '../types/ingredient';
 import type { Meal, MealIngredientRequest, MealRequest } from '../types/meal';
 import TagSelector from './TagSelector';
+import IngredientFormModal from './IngredientFormModal';
 
 interface MealFormModalProps {
     meal?: Meal;
@@ -113,6 +114,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
     const [availableIngredients, setAvailableIngredients] = useState<Ingredient[]>([]);
     const [ingredientSearch, setIngredientSearch] = useState('');
     const [loadingIngredients, setLoadingIngredients] = useState(true);
+    const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
 
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -410,9 +412,18 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm font-bold text-gray-700">
-                            {t('meals.ingredientsLabel')}
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="text-sm font-bold text-gray-700">
+                                {t('meals.ingredientsLabel')}
+                            </label>
+                            <button
+                                type="button"
+                                onClick={() => setShowNewIngredientModal(true)}
+                                className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                            >
+                                + {t('ingredients.add')}
+                            </button>
+                        </div>
 
                         <input
                             type="text"
@@ -681,6 +692,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                         selectedTagIds={selectedTagIds}
                         onChange={setSelectedTagIds}
                         label={t('meals.tagsLabel')}
+                        allowCreate
                     />
 
                     <div className="flex justify-end gap-3 pt-2 border-t border-gray-200">
@@ -700,6 +712,22 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                         </button>
                     </div>
                 </form>
+
+                {/* Kept outside the meal form so its submit does not also submit the meal */}
+                {showNewIngredientModal && (
+                    <IngredientFormModal
+                        onClose={() => setShowNewIngredientModal(false)}
+                        onSaved={(created: Ingredient) => {
+                            // Add the new ingredient to the catalog and straight into the meal
+                            setAvailableIngredients((prev) => [
+                                created,
+                                ...prev.filter((ing) => ing.id !== created.id),
+                            ]);
+                            setShowNewIngredientModal(false);
+                            handleAddIngredient(created);
+                        }}
+                    />
+                )}
             </div>
         </div>
     );

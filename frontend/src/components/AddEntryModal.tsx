@@ -11,7 +11,9 @@ import type {
     UserExclusion,
 } from '../types/diary';
 import type { Ingredient } from '../types/ingredient';
+import type { Meal } from '../types/meal';
 import IngredientFormModal from './IngredientFormModal';
+import MealFormModal from './MealFormModal';
 import { localizedName } from '../utils/localizedName';
 
 interface AddEntryModalProps {
@@ -142,6 +144,7 @@ export default function AddEntryModal({
     const [selectedIngredient, setSelectedIngredient] = useState<ModalIngredient | null>(null);
     const [quantity, setQuantity] = useState('1');
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
+    const [showNewMealModal, setShowNewMealModal] = useState(false);
 
     useEffect(() => {
         const fetchCatalog = async () => {
@@ -337,15 +340,17 @@ export default function AddEntryModal({
                         className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
                     />
 
-                    {activeTab === 'INGREDIENT' && (
-                        <button
-                            type="button"
-                            onClick={() => setShowNewIngredientModal(true)}
-                            className="self-end text-xs font-semibold text-emerald-700 hover:underline"
-                        >
-                            + {t('ingredients.add')}
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        onClick={() =>
+                            activeTab === 'MEAL'
+                                ? setShowNewMealModal(true)
+                                : setShowNewIngredientModal(true)
+                        }
+                        className="self-end text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                        + {activeTab === 'MEAL' ? t('meals.add') : t('ingredients.add')}
+                    </button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-5 py-3">
@@ -532,6 +537,20 @@ export default function AddEntryModal({
                         setIngredients((prev) => [mapped, ...prev]);
                         setShowNewIngredientModal(false);
                         handleSelectIngredient(mapped);
+                    }}
+                />
+            )}
+
+            {showNewMealModal && (
+                <MealFormModal
+                    onClose={() => setShowNewMealModal(false)}
+                    onSaved={(created: Meal) => {
+                        // Put the new meal at the top of the list and select it right away
+                        const mapped = normalizeMeal(created as unknown as Record<string, unknown>);
+                        setMeals((prev) => [mapped, ...prev.filter((m) => m.id !== mapped.id)]);
+                        setShowNewMealModal(false);
+                        setSearch('');
+                        handleSelectMeal(mapped);
                     }}
                 />
             )}

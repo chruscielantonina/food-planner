@@ -309,7 +309,12 @@
     "searchPlaceholder": "Szukaj tagu...",
     "loading": "Ładowanie tagów...",
     "loadError": "Nie udało się pobrać listy tagów.",
-    "empty": "Brak pasujących tagów."
+    "empty": "Brak pasujących tagów.",
+    "add": "Dodaj tag",
+    "newPlaceholder": "Nazwa nowego tagu (2–30 znaków)",
+    "create": "Dodaj",
+    "invalidLength": "Nazwa tagu musi mieć od 2 do 30 znaków.",
+    "createError": "Nie udało się dodać tagu. Być może taki tag już istnieje."
   },
   "userMenu": {
     "ariaLabel": "Menu użytkownika",
