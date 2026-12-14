@@ -57,7 +57,7 @@ function App() {
                             <Route path="calendar" element={<Calendar />} />
                             <Route path="pantry" element={<Pantry />} />
                             <Route path="shopping-lists" element={<ShoppingLists />} />
-                            <Route path="summary" element={<PeriodSummary />} />
+                            <Route path="profile/summary" element={<PeriodSummary />} />
                         </Route>
 
                         <Route element={<ProtectedRoute requiredRole="ADMIN" />}>

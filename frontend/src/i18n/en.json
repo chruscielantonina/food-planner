@@ -12,8 +12,7 @@
     "users": "Users",
     "pantry": "Pantry",
     "calendar": "Calendar",
-    "shoppingList": "Shopping list",
-    "summary": "Summary"
+    "shoppingList": "Shopping list"
   },
   "admin": {
     "title": "Admin panel",
@@ -214,6 +213,8 @@
     "accountDescription": "First name, last name, e-mail, date of birth and language",
     "dietTitle": "Dietary profile",
     "dietDescription": "Calorie requirements, macros and exclusions",
+    "summaryTitle": "Period summary",
+    "summaryDescription": "Average calories, macros and vitamin coverage over a chosen period",
     "deleteTitle": "Delete account",
     "deleteDescription": "Permanently delete your account along with all saved data and your dietary profile",
     "confirmTitle": "Are you sure you want to delete your account?",

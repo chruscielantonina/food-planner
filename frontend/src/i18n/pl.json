@@ -12,8 +12,7 @@
     "users": "Użytkownicy",
     "pantry": "Spiżarnia",
     "calendar": "Kalendarz",
-    "shoppingList": "Lista zakupów",
-    "summary": "Podsumowanie"
+    "shoppingList": "Lista zakupów"
   },
   "admin": {
     "title": "Panel administratora",
@@ -214,6 +213,8 @@
     "accountDescription": "Imię, nazwisko, e-mail, data urodzenia oraz język",
     "dietTitle": "Profil dietetyczny",
     "dietDescription": "Zapotrzebowanie kaloryczne, makroskładniki i wykluczenia",
+    "summaryTitle": "Podsumowanie okresowe",
+    "summaryDescription": "Średnie kalorie, makroskładniki i pokrycie witamin w wybranym okresie",
     "deleteTitle": "Usuń konto",
     "deleteDescription": "Trwale usuń konto oraz wszystkie zapisane dane i profil dietetyczny",
     "confirmTitle": "Czy na pewno chcesz usunąć konto?",

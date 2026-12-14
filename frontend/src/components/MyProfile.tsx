@@ -7,7 +7,11 @@ import { AuthContext } from '../context/AuthContext';
 const profileLinks = [
     { to: '/profile/account', key: 'account' },
     { to: '/profile/diet', key: 'diet' },
+    { to: '/profile/summary', key: 'summary' },
 ] as const;
+
+// Links that only make sense for regular users (admins have no dietary data)
+const userOnlyKeys: readonly string[] = ['diet', 'summary'];
 
 export default function MyProfile() {
     const { t } = useTranslation();
@@ -22,7 +26,7 @@ export default function MyProfile() {
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
 
     const visibleLinks = isAdmin
-        ? profileLinks.filter((item) => item.key !== 'diet')
+        ? profileLinks.filter((item) => !userOnlyKeys.includes(item.key))
         : profileLinks;
 
     const handleDeleteAccount = async () => {

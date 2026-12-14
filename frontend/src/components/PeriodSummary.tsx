@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { getBackendErrorMessage } from '../api/errors';
@@ -157,6 +158,13 @@ export default function PeriodSummary() {
 
     return (
         <div className="max-w-4xl mx-auto mt-4 mb-10 flex flex-col gap-4">
+            <Link
+                to="/profile"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900 w-fit"
+            >
+                {t('account.back')}
+            </Link>
+
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-4">
                 <div>
                     <h2 className="text-2xl font-bold text-emerald-600">{t('summary.title')}</h2>
