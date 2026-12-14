@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -59,16 +60,16 @@ class DieteticProfileServiceTest {
         assertThat(response.getPreferredMealTypes())
                 .containsExactly(MealTypeEnum.BREAKFAST, MealTypeEnum.LUNCH, MealTypeEnum.DINNER);
         assertThat(response.getTargetCalories()).isGreaterThan(0);
-        assertThat(response.getTargetProteinG()).isEqualTo(response.getTargetCalories() * 0.30 / 4.0);
-        assertThat(response.getTargetFatsG()).isEqualTo(response.getTargetCalories() * 0.25 / 9.0);
-        assertThat(response.getTargetCarbsG()).isEqualTo(response.getTargetCalories() * 0.45 / 4.0);
+        assertThat(response.getTargetProteinG()).isEqualTo(response.getTargetCalories() * 0.20 / 4.0);
+        assertThat(response.getTargetFatsG()).isEqualTo(response.getTargetCalories() * 0.30 / 9.0);
+        assertThat(response.getTargetCarbsG()).isEqualTo(response.getTargetCalories() * 0.50 / 4.0);
         assertThat(response.getUpdatedAt()).isNotNull();
         assertThat(response.getCalculatedCalories()).isEqualTo(response.getTargetCalories());
         assertThat(response.getCustomCalories()).isNull();
         assertThat(response.getMacroMode()).isEqualTo(MacroTargetModeEnum.AUTO);
-        assertThat(response.getProteinPercent()).isEqualTo(30);
-        assertThat(response.getFatsPercent()).isEqualTo(25);
-        assertThat(response.getCarbsPercent()).isEqualTo(45);
+        assertThat(response.getProteinPercent()).isEqualTo(20);
+        assertThat(response.getFatsPercent()).isEqualTo(30);
+        assertThat(response.getCarbsPercent()).isEqualTo(50);
 
         verify(dieteticProfileRepository).save(any(DieteticProfile.class));
     }
@@ -189,8 +190,8 @@ class DieteticProfileServiceTest {
         NutritionTargetsRequest request = new NutritionTargetsRequest();
         request.setCustomCalories(2000);
         request.setMacroMode(MacroTargetModeEnum.PERCENT);
-        request.setProteinPercent(20);
-        request.setFatsPercent(30);
+        request.setProteinPercent(25);
+        request.setFatsPercent(25);
         request.setCarbsPercent(50);
 
         when(dieteticProfileRepository.findByUser(user)).thenReturn(Optional.of(profile));
@@ -203,11 +204,11 @@ class DieteticProfileServiceTest {
         assertThat(response.getCalculatedCalories()).isEqualTo(calculated);
         assertThat(response.getCustomCalories()).isEqualTo(2000);
         assertThat(response.getMacroMode()).isEqualTo(MacroTargetModeEnum.PERCENT);
-        assertThat(response.getTargetProteinG()).isCloseTo(100.0, within(0.001));
-        assertThat(response.getTargetFatsG()).isCloseTo(2000 * 0.30 / 9.0, within(0.001));
+        assertThat(response.getTargetProteinG()).isCloseTo(125.0, within(0.001));
+        assertThat(response.getTargetFatsG()).isCloseTo(2000 * 0.25 / 9.0, within(0.001));
         assertThat(response.getTargetCarbsG()).isCloseTo(250.0, within(0.001));
-        assertThat(response.getProteinPercent()).isEqualTo(20);
-        assertThat(response.getFatsPercent()).isEqualTo(30);
+        assertThat(response.getProteinPercent()).isEqualTo(25);
+        assertThat(response.getFatsPercent()).isEqualTo(25);
         assertThat(response.getCarbsPercent()).isEqualTo(50);
         assertThat(response.getUpdatedAt()).isNotNull();
 
@@ -358,10 +359,35 @@ class DieteticProfileServiceTest {
         assertThat(response.getTargetCalories()).isEqualTo(calculated);
         assertThat(response.getCustomCalories()).isNull();
         assertThat(response.getMacroMode()).isEqualTo(MacroTargetModeEnum.AUTO);
-        assertThat(response.getTargetProteinG()).isEqualTo(calculated * 0.30 / 4.0);
+        assertThat(response.getTargetProteinG()).isEqualTo(calculated * 0.20 / 4.0);
         assertThat(profile.getCustomProteinG()).isNull();
 
         verify(dieteticProfileRepository).save(profile);
+    }
+
+    /**
+     * Verifies that the calculated calorie requirement is the basal metabolic rate (Mifflin-St Jeor)
+     * multiplied by the physical activity level (PAL) assigned to each activity level.
+     */
+    @Test
+    void shouldCalculateCpmWithPalMultipliers() {
+        User user = createUser();
+        DieteticProfile profile = createProfileFromRequest(user);
+        profile.setGender(GenderEnum.FEMALE);
+
+        int age = Period.between(user.getDateOfBirth(), LocalDate.now()).getYears();
+        double bmr = 10 * 65.0 + 6.25 * 170 - 5 * age - 161;
+
+        profile.setActivityLevel(ActivityLevelEnum.SEDENTARY);
+        assertThat(profile.calculateCpm()).isEqualTo((int) Math.round(bmr * 1.4));
+        profile.setActivityLevel(ActivityLevelEnum.LIGHT);
+        assertThat(profile.calculateCpm()).isEqualTo((int) Math.round(bmr * 1.6));
+        profile.setActivityLevel(ActivityLevelEnum.MODERATE);
+        assertThat(profile.calculateCpm()).isEqualTo((int) Math.round(bmr * 1.75));
+        profile.setActivityLevel(ActivityLevelEnum.HIGH);
+        assertThat(profile.calculateCpm()).isEqualTo((int) Math.round(bmr * 2.0));
+        profile.setActivityLevel(ActivityLevelEnum.VERY_HIGH);
+        assertThat(profile.calculateCpm()).isEqualTo((int) Math.round(bmr * 2.2));
     }
 
     private DieteticProfile createProfileFromRequest(User user) {

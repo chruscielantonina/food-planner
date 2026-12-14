@@ -263,7 +263,7 @@
     "macroModeAuto": "Automatycznie",
     "macroModePercent": "% energii",
     "macroModeGrams": "Gramy",
-    "macroAutoHint": "Domyślny podział energii: 30% białko, 25% tłuszcze, 45% węglowodany.",
+    "macroAutoHint": "Domyślny podział energii: 20% białko, 30% tłuszcze, 50% węglowodany.",
     "percentSum": "Suma: {{sum}}%",
     "gramsEquals": "≈ {{grams}} g",
     "percentEquals": "≈ {{percent}}% energii",

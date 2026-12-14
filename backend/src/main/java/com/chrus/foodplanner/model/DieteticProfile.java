@@ -130,11 +130,11 @@ public class DieteticProfile {
                 : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
 
         double activityMultiplier = switch (activityLevel) {
-            case SEDENTARY -> 1.2;
-            case LIGHT -> 1.375;
-            case MODERATE -> 1.55;
-            case HIGH -> 1.725;
-            case VERY_HIGH -> 1.9;
+            case SEDENTARY -> 1.4;
+            case LIGHT -> 1.6;
+            case MODERATE -> 1.75;
+            case HIGH -> 2.0;
+            case VERY_HIGH -> 2.2;
         };
 
         double tdee = bmr * activityMultiplier;

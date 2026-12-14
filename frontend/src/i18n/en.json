@@ -263,7 +263,7 @@
     "macroModeAuto": "Automatic",
     "macroModePercent": "% of energy",
     "macroModeGrams": "Grams",
-    "macroAutoHint": "Default energy split: 30% protein, 25% fat, 45% carbohydrates.",
+    "macroAutoHint": "Default energy split: 20% protein, 30% fat, 50% carbohydrates.",
     "percentSum": "Total: {{sum}}%",
     "gramsEquals": "≈ {{grams}} g",
     "percentEquals": "≈ {{percent}}% of energy",

@@ -205,9 +205,9 @@ class DieteticProfileControllerTest {
                                 {
                                   "customCalories": 1800,
                                   "macroMode": "PERCENT",
-                                  "proteinPercent": 30,
-                                  "fatsPercent": 25,
-                                  "carbsPercent": 45
+                                  "proteinPercent": 20,
+                                  "fatsPercent": 30,
+                                  "carbsPercent": 50
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -297,9 +297,9 @@ class DieteticProfileControllerTest {
                 TrainingQuantityEnum.values()[0],
                 List.of(MealTypeEnum.BREAKFAST, MealTypeEnum.LUNCH, MealTypeEnum.DINNER),
                 2100,
-                157.5,
-                58.3,
-                236.2,
+                105.0,
+                70.0,
+                262.5,
                 800.0,
                 80.0,
                 15.0,
@@ -309,9 +309,9 @@ class DieteticProfileControllerTest {
                 2100,
                 null,
                 MacroTargetModeEnum.AUTO,
+                20,
                 30,
-                25,
-                45
+                50
         );
     }
 }

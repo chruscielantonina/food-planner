@@ -24,9 +24,9 @@ import java.time.LocalDateTime;
 public class DieteticProfileService {
 
     /** Default energy split used when the user has not set their own macronutrient targets. */
-    static final int DEFAULT_PROTEIN_PERCENT = 30;
-    static final int DEFAULT_FATS_PERCENT = 25;
-    static final int DEFAULT_CARBS_PERCENT = 45;
+    static final int DEFAULT_PROTEIN_PERCENT = 20;
+    static final int DEFAULT_FATS_PERCENT = 30;
+    static final int DEFAULT_CARBS_PERCENT = 50;
 
     private static final double KCAL_PER_G_PROTEIN = 4.0;
     private static final double KCAL_PER_G_FAT = 9.0;
