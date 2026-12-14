@@ -263,7 +263,7 @@
     "macroModeAuto": "Automatic",
     "macroModePercent": "% of energy",
     "macroModeGrams": "Grams",
-    "macroAutoHint": "Default energy split: 20% protein, 30% fat, 50% carbohydrates.",
+    "macroAutoHint": "Default energy split: 30% protein, 25% fat, 45% carbohydrates.",
     "percentSum": "Total: {{sum}}%",
     "gramsEquals": "≈ {{grams}} g",
     "percentEquals": "≈ {{percent}}% of energy",
@@ -511,7 +511,7 @@
   "pantry": {
     "title": "Home Pantry",
     "verifyNoticeTitle": "Check your pantry regularly.",
-    "verifyNotice": "If you share your home with others, they may use products without updating the app. Compare amounts and expiration dates with what you actually have, so that meal plans and shopping lists stay accurate.",
+    "verifyNotice": "If you live with other household members, your stock may change. Regularly check what you actually have at home, so that meal plans and shopping lists stay accurate.",
     "add": "Add item",
     "addTitle": "Add item to pantry",
     "editTitle": "Edit pantry item",
