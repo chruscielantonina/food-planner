@@ -17,7 +17,8 @@ import java.util.List;
 /**
  * Main security configuration class for the application.
  * It defines the security filter chain, disables CSRF (since JWT is used),
- * configures CORS policies, and sets up stateless session management.
+ * configures CORS policies, sets up stateless session management
+ * and exposes the Swagger UI / OpenAPI documentation without authentication.
  */
 @Configuration
 @EnableWebSecurity
@@ -42,6 +43,7 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
