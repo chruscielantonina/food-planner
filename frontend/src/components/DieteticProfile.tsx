@@ -430,7 +430,7 @@ export default function DieteticProfile() {
 
     const formattedTargets =
         profileResult && profileResult.targetCalories
-            ? `${profileResult.targetCalories} kcal · ${t('macros.proteinShort')}: ${profileResult.targetProteinG}g · ${t('macros.fatShort')}: ${profileResult.targetFatsG}g · ${t('macros.carbsShort')}: ${profileResult.targetCarbsG}g`
+            ? `${profileResult.targetCalories} kcal · ${t('macros.proteinShort')}: ${Math.round(profileResult.targetProteinG ?? 0)}g · ${t('macros.fatShort')}: ${Math.round(profileResult.targetFatsG ?? 0)}g · ${t('macros.carbsShort')}: ${Math.round(profileResult.targetCarbsG ?? 0)}g`
             : t('dietProfile.notCalculated');
 
     const formattedExclusions =

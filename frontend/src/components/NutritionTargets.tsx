@@ -135,7 +135,7 @@ export default function NutritionTargets() {
                                     {t('targets.protein')}
                                 </span>
                                 <span className="block text-xl font-bold text-gray-800 mt-1">
-                                    {targets.targetProteinG} g
+                                    {Math.round(targets.targetProteinG)} g
                                 </span>
                                 <span className="block text-xs text-blue-600 font-medium mt-0.5">
                                     {t('targets.energyPercent', {
@@ -149,7 +149,7 @@ export default function NutritionTargets() {
                                     {t('targets.fat')}
                                 </span>
                                 <span className="block text-xl font-bold text-gray-800 mt-1">
-                                    {targets.targetFatsG} g
+                                    {Math.round(targets.targetFatsG)} g
                                 </span>
                                 <span className="block text-xs text-amber-600 font-medium mt-0.5">
                                     {t('targets.energyPercent', {
@@ -163,7 +163,7 @@ export default function NutritionTargets() {
                                     {t('targets.carbohydrates')}
                                 </span>
                                 <span className="block text-xl font-bold text-gray-800 mt-1">
-                                    {targets.targetCarbsG} g
+                                    {Math.round(targets.targetCarbsG)} g
                                 </span>
                                 <span className="block text-xs text-emerald-600 font-medium mt-0.5">
                                     {t('targets.energyPercent', {

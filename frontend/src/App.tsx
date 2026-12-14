@@ -8,6 +8,7 @@ import Login from './components/Login';
 import MyProfile from './components/MyProfile';
 import AccountSettings from './components/AccountSettings';
 import DieteticProfile from './components/DieteticProfile';
+import NutritionTargets from './components/NutritionTargets';
 import Tags from './components/Tags';
 import Ingredients from './components/Ingredients';
 import Meals from './components/Meals';
@@ -52,6 +53,7 @@ function App() {
 
                         <Route element={<ProtectedRoute requiredRole="USER" />}>
                             <Route path="profile/diet" element={<DieteticProfile />} />
+                            <Route path="profile/targets" element={<NutritionTargets />} />
                             <Route path="calendar" element={<Calendar />} />
                             <Route path="pantry" element={<Pantry />} />
                             <Route path="shopping-lists" element={<ShoppingLists />} />
