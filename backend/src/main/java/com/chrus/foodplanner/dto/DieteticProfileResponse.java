@@ -10,8 +10,10 @@ import java.util.UUID;
 
 /**
  * Data Transfer Object (DTO) representing the response payload for a user's dietetic profile.
- * Encapsulates both the user-provided physical metrics and the automatically
- * calculated nutritional targets (macronutrients and vitamins) sent back to the client.
+ * Encapsulates both the user-provided physical metrics and the effective nutritional targets
+ * (macronutrients and vitamins) sent back to the client. The effective targets are either
+ * calculated automatically or overridden by the user; the override settings are included
+ * so the client can show which values were set manually.
  */
 @Getter
 @AllArgsConstructor
@@ -34,4 +36,10 @@ public class DieteticProfileResponse {
     private double targetVitaminEMg;
     private double targetVitaminB12Mcg;
     private LocalDateTime updatedAt;
+    private int calculatedCalories;
+    private Integer customCalories;
+    private MacroTargetModeEnum macroMode;
+    private Integer proteinPercent;
+    private Integer fatsPercent;
+    private Integer carbsPercent;
 }

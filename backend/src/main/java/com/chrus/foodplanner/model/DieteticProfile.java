@@ -70,6 +70,34 @@ public class DieteticProfile {
     @Column(name = "target_carbs_g")
     private double targetCarbsG;
 
+    @Column(name = "calculated_calories")
+    private Integer calculatedCalories;
+
+    @Column(name = "custom_calories")
+    private Integer customCalories;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "macro_mode")
+    private MacroTargetModeEnum macroMode;
+
+    @Column(name = "custom_protein_g")
+    private Double customProteinG;
+
+    @Column(name = "custom_fats_g")
+    private Double customFatsG;
+
+    @Column(name = "custom_carbs_g")
+    private Double customCarbsG;
+
+    @Column(name = "protein_percent")
+    private Integer proteinPercent;
+
+    @Column(name = "fats_percent")
+    private Integer fatsPercent;
+
+    @Column(name = "carbs_percent")
+    private Integer carbsPercent;
+
     @Column(name = "target_vitamin_a_mcg")
     private double targetVitaminAMcg;
 

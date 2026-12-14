@@ -191,6 +191,83 @@ class DieteticProfileControllerTest {
                 .andExpect(jsonPath("$.detail").value("Profile not found for this user"));
     }
 
+    /**
+     * Verifies that PUT /api/profile/targets returns 200 OK with the updated targets when payload is valid.
+     */
+    @Test
+    void shouldUpdateTargets_whenRequestIsValid() throws Exception {
+        DieteticProfileResponse response = createSampleResponse();
+        when(dieteticProfileService.updateTargets(eq(authenticatedUser), any())).thenReturn(response);
+
+        mockMvc.perform(put("/api/profile/targets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "customCalories": 1800,
+                                  "macroMode": "PERCENT",
+                                  "proteinPercent": 30,
+                                  "fatsPercent": 25,
+                                  "carbsPercent": 45
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.macroMode").value("AUTO"))
+                .andExpect(jsonPath("$.calculatedCalories").value(2100));
+    }
+
+    /**
+     * Verifies that PUT /api/profile/targets returns 400 Bad Request when calories are out of range.
+     */
+    @Test
+    void shouldReturnBadRequest_whenCustomCaloriesAreTooLow() throws Exception {
+        mockMvc.perform(put("/api/profile/targets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "customCalories": 100, "macroMode": "AUTO" }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(dieteticProfileService);
+    }
+
+    /**
+     * Verifies that PUT /api/profile/targets returns 400 Bad Request with ProblemDetail
+     * when the service rejects the macronutrient values.
+     */
+    @Test
+    void shouldReturnBadRequestProblemDetail_whenPercentagesAreInvalid() throws Exception {
+        when(dieteticProfileService.updateTargets(eq(authenticatedUser), any()))
+                .thenThrow(new IllegalArgumentException("Macronutrient percentages must sum to 100"));
+
+        mockMvc.perform(put("/api/profile/targets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "macroMode": "PERCENT",
+                                  "proteinPercent": 50,
+                                  "fatsPercent": 50,
+                                  "carbsPercent": 50
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Macronutrient percentages must sum to 100"));
+    }
+
+    /**
+     * Verifies that DELETE /api/profile/targets restores the calculated targets and returns 200 OK.
+     */
+    @Test
+    void shouldResetTargets() throws Exception {
+        DieteticProfileResponse response = createSampleResponse();
+        when(dieteticProfileService.resetTargets(authenticatedUser)).thenReturn(response);
+
+        mockMvc.perform(delete("/api/profile/targets"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetCalories").value(2100));
+
+        verify(dieteticProfileService).resetTargets(authenticatedUser);
+    }
+
     private String validProfileJson() {
         return """
                 {
@@ -228,7 +305,13 @@ class DieteticProfileControllerTest {
                 15.0,
                 15.0,
                 2.4,
-                LocalDateTime.now()
+                LocalDateTime.now(),
+                2100,
+                null,
+                MacroTargetModeEnum.AUTO,
+                30,
+                25,
+                45
         );
     }
 }

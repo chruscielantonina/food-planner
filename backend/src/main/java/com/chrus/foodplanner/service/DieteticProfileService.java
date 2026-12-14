@@ -2,9 +2,11 @@ package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.DieteticProfileRequest;
 import com.chrus.foodplanner.dto.DieteticProfileResponse;
+import com.chrus.foodplanner.dto.NutritionTargetsRequest;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.DieteticProfile;
 import com.chrus.foodplanner.model.User;
+import com.chrus.foodplanner.model.enums.MacroTargetModeEnum;
 import com.chrus.foodplanner.repository.DieteticProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,11 +16,21 @@ import java.time.LocalDateTime;
 
 /**
  * Service responsible for managing user dietetic profiles.
- * Handles profile creation, updates, and automatic calculation of macronutrient targets.
+ * Handles profile creation, updates, automatic calculation of calorie and macronutrient targets,
+ * and user-defined overrides of those targets.
  */
 @Service
 @RequiredArgsConstructor
 public class DieteticProfileService {
+
+    /** Default energy split used when the user has not set their own macronutrient targets. */
+    static final int DEFAULT_PROTEIN_PERCENT = 30;
+    static final int DEFAULT_FATS_PERCENT = 25;
+    static final int DEFAULT_CARBS_PERCENT = 45;
+
+    private static final double KCAL_PER_G_PROTEIN = 4.0;
+    private static final double KCAL_PER_G_FAT = 9.0;
+    private static final double KCAL_PER_G_CARBS = 4.0;
 
     private final DieteticProfileRepository dieteticProfileRepository;
 
@@ -63,6 +75,8 @@ public class DieteticProfileService {
 
     /**
      * Updates an existing dietetic profile and recalculates nutritional targets.
+     * User-defined target overrides are kept: a custom calorie value stays unchanged,
+     * and a custom percentage split is applied to the new calorie target.
      *
      * @param currentUser the currently authenticated user
      * @param request     the new profile data
@@ -75,6 +89,95 @@ public class DieteticProfileService {
                 .orElseThrow(() -> new ResourceNotFoundException("Profile not found for this user"));
 
         applyRequestToProfile(profile, request);
+        computeAndSetTargets(profile);
+        profile.setUpdatedAt(LocalDateTime.now());
+
+        DieteticProfile saved = dieteticProfileRepository.save(profile);
+        return toResponse(saved);
+    }
+
+    /**
+     * Overrides the automatically calculated calorie and macronutrient targets with user-defined values.
+     * A null calorie value keeps the calculated calories. Macronutrients are set according to the mode:
+     * AUTO uses the default split, PERCENT a custom energy split (must sum to 100)
+     * and GRAMS fixed gram values.
+     *
+     * @param currentUser the currently authenticated user
+     * @param request     the custom target values
+     * @return the updated {@link DieteticProfileResponse} with the new effective targets
+     * @throws ResourceNotFoundException if the profile does not exist
+     * @throws IllegalArgumentException  if the values required by the selected mode are missing or invalid
+     */
+    @Transactional
+    public DieteticProfileResponse updateTargets(User currentUser, NutritionTargetsRequest request) {
+        DieteticProfile profile = dieteticProfileRepository.findByUser(currentUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Profile not found for this user"));
+
+        profile.setCustomCalories(request.getCustomCalories());
+        profile.setMacroMode(request.getMacroMode());
+        profile.setCustomProteinG(null);
+        profile.setCustomFatsG(null);
+        profile.setCustomCarbsG(null);
+        profile.setProteinPercent(null);
+        profile.setFatsPercent(null);
+        profile.setCarbsPercent(null);
+
+        switch (request.getMacroMode()) {
+            case PERCENT -> {
+                if (request.getProteinPercent() == null || request.getFatsPercent() == null
+                        || request.getCarbsPercent() == null) {
+                    throw new IllegalArgumentException("Protein, fats and carbs percentages are required");
+                }
+                int sum = request.getProteinPercent() + request.getFatsPercent() + request.getCarbsPercent();
+                if (sum != 100) {
+                    throw new IllegalArgumentException("Macronutrient percentages must sum to 100");
+                }
+                profile.setProteinPercent(request.getProteinPercent());
+                profile.setFatsPercent(request.getFatsPercent());
+                profile.setCarbsPercent(request.getCarbsPercent());
+            }
+            case GRAMS -> {
+                if (request.getProteinG() == null || request.getFatsG() == null || request.getCarbsG() == null) {
+                    throw new IllegalArgumentException("Protein, fats and carbs grams are required");
+                }
+                profile.setCustomProteinG(request.getProteinG());
+                profile.setCustomFatsG(request.getFatsG());
+                profile.setCustomCarbsG(request.getCarbsG());
+            }
+            case AUTO -> {
+                // Default split, nothing to store
+            }
+        }
+
+        computeAndSetTargets(profile);
+        profile.setUpdatedAt(LocalDateTime.now());
+
+        DieteticProfile saved = dieteticProfileRepository.save(profile);
+        return toResponse(saved);
+    }
+
+    /**
+     * Removes all user-defined target overrides and restores the automatically calculated
+     * calorie and macronutrient targets.
+     *
+     * @param currentUser the currently authenticated user
+     * @return the updated {@link DieteticProfileResponse} with calculated targets
+     * @throws ResourceNotFoundException if the profile does not exist
+     */
+    @Transactional
+    public DieteticProfileResponse resetTargets(User currentUser) {
+        DieteticProfile profile = dieteticProfileRepository.findByUser(currentUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Profile not found for this user"));
+
+        profile.setCustomCalories(null);
+        profile.setMacroMode(MacroTargetModeEnum.AUTO);
+        profile.setCustomProteinG(null);
+        profile.setCustomFatsG(null);
+        profile.setCustomCarbsG(null);
+        profile.setProteinPercent(null);
+        profile.setFatsPercent(null);
+        profile.setCarbsPercent(null);
+
         computeAndSetTargets(profile);
         profile.setUpdatedAt(LocalDateTime.now());
 
@@ -111,22 +214,64 @@ public class DieteticProfileService {
                 profile.getTargetVitaminDMcg(),
                 profile.getTargetVitaminEMg(),
                 profile.getTargetVitaminB12Mcg(),
-                profile.getUpdatedAt()
+                profile.getUpdatedAt(),
+                profile.getCalculatedCalories() != null
+                        ? profile.getCalculatedCalories()
+                        : profile.getTargetCalories(),
+                profile.getCustomCalories(),
+                effectiveMacroMode(profile),
+                responsePercent(profile, profile.getProteinPercent(), DEFAULT_PROTEIN_PERCENT),
+                responsePercent(profile, profile.getFatsPercent(), DEFAULT_FATS_PERCENT),
+                responsePercent(profile, profile.getCarbsPercent(), DEFAULT_CARBS_PERCENT)
         );
     }
 
+    private MacroTargetModeEnum effectiveMacroMode(DieteticProfile profile) {
+        return profile.getMacroMode() != null ? profile.getMacroMode() : MacroTargetModeEnum.AUTO;
+    }
+
+    /**
+     * Returns the energy split percentage shown to the client: the default value in AUTO mode,
+     * the stored value in PERCENT mode and null in GRAMS mode.
+     */
+    private Integer responsePercent(DieteticProfile profile, Integer storedPercent, int defaultPercent) {
+        return switch (effectiveMacroMode(profile)) {
+            case AUTO -> defaultPercent;
+            case PERCENT -> storedPercent;
+            case GRAMS -> null;
+        };
+    }
+
+    /**
+     * Calculates the effective targets: calories come from the user's override or the CPM formula,
+     * macronutrients from the selected mode. Vitamin targets are always calculated.
+     */
     private void computeAndSetTargets(DieteticProfile profile) {
-        int calories = profile.calculateCpm();
+        int calculatedCalories = profile.calculateCpm();
+        profile.setCalculatedCalories(calculatedCalories);
+
+        int calories = profile.getCustomCalories() != null ? profile.getCustomCalories() : calculatedCalories;
         profile.setTargetCalories(calories);
 
-        double proteinCalories = calories * 0.30;
-        double fatCalories = calories * 0.25;
-        double carbsCalories = calories * 0.45;
-
-        profile.setTargetProteinG(proteinCalories / 4);
-        profile.setTargetFatsG(fatCalories / 9);
-        profile.setTargetCarbsG(carbsCalories / 4);
+        switch (effectiveMacroMode(profile)) {
+            case GRAMS -> {
+                profile.setTargetProteinG(profile.getCustomProteinG());
+                profile.setTargetFatsG(profile.getCustomFatsG());
+                profile.setTargetCarbsG(profile.getCustomCarbsG());
+            }
+            case PERCENT -> applyEnergySplit(profile, calories,
+                    profile.getProteinPercent(), profile.getFatsPercent(), profile.getCarbsPercent());
+            case AUTO -> applyEnergySplit(profile, calories,
+                    DEFAULT_PROTEIN_PERCENT, DEFAULT_FATS_PERCENT, DEFAULT_CARBS_PERCENT);
+        }
 
         profile.applyVitaminTargets();
+    }
+
+    private void applyEnergySplit(DieteticProfile profile, int calories,
+                                  int proteinPercent, int fatsPercent, int carbsPercent) {
+        profile.setTargetProteinG(calories * (proteinPercent / 100.0) / KCAL_PER_G_PROTEIN);
+        profile.setTargetFatsG(calories * (fatsPercent / 100.0) / KCAL_PER_G_FAT);
+        profile.setTargetCarbsG(calories * (carbsPercent / 100.0) / KCAL_PER_G_CARBS);
     }
 }
