@@ -12,7 +12,8 @@
     "users": "Użytkownicy",
     "pantry": "Spiżarnia",
     "calendar": "Kalendarz",
-    "shoppingList": "Lista zakupów"
+    "shoppingList": "Lista zakupów",
+    "database": "Baza"
   },
   "admin": {
     "title": "Panel administratora",
@@ -126,7 +127,7 @@
     "calories": "Kalorie",
     "protein": "Białko",
     "fat": "Tłuszcze",
-    "carbs": "Węgle",
+    "carbs": "Węglowodany",
     "completeProfileTitle": "Uzupełnij profil, żeby zobaczyć swoje cele",
     "eatenToday": "Zjedzono dziś:",
     "completeProfile": "Uzupełnij profil",

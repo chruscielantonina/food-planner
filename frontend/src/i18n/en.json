@@ -12,7 +12,8 @@
     "users": "Users",
     "pantry": "Pantry",
     "calendar": "Calendar",
-    "shoppingList": "Shopping list"
+    "shoppingList": "Shopping list",
+    "database": "Database"
   },
   "admin": {
     "title": "Admin panel",
