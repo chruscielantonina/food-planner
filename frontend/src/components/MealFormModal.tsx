@@ -6,6 +6,8 @@ import type { Ingredient } from '../types/ingredient';
 import type { Meal, MealIngredientRequest, MealRequest } from '../types/meal';
 import TagSelector from './TagSelector';
 import IngredientFormModal from './IngredientFormModal';
+import BilingualNameFields from './BilingualNameFields';
+import { initialNameFields, toNamePayload, type NameFieldValues } from '../utils/bilingualName';
 
 interface MealFormModalProps {
     meal?: Meal;
@@ -85,8 +87,9 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
     const isEn = i18n.language.startsWith('en');
     const isEdit = Boolean(meal);
 
-    const [name, setName] = useState(meal?.name ?? '');
-    const [nameEn, setNameEn] = useState(meal?.nameEn ?? '');
+    const [names, setNames] = useState<NameFieldValues>(() =>
+        initialNameFields(meal?.name, meal?.nameEn, isEn)
+    );
     const [recipeSteps, setRecipeSteps] = useState<RecipeStepRow[]>(() =>
         (meal?.recipeSteps ?? []).map((text, index) => ({ key: index, text }))
     );
@@ -274,8 +277,8 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         e.preventDefault();
         setError('');
 
-        const trimmedName = name.trim();
-        if (!trimmedName) {
+        const namePayload = toNamePayload(names);
+        if (!namePayload) {
             setError(t('meals.nameRequired'));
             return;
         }
@@ -300,8 +303,8 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         }
 
         const payload: MealRequest = {
-            name: trimmedName,
-            nameEn: nameEn.trim() || null,
+            name: namePayload.name,
+            nameEn: namePayload.nameEn,
             defaultServings: parsedServings,
             parentMealId: meal?.parentMealId ?? null,
             leadingIngredientId,
@@ -367,17 +370,14 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="sm:col-span-2 flex flex-col gap-1">
-                            <label className="text-sm font-bold text-gray-700">
-                                {t('meals.nameLabel')} *
-                            </label>
-                            <input
-                                type="text"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder={t('meals.namePlaceholder')}
-                                required
-                                className="border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
+                        <div className="sm:col-span-2">
+                            <BilingualNameFields
+                                values={names}
+                                onChange={setNames}
+                                placeholderKey="meals.namePlaceholder"
+                                maxLength={255}
+                                labelClassName="text-sm font-bold text-gray-700"
+                                inputClassName="border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
                             />
                         </div>
 
@@ -395,20 +395,6 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                 className="border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
                             />
                         </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                        <label className="text-sm font-bold text-gray-700">
-                            {t('meals.nameEnLabel')}
-                        </label>
-                        <input
-                            type="text"
-                            value={nameEn}
-                            onChange={(e) => setNameEn(e.target.value)}
-                            placeholder={t('meals.nameEnPlaceholder')}
-                            maxLength={255}
-                            className="border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
-                        />
                     </div>
 
                     <div className="flex flex-col gap-2">

@@ -285,6 +285,40 @@ class MealServiceTest {
     }
 
     /**
+     * Verifies that a meal created with only an English name (English interface) uses it as the main name.
+     */
+    @Test
+    void shouldUseEnglishNameAsMainName_whenPolishNameIsMissing() {
+        User user = createUser(RoleEnum.USER);
+        MealRequest request = new MealRequest();
+        request.setName("  ");
+        request.setNameEn(" Chicken curry ");
+
+        when(mealRepository.save(any(Meal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MealResponse response = mealService.createMeal(request, user);
+
+        assertThat(response.getName()).isEqualTo("Chicken curry");
+        assertThat(response.getNameEn()).isEqualTo("Chicken curry");
+    }
+
+    /**
+     * Verifies that a request without any name fails validation, while either name alone is accepted.
+     */
+    @Test
+    void shouldRequireAtLeastOneName() {
+        MealRequest request = new MealRequest();
+        assertThat(request.isAnyNameProvided()).isFalse();
+
+        request.setNameEn("Oatmeal");
+        assertThat(request.isAnyNameProvided()).isTrue();
+
+        request.setNameEn(null);
+        request.setName("Owsianka");
+        assertThat(request.isAnyNameProvided()).isTrue();
+    }
+
+    /**
      * Verifies that a variant copies the English name unchanged and the recipe steps of the base meal.
      */
     @Test

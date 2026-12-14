@@ -38,7 +38,7 @@ public class MealService {
     @Transactional
     public MealResponse createMeal(MealRequest request, User currentUser) {
         Meal meal = new Meal();
-        meal.setName(request.getName().trim());
+        meal.setName(request.resolveName());
         meal.setNameEn(normalizeNameEn(request.getNameEn()));
         meal.setRecipeSteps(normalizeRecipeSteps(request.getRecipeSteps()));
         meal.setDefaultServings(
@@ -141,6 +141,11 @@ public class MealService {
                                         .protein100g(mi.getIngredient().getProtein100g())
                                         .fats100g(mi.getIngredient().getFats100g())
                                         .carbs100g(mi.getIngredient().getCarbs100g())
+                                        .vitaminA100g(mi.getIngredient().getVitaminA100g())
+                                        .vitaminC100g(mi.getIngredient().getVitaminC100g())
+                                        .vitaminD100g(mi.getIngredient().getVitaminD100g())
+                                        .vitaminE100g(mi.getIngredient().getVitaminE100g())
+                                        .vitaminB12100g(mi.getIngredient().getVitaminB12100g())
                                         .packageWeightG(mi.getIngredient().getPackageWeightG())
                                         .servingWeightG(mi.getIngredient().getServingWeightG())
                                         .pieceWeightG(mi.getIngredient().getPieceWeightG())
@@ -192,7 +197,7 @@ public class MealService {
             throw new AccessDeniedException("You don't have permission to edit this meal");
         }
 
-        meal.setName(request.getName().trim());
+        meal.setName(request.resolveName());
         meal.setNameEn(normalizeNameEn(request.getNameEn()));
 
         if (meal.getRecipeSteps() == null) {

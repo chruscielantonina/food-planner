@@ -16,6 +16,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,7 +45,7 @@ class TagServiceTest {
         TagRequest request = new TagRequest();
         request.setName("  Vegan  ");
 
-        when(tagRepository.existsByNameIgnoreCase("vegan")).thenReturn(false);
+        when(tagRepository.existsByAnyName(Set.of("vegan"))).thenReturn(false);
         when(tagRepository.save(any(Tag.class))).thenAnswer(invocation -> {
             Tag tag = invocation.getArgument(0);
             tag.setId(UUID.randomUUID());
@@ -67,7 +68,7 @@ class TagServiceTest {
         request.setName("Wegańskie");
         request.setNameEn("  Vegan ");
 
-        when(tagRepository.existsByNameIgnoreCase("wegańskie")).thenReturn(false);
+        when(tagRepository.existsByAnyName(Set.of("wegańskie", "vegan"))).thenReturn(false);
         when(tagRepository.save(any(Tag.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         TagResponse response = tagService.create(request);
@@ -76,7 +77,7 @@ class TagServiceTest {
         TagRequest blankEn = new TagRequest();
         blankEn.setName("Obiad");
         blankEn.setNameEn("   ");
-        when(tagRepository.existsByNameIgnoreCase("obiad")).thenReturn(false);
+        when(tagRepository.existsByAnyName(Set.of("obiad"))).thenReturn(false);
 
         assertThat(tagService.create(blankEn).getNameEn()).isNull();
     }
@@ -89,7 +90,43 @@ class TagServiceTest {
         TagRequest request = new TagRequest();
         request.setName("Vegan");
 
-        when(tagRepository.existsByNameIgnoreCase("vegan")).thenReturn(true);
+        when(tagRepository.existsByAnyName(Set.of("vegan"))).thenReturn(true);
+
+        assertThatThrownBy(() -> tagService.create(request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Tag with this name already exists");
+
+        verify(tagRepository, never()).save(any());
+    }
+
+    /**
+     * Verifies that a tag created with only an English name (English interface) stores that name
+     * as the main name too, so it can always be displayed.
+     */
+    @Test
+    void shouldUseEnglishNameAsMainName_whenPolishNameIsMissing() {
+        TagRequest request = new TagRequest();
+        request.setName("   ");
+        request.setNameEn(" Gluten-Free ");
+
+        when(tagRepository.existsByAnyName(Set.of("gluten-free"))).thenReturn(false);
+        when(tagRepository.save(any(Tag.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        TagResponse response = tagService.create(request);
+
+        assertThat(response.getName()).isEqualTo("gluten-free");
+        assertThat(response.getNameEn()).isEqualTo("gluten-free");
+    }
+
+    /**
+     * Verifies that a new tag cannot reuse another tag's English name as its name.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenNameMatchesExistingEnglishName() {
+        TagRequest request = new TagRequest();
+        request.setNameEn("Breakfast");
+
+        when(tagRepository.existsByAnyName(Set.of("breakfast"))).thenReturn(true);
 
         assertThatThrownBy(() -> tagService.create(request))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -126,7 +163,7 @@ class TagServiceTest {
         request.setName("  Lunch  ");
 
         when(tagRepository.findById(existing.getId())).thenReturn(Optional.of(existing));
-        when(tagRepository.existsByNameIgnoreCase("lunch")).thenReturn(false);
+        when(tagRepository.existsByAnyNameExcluding(Set.of("lunch"), existing.getId())).thenReturn(false);
         when(tagRepository.save(existing)).thenReturn(existing);
 
         TagResponse response = tagService.update(admin, existing.getId(), request);
@@ -180,7 +217,7 @@ class TagServiceTest {
         request.setName("vegan");
 
         when(tagRepository.findById(existing.getId())).thenReturn(Optional.of(existing));
-        when(tagRepository.existsByNameIgnoreCase("vegan")).thenReturn(true);
+        when(tagRepository.existsByAnyNameExcluding(Set.of("vegan"), existing.getId())).thenReturn(true);
 
         assertThatThrownBy(() -> tagService.update(admin, existing.getId(), request))
                 .isInstanceOf(IllegalArgumentException.class)

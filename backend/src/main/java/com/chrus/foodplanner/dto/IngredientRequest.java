@@ -1,6 +1,7 @@
 package com.chrus.foodplanner.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Data;
@@ -9,7 +10,6 @@ import lombok.Data;
 public class IngredientRequest {
     private String barcode;
 
-    @NotBlank(message = "Name is required")
     private String name;
 
     private String nameEn;
@@ -50,4 +50,24 @@ public class IngredientRequest {
 
     @Positive(message = "Piece weight must be positive")
     private Double pieceWeightG;
+
+    /**
+     * At least one of the names is required: a user of the English interface may give only the English name.
+     */
+    @JsonIgnore
+    @AssertTrue(message = "Ingredient name is required (Polish or English)")
+    public boolean isAnyNameProvided() {
+        return hasText(name) || hasText(nameEn);
+    }
+
+    /**
+     * Returns the trimmed main (Polish) name, falling back to the English name when the Polish one is missing.
+     */
+    public String resolveName() {
+        return hasText(name) ? name.trim() : nameEn.trim();
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
 }

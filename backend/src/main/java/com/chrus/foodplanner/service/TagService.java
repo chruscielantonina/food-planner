@@ -12,7 +12,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -23,15 +25,16 @@ public class TagService {
 
     @Transactional
     public TagResponse create(TagRequest request) {
-        String normalizedName = request.getName().trim().toLowerCase();
+        String normalizedName = request.resolveName().toLowerCase();
+        String normalizedNameEn = normalizeNameEn(request.getNameEn());
 
-        if (tagRepository.existsByNameIgnoreCase(normalizedName)) {
+        if (tagRepository.existsByAnyName(namesOf(normalizedName, normalizedNameEn))) {
             throw new IllegalArgumentException("Tag with this name already exists");
         }
 
         Tag tag = new Tag();
         tag.setName(normalizedName);
-        tag.setNameEn(normalizeNameEn(request.getNameEn()));
+        tag.setNameEn(normalizedNameEn);
         Tag savedTag = tagRepository.save(tag);
 
         return mapToResponse(savedTag);
@@ -54,15 +57,14 @@ public class TagService {
         Tag tag = tagRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Tag not found"));
 
-        String normalizedName = request.getName().trim().toLowerCase();
+        String normalizedName = request.resolveName().toLowerCase();
+        String normalizedNameEn = normalizeNameEn(request.getNameEn());
 
-        if (!tag.getName().equals(normalizedName)) {
-            if (tagRepository.existsByNameIgnoreCase(normalizedName)) {
-                throw new IllegalArgumentException("Tag with this name already exists.");
-            }
-            tag.setName(normalizedName);
+        if (tagRepository.existsByAnyNameExcluding(namesOf(normalizedName, normalizedNameEn), tag.getId())) {
+            throw new IllegalArgumentException("Tag with this name already exists.");
         }
-        tag.setNameEn(normalizeNameEn(request.getNameEn()));
+        tag.setName(normalizedName);
+        tag.setNameEn(normalizedNameEn);
         tag = tagRepository.save(tag);
 
         return mapToResponse(tag);
@@ -78,6 +80,19 @@ public class TagService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tag not found"));
 
         tagRepository.delete(tag);
+    }
+
+    /**
+     * Collects the names a new or edited tag would use, so that neither of them repeats
+     * an existing tag's Polish or English name.
+     */
+    private Set<String> namesOf(String name, String nameEn) {
+        Set<String> names = new HashSet<>();
+        names.add(name);
+        if (nameEn != null) {
+            names.add(nameEn);
+        }
+        return names;
     }
 
     private TagResponse mapToResponse(Tag tag) {

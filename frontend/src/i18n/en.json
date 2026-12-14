@@ -305,7 +305,9 @@
     "edit": "Edit",
     "delete": "Delete",
     "nameEnPlaceholder": "English name (optional)",
-    "nameEnMissing": "no English name"
+    "nameEnMissing": "no English name",
+    "namePlPlaceholder": "Polish name (optional)",
+    "namePlMissing": "no Polish name"
   },
   "tagSelector": {
     "defaultLabel": "Select tags",
@@ -318,7 +320,8 @@
     "create": "Add",
     "invalidLength": "Tag name must be between 2 and 30 characters.",
     "createError": "Failed to add the tag. It may already exist.",
-    "newEnPlaceholder": "English name (optional)"
+    "newEnPlaceholder": "English name (optional)",
+    "newPlPlaceholder": "Polish name (optional)"
   },
   "userMenu": {
     "ariaLabel": "User menu",
@@ -372,7 +375,7 @@
     "updateError": "Failed to update ingredient.",
     "verifyError": "Failed to verify ingredient.",
     "editForbidden": "Verified ingredients cannot be edited.",
-    "errorNameRequired": "Ingredient name is required.",
+    "errorNameRequired": "Enter an ingredient name (in English or Polish).",
     "errorNegativeValues": "Nutritional values cannot be negative.",
     "errorDuplicate": "An ingredient with this name or barcode already exists.",
     "hide": "Delete",
@@ -414,7 +417,7 @@
     "clonedSuccess": "Variant created — you can now customize its name and ingredients.",
     "nameLabel": "Meal name",
     "namePlaceholder": "e.g. Oatmeal with fruit",
-    "nameRequired": "Meal name is required.",
+    "nameRequired": "Enter a meal name (in English or Polish).",
     "servingsLabel": "Servings",
     "servingsInvalid": "Servings must be at least 1.",
     "weightInvalid": "Each ingredient weight must be greater than zero.",
@@ -460,7 +463,13 @@
     "confirmPublish": "Publish globally?",
     "edit": "Edit",
     "delete": "Delete",
-    "confirmDelete": "Delete meal?"
+    "confirmDelete": "Delete meal?",
+    "vitaminsTitle": "Vitamins",
+    "vitaminsHint": "Vitamin content and % of the recommended daily intake (RDI) based on your profile.",
+    "rws": "RDI",
+    "vitaminNoData": "no data",
+    "vitaminsPartial": "Some ingredients have no vitamin data, so the actual content may be higher.",
+    "vitaminsNone": "The ingredients of this meal have no vitamin data yet."
   },
   "pantry": {
     "title": "Home Pantry",
@@ -815,5 +824,12 @@
     "dailyTitle": "Day by day",
     "day": "Day",
     "entries": "Entries"
+  },
+  "nameFields": {
+    "pl": "Polish name",
+    "en": "English name",
+    "optional": "(optional)",
+    "enHint": "Without an English name, the Polish name is shown in the English version.",
+    "plHint": "Without a Polish name, the English name is shown in the Polish version."
   }
 }

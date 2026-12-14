@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { localizedName } from '../utils/localizedName';
+import { toNamePayload, type NameFieldValues } from '../utils/bilingualName';
 
 export interface Tag {
     id: string;
@@ -37,8 +38,7 @@ export default function TagSelector({
     const [error, setError] = useState('');
 
     const [creating, setCreating] = useState(false);
-    const [newTagName, setNewTagName] = useState('');
-    const [newTagNameEn, setNewTagNameEn] = useState('');
+    const [newNames, setNewNames] = useState<NameFieldValues>({ pl: '', en: '' });
     const [createError, setCreateError] = useState('');
     const [savingTag, setSavingTag] = useState(false);
 
@@ -67,28 +67,34 @@ export default function TagSelector({
 
     const openCreate = () => {
         // Prefill with the search text, since that is usually the missing tag
-        setNewTagName(search.trim());
-        setNewTagNameEn('');
+        setNewNames(isEn ? { pl: '', en: search.trim() } : { pl: search.trim(), en: '' });
         setCreateError('');
         setCreating(true);
     };
 
     const closeCreate = () => {
         setCreating(false);
-        setNewTagName('');
-        setNewTagNameEn('');
+        setNewNames({ pl: '', en: '' });
         setCreateError('');
     };
 
     const handleCreateTag = async () => {
-        const trimmed = newTagName.trim();
-        if (trimmed.length < TAG_MIN_LENGTH || trimmed.length > TAG_MAX_LENGTH) {
+        const payload = toNamePayload(newNames);
+        const lengths = [newNames.pl.trim(), newNames.en.trim()].filter(Boolean).map((n) => n.length);
+        if (!payload || lengths.some((len) => len < TAG_MIN_LENGTH || len > TAG_MAX_LENGTH)) {
             setCreateError(t('tagSelector.invalidLength'));
             return;
         }
 
-        // If the tag already exists, just select it instead of creating a duplicate
-        const existing = tags.find((tag) => tag.name.toLowerCase() === trimmed.toLowerCase());
+        // If a tag with either name already exists (in any language), just select it instead of creating a duplicate
+        const wanted = [payload.name, payload.nameEn]
+            .filter((n): n is string => Boolean(n))
+            .map((n) => n.toLowerCase());
+        const existing = tags.find(
+            (tag) =>
+                wanted.includes(tag.name.toLowerCase()) ||
+                (tag.nameEn != null && wanted.includes(tag.nameEn.toLowerCase()))
+        );
         if (existing) {
             if (!selectedTagIds.includes(existing.id)) {
                 onChange([...selectedTagIds, existing.id]);
@@ -101,10 +107,7 @@ export default function TagSelector({
         setSavingTag(true);
         setCreateError('');
         try {
-            const response = await axiosClient.post<Tag>('/tags', {
-                name: trimmed,
-                nameEn: newTagNameEn.trim() || null,
-            });
+            const response = await axiosClient.post<Tag>('/tags', payload);
             const created = response.data;
             setTags((prev) =>
                 [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
@@ -180,25 +183,24 @@ export default function TagSelector({
             {allowCreate && creating && (
                 <div className="flex flex-col gap-1 bg-gray-50 border border-gray-200 rounded p-2">
                     <div className="flex flex-wrap gap-2">
-                        <input
-                            type="text"
-                            autoFocus
-                            value={newTagName}
-                            maxLength={TAG_MAX_LENGTH}
-                            placeholder={t('tagSelector.newPlaceholder')}
-                            onChange={(e) => setNewTagName(e.target.value)}
-                            onKeyDown={handleCreateKeyDown}
-                            className="flex-1 min-w-36 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
-                        />
-                        <input
-                            type="text"
-                            value={newTagNameEn}
-                            maxLength={TAG_MAX_LENGTH}
-                            placeholder={t('tagSelector.newEnPlaceholder')}
-                            onChange={(e) => setNewTagNameEn(e.target.value)}
-                            onKeyDown={handleCreateKeyDown}
-                            className="flex-1 min-w-36 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
-                        />
+                        {/* The name in the interface language comes first; the other one is optional */}
+                        {(isEn ? (['en', 'pl'] as const) : (['pl', 'en'] as const)).map((lang, index) => (
+                            <input
+                                key={lang}
+                                type="text"
+                                autoFocus={index === 0}
+                                value={newNames[lang]}
+                                maxLength={TAG_MAX_LENGTH}
+                                placeholder={
+                                    index === 0
+                                        ? t('tagSelector.newPlaceholder')
+                                        : t(isEn ? 'tagSelector.newPlPlaceholder' : 'tagSelector.newEnPlaceholder')
+                                }
+                                onChange={(e) => setNewNames({ ...newNames, [lang]: e.target.value })}
+                                onKeyDown={handleCreateKeyDown}
+                                className="flex-1 min-w-36 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"
+                            />
+                        ))}
                         <button
                             type="button"
                             onClick={handleCreateTag}

@@ -147,7 +147,7 @@ public class IngredientService {
 
     private void applyRequestToIngredient(Ingredient ingredient, IngredientRequest request) {
         ingredient.setBarcode(normalizeNullable(request.getBarcode()));
-        ingredient.setName(request.getName().trim());
+        ingredient.setName(request.resolveName());
         ingredient.setNameEn(normalizeNullable(request.getNameEn()));
         ingredient.setBrand(normalizeNullable(request.getBrand()));
         ingredient.setCalories100g(request.getCalories100g());

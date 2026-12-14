@@ -1,9 +1,10 @@
-import { useState, useContext } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
-import { AuthContext } from '../context/AuthContext';
 import type { Ingredient, IngredientPayload } from '../types/ingredient';
+import BilingualNameFields from './BilingualNameFields';
+import { initialNameFields, toNamePayload, type NameFieldValues } from '../utils/bilingualName';
 
 interface IngredientFormModalProps {
     ingredient?: Ingredient | null;
@@ -47,10 +48,8 @@ export default function IngredientFormModal({
                                                 onClose,
                                                 onSaved,
                                             }: IngredientFormModalProps) {
-    const { t } = useTranslation();
-    const authContext = useContext(AuthContext);
-    const isAdmin =
-        authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
+    const { t, i18n } = useTranslation();
+    const isEn = i18n.language.startsWith('en');
     const isEdit = Boolean(ingredient);
 
     const hasInitialVitamins = Boolean(
@@ -62,8 +61,9 @@ export default function IngredientFormModal({
             ingredient.vitaminB12100g != null)
     );
 
-    const [name, setName] = useState(ingredient?.name ?? '');
-    const [nameEn, setNameEn] = useState(ingredient?.nameEn ?? '');
+    const [names, setNames] = useState<NameFieldValues>(() =>
+        initialNameFields(ingredient?.name, ingredient?.nameEn, isEn)
+    );
     const [brand, setBrand] = useState(ingredient?.brand ?? '');
     const [barcode, setBarcode] = useState(ingredient?.barcode ?? '');
     const [calories100g, setCalories100g] = useState(toInputValue(ingredient?.calories100g));
@@ -95,7 +95,8 @@ export default function IngredientFormModal({
         e.preventDefault();
         setError('');
 
-        if (!name.trim()) {
+        const namePayload = toNamePayload(names);
+        if (!namePayload) {
             setError(t('ingredients.errorNameRequired'));
             return;
         }
@@ -137,8 +138,8 @@ export default function IngredientFormModal({
         }
 
         const payload: IngredientPayload = {
-            name: name.trim(),
-            nameEn: isAdmin ? nameEn.trim() || null : ingredient?.nameEn ?? null,
+            name: namePayload.name,
+            nameEn: namePayload.nameEn,
             brand: brand.trim() || null,
             barcode: barcode.trim() || null,
             calories100g: calories,
@@ -202,34 +203,14 @@ export default function IngredientFormModal({
                     noValidate
                     className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4"
                 >
-                    <label className="block">
-                        <span className="block text-xs font-bold text-gray-600 mb-1">
-                            {t('ingredients.name')} *
-                        </span>
-                        <input
-                            type="text"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder={t('ingredients.namePlaceholder')}
-                            className={INPUT_CLASS}
-                        />
-                    </label>
-
-                    {isAdmin && (
-                        <label className="block">
-                            <span className="block text-xs font-bold text-gray-600 mb-1">
-                                {t('ingredients.nameEn')}
-                            </span>
-                            <input
-                                type="text"
-                                maxLength={100}
-                                value={nameEn}
-                                onChange={(e) => setNameEn(e.target.value)}
-                                placeholder={t('ingredients.nameEnPlaceholder')}
-                                className={INPUT_CLASS}
-                            />
-                        </label>
-                    )}
+                    <BilingualNameFields
+                        values={names}
+                        onChange={setNames}
+                        placeholderKey="ingredients.namePlaceholder"
+                        maxLength={100}
+                        labelClassName="block text-xs font-bold text-gray-600"
+                        inputClassName={INPUT_CLASS}
+                    />
 
                     <label className="block">
                         <span className="block text-xs font-bold text-gray-600 mb-1">

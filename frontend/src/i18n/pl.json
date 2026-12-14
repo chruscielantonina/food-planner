@@ -305,7 +305,9 @@
     "edit": "Edytuj",
     "delete": "Usuń",
     "nameEnPlaceholder": "Nazwa po angielsku (opcjonalnie)",
-    "nameEnMissing": "brak nazwy EN"
+    "nameEnMissing": "brak nazwy EN",
+    "namePlPlaceholder": "Nazwa po polsku (opcjonalnie)",
+    "namePlMissing": "brak nazwy PL"
   },
   "tagSelector": {
     "defaultLabel": "Wybierz tagi",
@@ -318,7 +320,8 @@
     "create": "Dodaj",
     "invalidLength": "Nazwa tagu musi mieć od 2 do 30 znaków.",
     "createError": "Nie udało się dodać tagu. Być może taki tag już istnieje.",
-    "newEnPlaceholder": "Nazwa EN (opcjonalnie)"
+    "newEnPlaceholder": "Nazwa EN (opcjonalnie)",
+    "newPlPlaceholder": "Nazwa po polsku (opcjonalnie)"
   },
   "userMenu": {
     "ariaLabel": "Menu użytkownika",
@@ -372,7 +375,7 @@
     "updateError": "Nie udało się zaktualizować składnika.",
     "verifyError": "Nie udało się zweryfikować składnika.",
     "editForbidden": "Nie można edytować zweryfikowanego składnika.",
-    "errorNameRequired": "Podaj nazwę składnika.",
+    "errorNameRequired": "Podaj nazwę składnika (po polsku lub po angielsku).",
     "errorNegativeValues": "Wartości odżywcze nie mogą być ujemne.",
     "errorDuplicate": "Składnik o takiej nazwie lub kodzie kreskowym już istnieje.",
     "hide": "Usuń",
@@ -414,7 +417,7 @@
     "clonedSuccess": "Utworzono wariant — możesz teraz dostosować jego nazwę i składniki.",
     "nameLabel": "Nazwa posiłku",
     "namePlaceholder": "np. Owsianka z owocami",
-    "nameRequired": "Podaj nazwę posiłku.",
+    "nameRequired": "Podaj nazwę posiłku (po polsku lub po angielsku).",
     "servingsLabel": "Liczba porcji",
     "servingsInvalid": "Liczba porcji musi być równa co najmniej 1.",
     "weightInvalid": "Waga każdego składnika musi być większa od zera.",
@@ -460,7 +463,13 @@
     "confirmPublish": "Udostępnić publicznie?",
     "edit": "Edytuj",
     "delete": "Usuń",
-    "confirmDelete": "Usunąć posiłek?"
+    "confirmDelete": "Usunąć posiłek?",
+    "vitaminsTitle": "Witaminy",
+    "vitaminsHint": "Zawartość witamin i % zalecanego dziennego spożycia (RWS) według Twojego profilu.",
+    "rws": "RWS",
+    "vitaminNoData": "brak danych",
+    "vitaminsPartial": "Część składników nie ma danych o witaminach, więc rzeczywista zawartość może być wyższa.",
+    "vitaminsNone": "Składniki tego posiłku nie mają jeszcze danych o witaminach."
   },
   "pantry": {
     "title": "Domowa spiżarnia",
@@ -815,5 +824,12 @@
     "dailyTitle": "Dzień po dniu",
     "day": "Dzień",
     "entries": "Wpisy"
+  },
+  "nameFields": {
+    "pl": "Nazwa po polsku",
+    "en": "Nazwa po angielsku",
+    "optional": "(opcjonalnie)",
+    "enHint": "Bez nazwy angielskiej w wersji EN pokaże się nazwa polska.",
+    "plHint": "Bez nazwy polskiej w wersji PL pokaże się nazwa angielska."
   }
 }

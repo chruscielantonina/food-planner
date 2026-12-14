@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import type { Meal } from '../types/meal';
 import TagSelector from './TagSelector';
 import MealFormModal from './MealFormModal';
+import MealVitamins from './MealVitamins';
 import { localizedName } from '../utils/localizedName';
 
 type ScopeFilter = 'all' | 'favorites' | 'mine' | 'public';
@@ -680,6 +681,11 @@ export default function Meals() {
                                     </div>
                                 </div>
                             </div>
+
+                            <MealVitamins
+                                meal={selectedMeal}
+                                portions={detailsMode === 'total' ? selectedMeal.defaultServings : 1}
+                            />
 
                             {selectedMeal.leadingIngredientName && (
                                 <div className="border-t border-gray-100 pt-4 flex items-center justify-between text-sm">
