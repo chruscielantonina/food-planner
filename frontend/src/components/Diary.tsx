@@ -140,8 +140,8 @@ function formatDateHeading(date: Date, locale: string, t: TFunction): string {
     return formatted;
 }
 
-// The backend returns the unit 'porcja' for meals, the frontend uses 'portion'
-const isPortionUnit = (unit: string) => unit === 'porcja' || unit === 'portion';
+// Meals are counted in portions, ingredients in grams
+const isPortionUnit = (unit: string) => unit === 'portion';
 
 /**
  * Loads the day's entries from the daily balance (UC-6.1). Without a dietetic profile the balance

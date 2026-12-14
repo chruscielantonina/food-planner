@@ -162,7 +162,7 @@ public class ScheduledMealService {
             Meal meal = entry.getMeal();
             name = meal.getName();
             nameEn = meal.getNameEn();
-            unit = "porcja";
+            unit = "portion";
 
             int defaultServings = Math.max(1, meal.getDefaultServings());
             double factor = entry.getServings() / defaultServings;

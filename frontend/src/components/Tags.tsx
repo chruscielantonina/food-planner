@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { AuthContext } from '../context/AuthContext';
@@ -24,18 +24,21 @@ export default function Tags() {
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
-    const fetchTags = async () => {
+    const fetchTags = useCallback(async () => {
         try {
             const response = await axiosClient.get<Tag[]>('/tags');
             setTags(response.data);
         } catch {
             setError(t('tags.loadError'));
         }
-    };
+    }, [t]);
 
     useEffect(() => {
-        fetchTags();
-    }, []);
+        const loadTags = async () => {
+            await fetchTags();
+        };
+        loadTags();
+    }, [fetchTags]);
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();

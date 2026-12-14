@@ -74,7 +74,7 @@ class ScheduledMealServiceTest {
         ScheduledMealResponse response = scheduledMealService.createScheduledMeal(request, user);
 
         assertThat(response.getName()).isEqualTo("Rice Bowl");
-        assertThat(response.getUnit()).isEqualTo("porcja");
+        assertThat(response.getUnit()).isEqualTo("portion");
         assertThat(response.getCalories()).isEqualTo(450L);
         assertThat(response.getProtein()).isEqualTo(15.0);
         assertThat(response.getFats()).isEqualTo(3.0);

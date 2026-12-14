@@ -170,9 +170,13 @@ export default function ScheduleSlotModal({
     );
 
     useEffect(() => {
-        if (activeTab === 'recommend') {
-            fetchRecommendations(excludedIds);
-        }
+        if (activeTab !== 'recommend') return;
+        const loadRecommendations = async () => {
+            await fetchRecommendations(excludedIds);
+        };
+        loadRecommendations();
+        // excludedIds is left out on purpose: "load more" fetches by itself after changing it
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, prioritizePantry, autoScale, mealSource, fetchRecommendations]);
 
     useEffect(() => {

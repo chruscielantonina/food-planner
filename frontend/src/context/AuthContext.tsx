@@ -18,6 +18,8 @@ interface AuthContextType {
     refreshUser: () => Promise<void>;
 }
 
+// The context is exported next to its provider on purpose; this file only loses fast refresh
+// eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -36,17 +38,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setRole(res.data.role);
             }
         } catch {
-            // 401 jest obsługiwane przez interceptor w axiosClient
+            // 401 is handled by the axiosClient interceptor
         }
     }, []);
 
     useEffect(() => {
-        if (!isAuthenticated) {
-            setUser(null);
-            return;
-        }
+        if (!isAuthenticated) return;
 
-        refreshUser();
+        const loadUser = async () => {
+            await refreshUser();
+        };
+        loadUser();
     }, [isAuthenticated, refreshUser]);
 
     const login = (token: string, userRole: string) => {

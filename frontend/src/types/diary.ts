@@ -14,7 +14,7 @@ export interface DiaryEntry {
     sourceId: string;
     name: string;
     quantity: number;
-    unit: 'g' | 'portion' | 'porcja';
+    unit: 'g' | 'portion';
     baseQuantity: number;
     baseCalories: number;
     baseProtein: number;

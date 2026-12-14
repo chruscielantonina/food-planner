@@ -73,10 +73,13 @@ export default function Pantry() {
     }, [t]);
 
     useEffect(() => {
-        fetchPantry();
+        const loadPantry = async () => {
+            await fetchPantry();
+        };
+        loadPantry();
     }, [fetchPantry]);
 
-    const items = pantry?.items ?? [];
+    const items = useMemo(() => pantry?.items ?? [], [pantry]);
 
     const visibleItems = useMemo(() => {
         const query = search.trim().toLowerCase();

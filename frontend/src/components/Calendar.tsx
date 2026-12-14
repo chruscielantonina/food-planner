@@ -161,11 +161,17 @@ export default function Calendar() {
     }, [rangeFrom, rangeTo, t]);
 
     useEffect(() => {
-        fetchProfile();
+        const loadProfile = async () => {
+            await fetchProfile();
+        };
+        loadProfile();
     }, [fetchProfile]);
 
     useEffect(() => {
-        fetchSchedule();
+        const loadSchedule = async () => {
+            await fetchSchedule();
+        };
+        loadSchedule();
     }, [fetchSchedule]);
 
     const scheduleByDateAndType = useMemo(() => {
