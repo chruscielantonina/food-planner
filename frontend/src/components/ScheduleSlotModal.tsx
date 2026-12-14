@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { getBackendErrorMessage } from '../api/errors';
-import type { MealType } from '../types/diary';
+import type { MealType, UserExclusion } from '../types/diary';
 import type { Ingredient } from '../types/ingredient';
 import type { Meal } from '../types/meal';
 import type {
@@ -119,7 +119,7 @@ export default function ScheduleSlotModal({
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
 
-    // --- Tab: Recommendations (UC-5.9) ---
+    // --- Tab: Recommendations ---
     const [recLoading, setRecLoading] = useState(false);
     const [recData, setRecData] = useState<SingleMealRecommendationResponse | null>(null);
     const [prioritizePantry, setPrioritizePantry] = useState(true);
@@ -129,7 +129,7 @@ export default function ScheduleSlotModal({
         draftSlot ? [draftSlot.mealId] : []
     );
 
-    // --- Tab: Manual choice (UC-5.4) ---
+    // --- Tab: Manual choice ---
     const [manualSource, setManualSource] = useState<'MEAL' | 'INGREDIENT'>('MEAL');
     const [meals, setMeals] = useState<Meal[]>([]);
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -138,17 +138,18 @@ export default function ScheduleSlotModal({
     // The picked meal or ingredient opens the amount picker popup
     const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
     const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
+    const [exclusions, setExclusions] = useState<UserExclusion[]>([]);
     const [manualTime, setManualTime] = useState('');
     const [showNewMealModal, setShowNewMealModal] = useState(false);
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
 
-    // --- Tab: Batch (UC-5.5) ---
+    // --- Tab: Batch ---
     const [selectedBatchId, setSelectedBatchId] = useState<string>(
         activeBatches[0]?.id ?? ''
     );
     const [batchServings, setBatchServings] = useState('1');
 
-    // --- Tab: Edit existing entry (UC-5.6) ---
+    // --- Tab: Edit existing entry ---
     const [editServings, setEditServings] = useState(editingScheduled?.servings ?? 1);
     const [editOptions, setEditOptions] = useState<AmountUnitOption[]>(() =>
         editingScheduled?.mealId ? mealUnitOptions(null) : ingredientUnitOptions({})
@@ -224,6 +225,14 @@ export default function ScheduleSlotModal({
             } finally {
                 setCatalogLoading(false);
             }
+
+            // Exclusions only add warning badges, so the list still works without them
+            try {
+                const exclusionsRes = await axiosClient.get<UserExclusion[]>('/exclusions');
+                setExclusions(exclusionsRes.data);
+            } catch {
+                setExclusions([]);
+            }
         };
 
         fetchCatalog();
@@ -284,6 +293,56 @@ export default function ScheduleSlotModal({
             );
         });
     }, [ingredients, search]);
+
+    const excludedTagIds = useMemo(
+        () => new Set(exclusions.map((e) => e.tagId).filter((id): id is string => Boolean(id))),
+        [exclusions]
+    );
+
+    const excludedIngredientIds = useMemo(
+        () => new Set(exclusions.map((e) => e.ingredientId).filter((id): id is string => Boolean(id))),
+        [exclusions]
+    );
+
+    const ingredientWarning = (ingredientId: string, name: string, nameEn: string | null | undefined) =>
+        excludedIngredientIds.has(ingredientId)
+            ? [t('addEntry.warningIngredient', { name: localizedName(name, nameEn, isEn) })]
+            : [];
+
+    // Same rules as in the Diary: excluded tags, meal ingredients and the leading ingredient
+    const getMealWarnings = (meal: Meal): string[] => {
+        const warnings: string[] = [];
+        for (const tag of meal.tags ?? []) {
+            if (excludedTagIds.has(tag.id)) {
+                warnings.push(t('addEntry.warningTag', { name: localizedName(tag.name, tag.nameEn, isEn) }));
+            }
+        }
+        const checkedIds = new Set<string>();
+        for (const mi of meal.ingredients ?? []) {
+            if (checkedIds.has(mi.ingredient.id)) continue;
+            checkedIds.add(mi.ingredient.id);
+            warnings.push(...ingredientWarning(mi.ingredient.id, mi.ingredient.name, mi.ingredient.nameEn));
+        }
+        if (meal.leadingIngredientId && !checkedIds.has(meal.leadingIngredientId)) {
+            warnings.push(
+                ...ingredientWarning(
+                    meal.leadingIngredientId,
+                    meal.leadingIngredientName ?? '',
+                    meal.leadingIngredientNameEn
+                )
+            );
+        }
+        return warnings;
+    };
+
+    const getIngredientWarnings = (ing: Ingredient): string[] =>
+        ingredientWarning(ing.id, ing.name, ing.nameEn);
+
+    const exclusionBadge = (
+        <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold shrink-0">
+            {t('addEntry.exclusionBadge')}
+        </span>
+    );
 
     const handlePickRecommendation = async (rec: GeneratedMealSlotResponse) => {
         if (isDraftMode && onDraftSlotSelected) {
@@ -689,7 +748,7 @@ export default function ScheduleSlotModal({
                             </form>
                         )}
 
-                        {/* === RECOMMENDATIONS (UC-5.9) === */}
+                        {/* === RECOMMENDATIONS === */}
                         {!isEditMode && activeTab === 'recommend' && (
                             <div className="flex flex-col gap-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -845,7 +904,7 @@ export default function ScheduleSlotModal({
                             </div>
                         )}
 
-                        {/* === MANUAL CHOICE (UC-5.4) === */}
+                        {/* === MANUAL CHOICE === */}
                         {!isEditMode && activeTab === 'manual' && (
                             <div className="flex flex-col gap-3">
                                 {!isDraftMode && (
@@ -930,7 +989,10 @@ export default function ScheduleSlotModal({
                                                                 : 'hover:bg-gray-50 text-gray-700'
                                                         }`}
                                                     >
+                                                    <span className="flex items-center gap-2 min-w-0">
                                                         <span className="truncate">{localizedName(m.name, m.nameEn, isEn)}</span>
+                                                        {getMealWarnings(m).length > 0 && exclusionBadge}
+                                                    </span>
                                                         <span className="text-xs font-bold text-emerald-700 shrink-0">
                                                         {Math.round(ps.calories)} kcal
                                                     </span>
@@ -956,8 +1018,11 @@ export default function ScheduleSlotModal({
                                                             : 'hover:bg-gray-50 text-gray-700'
                                                     }`}
                                                 >
-                                                <span className="truncate">
-                                                    {isEn && ing.nameEn ? ing.nameEn : ing.name}
+                                                <span className="flex items-center gap-2 min-w-0">
+                                                    <span className="truncate">
+                                                        {isEn && ing.nameEn ? ing.nameEn : ing.name}
+                                                    </span>
+                                                    {getIngredientWarnings(ing).length > 0 && exclusionBadge}
                                                 </span>
                                                     <span className="text-xs font-bold text-emerald-700 shrink-0">
                                                     {Math.round(ing.calories100g ?? 0)} kcal/100g
@@ -971,7 +1036,7 @@ export default function ScheduleSlotModal({
                             </div>
                         )}
 
-                        {/* === FROM MEAL PREP / BATCH (UC-5.5) === */}
+                        {/* === FROM MEAL PREP / BATCH === */}
                         {!isEditMode && activeTab === 'batch' && (
                             <form onSubmit={handleBatchSubmit} className="flex flex-col gap-4">
                                 <div className="flex flex-col gap-2">
@@ -1057,6 +1122,7 @@ export default function ScheduleSlotModal({
                     }}
                     initialUnit="portion"
                     initialAmount={1}
+                    warnings={getMealWarnings(selectedMeal)}
                     confirmLabel={t('common.save')}
                     saving={saving}
                     extra={isDraftMode ? undefined : timeField}
@@ -1079,6 +1145,7 @@ export default function ScheduleSlotModal({
                     }}
                     initialUnit={defaultIngredientSelection(ingredientUnitOptions(selectedIngredient)).unit}
                     initialAmount={defaultIngredientSelection(ingredientUnitOptions(selectedIngredient)).amount}
+                    warnings={getIngredientWarnings(selectedIngredient)}
                     confirmLabel={t('common.save')}
                     saving={saving}
                     extra={timeField}
