@@ -102,7 +102,6 @@
     "warningIngredient": "wykluczony składnik: {{name}}",
     "per100g": "na 100 g",
     "servings": "Liczba porcji",
-    "amountGrams": "Ilość (g)",
     "submit": "Dodaj do dziennika"
   },
   "mealTypes": {
@@ -111,6 +110,16 @@
     "LUNCH": "Obiad",
     "SNACK": "Przekąska",
     "DINNER": "Kolacja"
+  },
+  "amountPicker": {
+    "unit": "Jednostka",
+    "amount": "Ilość",
+    "less": "Mniej",
+    "more": "Więcej",
+    "invalid": "Podaj ilość większą od zera.",
+    "change": "Zmień",
+    "apply": "Zastosuj",
+    "addToMeal": "Dodaj do posiłku"
   },
   "units": {
     "portion": "porcja",
@@ -421,9 +430,7 @@
     "servingWeight": "Porcja ma",
     "pieceWeight": "Sztuka ma",
     "errorPositiveWeight": "Wagi miar muszą być większe od zera.",
-    "unitG": "g",
     "unitPackage": "opak.",
-    "unitServing": "porcja",
     "unitPiece": "szt."
   },
   "meals": {

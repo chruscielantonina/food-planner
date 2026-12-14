@@ -14,7 +14,17 @@ import type { Ingredient } from '../types/ingredient';
 import type { Meal } from '../types/meal';
 import IngredientFormModal from './IngredientFormModal';
 import MealFormModal from './MealFormModal';
+import AmountPickerModal from './AmountPickerModal';
 import { localizedName } from '../utils/localizedName';
+import {
+    defaultIngredientSelection,
+    ingredientUnitOptions,
+    mealPortionWeightG,
+    mealUnitOptions,
+    round1,
+    round2,
+    type AmountSelection,
+} from '../utils/amountUnits';
 
 interface AddEntryModalProps {
     mealType: MealType;
@@ -28,10 +38,19 @@ type ModalIngredient = CatalogIngredient & {
     verified?: boolean;
     brand?: string | null;
     nameEn?: string | null;
+    packageWeightG?: number | null;
+    servingWeightG?: number | null;
+    pieceWeightG?: number | null;
 };
 
-function round1(value: number): number {
-    return Math.round(value * 10) / 10;
+type ModalMeal = CatalogMeal & {
+    /** Weight of one portion in grams, null when the meal has no ingredient weights */
+    portionWeightG: number | null;
+};
+
+function optionalNumber(value: unknown): number | null {
+    const parsed = Number(value);
+    return value !== null && value !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 function normalizeTags(rawTags: unknown): CatalogTag[] {
@@ -43,7 +62,7 @@ function normalizeTags(rawTags: unknown): CatalogTag[] {
         .map((t) => ({ id: String(t.id), name: String(t.name), nameEn: t.nameEn ? String(t.nameEn) : null }));
 }
 
-function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
+function normalizeMeal(raw: Record<string, unknown>): ModalMeal {
     const rawIngredients = Array.isArray(raw.ingredients)
         ? (raw.ingredients as Record<string, unknown>[])
         : [];
@@ -88,6 +107,10 @@ function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
     }
 
     const hasCalculated = rawIngredients.length > 0;
+    const portionWeightG = mealPortionWeightG(
+        rawIngredients.map((mi) => Number(mi.weightG ?? 0)),
+        servings
+    );
 
     return {
         id: String(raw.id),
@@ -107,6 +130,7 @@ function normalizeMeal(raw: Record<string, unknown>): CatalogMeal {
             : Number(raw.totalCarbs ?? raw.carbs ?? 0),
         tags: normalizeTags(raw.tags),
         ingredientIds,
+        portionWeightG,
     };
 }
 
@@ -122,6 +146,9 @@ function normalizeIngredient(raw: Record<string, unknown>): ModalIngredient {
         carbs: Number(raw.carbs100g ?? raw.carbs ?? raw.carbsPer100g ?? 0),
         tags: normalizeTags(raw.tags),
         verified: Boolean(raw.verified),
+        packageWeightG: optionalNumber(raw.packageWeightG),
+        servingWeightG: optionalNumber(raw.servingWeightG),
+        pieceWeightG: optionalNumber(raw.pieceWeightG),
     };
 }
 
@@ -137,14 +164,14 @@ export default function AddEntryModal({
 
     const [activeTab, setActiveTab] = useState<EntrySourceType>('MEAL');
     const [search, setSearch] = useState('');
-    const [meals, setMeals] = useState<CatalogMeal[]>([]);
+    const [meals, setMeals] = useState<ModalMeal[]>([]);
     const [ingredients, setIngredients] = useState<ModalIngredient[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
 
-    const [selectedMeal, setSelectedMeal] = useState<CatalogMeal | null>(null);
+    // The picked item opens the amount picker popup
+    const [selectedMeal, setSelectedMeal] = useState<ModalMeal | null>(null);
     const [selectedIngredient, setSelectedIngredient] = useState<ModalIngredient | null>(null);
-    const [quantity, setQuantity] = useState('1');
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
     const [showNewMealModal, setShowNewMealModal] = useState(false);
 
@@ -228,19 +255,21 @@ export default function AddEntryModal({
         setActiveTab(tab);
         setSelectedMeal(null);
         setSelectedIngredient(null);
-        setQuantity(tab === 'MEAL' ? '1' : '100');
     };
 
-    const handleSelectMeal = (meal: CatalogMeal) => {
+    const handleSelectMeal = (meal: ModalMeal) => {
         setSelectedMeal(meal);
         setSelectedIngredient(null);
-        setQuantity('1');
     };
 
     const handleSelectIngredient = (ingredient: ModalIngredient) => {
         setSelectedIngredient(ingredient);
         setSelectedMeal(null);
-        setQuantity('100');
+    };
+
+    const closePicker = () => {
+        setSelectedMeal(null);
+        setSelectedIngredient(null);
     };
 
     const filteredMeals = meals.filter((m) => {
@@ -264,22 +293,32 @@ export default function AddEntryModal({
 
     const activeItem = activeTab === 'MEAL' ? selectedMeal : selectedIngredient;
     const activeWarnings = activeItem ? getExclusionWarnings(activeItem, activeTab) : [];
-    const parsedQty = parseFloat(quantity);
+    // Meal values are per portion, ingredient values per 100 g
     const baseQty = activeTab === 'MEAL' ? 1 : 100;
-    const factor = !Number.isNaN(parsedQty) && parsedQty > 0 ? parsedQty / baseQty : 0;
 
-    const handleConfirm = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!activeItem || Number.isNaN(parsedQty) || parsedQty <= 0) return;
+    const pickerOptions = selectedMeal
+        ? mealUnitOptions(selectedMeal.portionWeightG)
+        : selectedIngredient
+            ? ingredientUnitOptions(selectedIngredient)
+            : [];
+    const pickerStart = selectedIngredient
+        ? defaultIngredientSelection(pickerOptions)
+        : { unit: 'portion' as const, amount: 1 };
+
+    const handleConfirm = (selection: AmountSelection) => {
+        if (!activeItem || selection.baseQty <= 0) return;
 
         const entryName = localizedName(activeItem.name, activeItem.nameEn, isEn);
+        // Meals are stored in portions, ingredients in grams
+        const quantity = activeTab === 'MEAL' ? round2(selection.baseQty) : round1(selection.baseQty);
+        const factor = quantity / baseQty;
 
         onAdd({
             mealType,
             sourceType: activeTab,
             sourceId: activeItem.id,
             name: entryName,
-            quantity: parsedQty,
+            quantity,
             unit: activeTab === 'MEAL' ? 'portion' : 'g',
             baseQuantity: baseQty,
             baseCalories: activeItem.calories,
@@ -474,66 +513,32 @@ export default function AddEntryModal({
                     )}
                 </div>
 
-                {activeItem && (
-                    <form
-                        onSubmit={handleConfirm}
-                        className="px-5 py-4 border-t border-gray-200 bg-gray-50 flex flex-col gap-3"
-                    >
-                        {activeWarnings.length > 0 && (
-                            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
-                                <span className="font-bold">{t('addEntry.warningPrefix')}</span>{' '}
-                                {activeWarnings.join(', ')}.
-                            </div>
-                        )}
-
-                        <div className="flex items-end gap-3">
-                            <label className="flex-1">
-                                <span className="block text-xs font-bold text-gray-600 mb-1">
-                                    {activeTab === 'MEAL'
-                                        ? t('addEntry.servings')
-                                        : t('addEntry.amountGrams')}
-                                </span>
-                                <input
-                                    type="number"
-                                    step="any"
-                                    min="0.01"
-                                    value={quantity}
-                                    onChange={(e) => setQuantity(e.target.value)}
-                                    className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                    required
-                                />
-                            </label>
-
-                            <div className="text-right text-xs text-gray-600 pb-2">
-                                <div className="font-bold text-base text-emerald-700">
-                                    {Math.round(activeItem.calories * factor)} kcal
-                                </div>
-                                <div>
-                                    {t('macros.proteinShort')} {Math.round(activeItem.protein * factor)}g ·{' '}
-                                    {t('macros.fatShort')} {Math.round(activeItem.fat * factor)}g ·{' '}
-                                    {t('macros.carbsShort')} {Math.round(activeItem.carbs * factor)}g
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="flex justify-end gap-2">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 transition"
-                            >
-                                {t('common.cancel')}
-                            </button>
-                            <button
-                                type="submit"
-                                className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition"
-                            >
-                                {t('addEntry.submit')}
-                            </button>
-                        </div>
-                    </form>
-                )}
             </div>
+
+            {activeItem && (
+                <AmountPickerModal
+                    key={activeItem.id}
+                    title={localizedName(activeItem.name, activeItem.nameEn, isEn)}
+                    subtitle={
+                        activeTab === 'MEAL'
+                            ? `${Math.round(activeItem.calories)} kcal / ${t('units.portion')}`
+                            : `${Math.round(activeItem.calories)} kcal / 100 g`
+                    }
+                    options={pickerOptions}
+                    nutritionPerBase={{
+                        calories: activeItem.calories / baseQty,
+                        protein: activeItem.protein / baseQty,
+                        fat: activeItem.fat / baseQty,
+                        carbs: activeItem.carbs / baseQty,
+                    }}
+                    initialUnit={pickerStart.unit}
+                    initialAmount={pickerStart.amount}
+                    warnings={activeWarnings}
+                    confirmLabel={t('addEntry.submit')}
+                    onConfirm={handleConfirm}
+                    onClose={closePicker}
+                />
+            )}
 
             {showNewIngredientModal && (
                 <IngredientFormModal

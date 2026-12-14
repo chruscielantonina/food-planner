@@ -22,6 +22,18 @@ import {
 import { localizedName } from '../utils/localizedName';
 import MealFormModal from './MealFormModal';
 import IngredientFormModal from './IngredientFormModal';
+import AmountPickerModal from './AmountPickerModal';
+import {
+    bestUnitFor,
+    defaultIngredientSelection,
+    ingredientUnitOptions,
+    mealPortionWeightG,
+    mealUnitOptions,
+    round2,
+    unitLabelKey,
+    type AmountSelection,
+    type AmountUnitOption,
+} from '../utils/amountUnits';
 
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
 
@@ -49,6 +61,20 @@ const ALL_MEAL_TYPES: MealType[] = [
 
 function round1(val: number): number {
     return Math.round(val * 10) / 10;
+}
+
+function mealOptions(meal: Meal): AmountUnitOption[] {
+    return mealUnitOptions(
+        mealPortionWeightG(
+            (meal.ingredients ?? []).map((mi) => mi.weightG),
+            meal.defaultServings
+        )
+    );
+}
+
+// Meals are stored in portions, ingredients in grams
+function toServings(selection: AmountSelection, isMeal: boolean): number {
+    return isMeal ? round2(selection.baseQty) : round1(selection.baseQty);
 }
 
 function calcMealPerServing(meal: Meal) {
@@ -109,9 +135,9 @@ export default function ScheduleSlotModal({
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [search, setSearch] = useState('');
+    // The picked meal or ingredient opens the amount picker popup
     const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
     const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
-    const [manualAmount, setManualAmount] = useState('1');
     const [manualTime, setManualTime] = useState('');
     const [showNewMealModal, setShowNewMealModal] = useState(false);
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
@@ -123,9 +149,11 @@ export default function ScheduleSlotModal({
     const [batchServings, setBatchServings] = useState('1');
 
     // --- Tab: Edit existing entry (UC-5.6) ---
-    const [editServings, setEditServings] = useState(
-        editingScheduled ? String(editingScheduled.servings) : '1'
+    const [editServings, setEditServings] = useState(editingScheduled?.servings ?? 1);
+    const [editOptions, setEditOptions] = useState<AmountUnitOption[]>(() =>
+        editingScheduled?.mealId ? mealUnitOptions(null) : ingredientUnitOptions({})
     );
+    const [showEditPicker, setShowEditPicker] = useState(false);
     const [editDate, setEditDate] = useState(editingScheduled?.scheduledDate ?? date);
     const [editMealType, setEditMealType] = useState<MealType>(
         editingScheduled?.mealType ?? mealType
@@ -201,6 +229,34 @@ export default function ScheduleSlotModal({
         fetchCatalog();
     }, [activeTab, meals.length, ingredients.length, t]);
 
+    // Units for editing an existing entry need the ingredient's or meal's weights
+    useEffect(() => {
+        if (!isEditMode || !editingScheduled) return;
+        let cancelled = false;
+
+        const loadEditOptions = async () => {
+            try {
+                if (editingScheduled.ingredientId) {
+                    const res = await axiosClient.get<Ingredient>(
+                        `/ingredients/${editingScheduled.ingredientId}`
+                    );
+                    if (!cancelled) setEditOptions(ingredientUnitOptions(res.data));
+                } else if (editingScheduled.mealId) {
+                    const res = await axiosClient.get<Meal[]>('/meals');
+                    const meal = res.data.find((m) => m.id === editingScheduled.mealId);
+                    if (!cancelled && meal) setEditOptions(mealOptions(meal));
+                }
+            } catch {
+                // Editing still works in the base unit
+            }
+        };
+
+        loadEditOptions();
+        return () => {
+            cancelled = true;
+        };
+    }, [isEditMode, editingScheduled]);
+
     const filteredMeals = useMemo(() => {
         const q = search.trim().toLowerCase();
         return meals
@@ -271,12 +327,16 @@ export default function ScheduleSlotModal({
         fetchRecommendations(nextExcluded);
     };
 
-    const handleManualSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const closeManualPicker = () => {
+        setSelectedMeal(null);
+        setSelectedIngredient(null);
+    };
+
+    const handleManualSubmit = async (selection: AmountSelection) => {
         setError('');
 
-        const parsedAmount = parseFloat(manualAmount);
-        if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+        const parsedAmount = toServings(selection, manualSource === 'MEAL');
+        if (parsedAmount <= 0) {
             setError(t('calendar.invalidServings'));
             return;
         }
@@ -329,6 +389,7 @@ export default function ScheduleSlotModal({
                 }
                 onScheduleChanged();
             } catch {
+                closeManualPicker();
                 setError(t('calendar.slot.saveError'));
             } finally {
                 setSaving(false);
@@ -354,6 +415,7 @@ export default function ScheduleSlotModal({
                 }
                 onScheduleChanged();
             } catch {
+                closeManualPicker();
                 setError(t('calendar.slot.saveError'));
             } finally {
                 setSaving(false);
@@ -395,8 +457,8 @@ export default function ScheduleSlotModal({
         if (!editingScheduled) return;
         setError('');
 
-        const parsed = parseFloat(editServings);
-        if (Number.isNaN(parsed) || parsed <= 0) {
+        const parsed = editServings;
+        if (!Number.isFinite(parsed) || parsed <= 0) {
             setError(t('calendar.invalidServings'));
             return;
         }
@@ -417,6 +479,21 @@ export default function ScheduleSlotModal({
             setSaving(false);
         }
     };
+
+    // Optional time shown in the amount picker when adding manually
+    const timeField = (
+        <label className="block">
+            <span className="block text-xs font-bold text-gray-600 mb-1">
+                {t('calendar.slot.timeOptional')}
+            </span>
+            <input
+                type="time"
+                value={manualTime}
+                onChange={(e) => setManualTime(e.target.value)}
+                className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+            />
+        </label>
+    );
 
     return (
         <>
@@ -516,22 +593,24 @@ export default function ScheduleSlotModal({
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-3">
-                                    <label className="block">
+                                    <div className="block">
                                     <span className="block text-xs font-bold text-gray-600 mb-1">
-                                        {editingScheduled.mealId
-                                            ? t('addEntry.servings')
-                                            : t('addEntry.amountGrams')}
+                                        {t('amountPicker.amount')}
                                     </span>
-                                        <input
-                                            type="number"
-                                            step="any"
-                                            min="0.01"
-                                            value={editServings}
-                                            onChange={(e) => setEditServings(e.target.value)}
-                                            className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                            required
-                                        />
-                                    </label>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowEditPicker(true)}
+                                            className="w-full border border-gray-300 p-2 rounded-lg text-sm text-left flex items-center justify-between gap-2 hover:border-emerald-500 cursor-pointer"
+                                        >
+                                        <span>
+                                            {round2(editServings)}{' '}
+                                            {t(unitLabelKey(editingScheduled.mealId ? 'portion' : 'g'))}
+                                        </span>
+                                            <span className="text-xs text-emerald-700 font-semibold">
+                                            {t('amountPicker.change')}
+                                        </span>
+                                        </button>
+                                    </div>
 
                                     <label className="block">
                                     <span className="block text-xs font-bold text-gray-600 mb-1">
@@ -768,7 +847,7 @@ export default function ScheduleSlotModal({
 
                         {/* === MANUAL CHOICE (UC-5.4) === */}
                         {!isEditMode && activeTab === 'manual' && (
-                            <form onSubmit={handleManualSubmit} className="flex flex-col gap-3">
+                            <div className="flex flex-col gap-3">
                                 {!isDraftMode && (
                                     <div className="flex gap-2">
                                         <button
@@ -776,7 +855,6 @@ export default function ScheduleSlotModal({
                                             onClick={() => {
                                                 setManualSource('MEAL');
                                                 setSelectedIngredient(null);
-                                                setManualAmount('1');
                                             }}
                                             className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer ${
                                                 manualSource === 'MEAL'
@@ -791,7 +869,6 @@ export default function ScheduleSlotModal({
                                             onClick={() => {
                                                 setManualSource('INGREDIENT');
                                                 setSelectedMeal(null);
-                                                setManualAmount('100');
                                             }}
                                             className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer ${
                                                 manualSource === 'INGREDIENT'
@@ -891,49 +968,7 @@ export default function ScheduleSlotModal({
                                     )}
                                 </div>
 
-                                {(selectedMeal || selectedIngredient) && (
-                                    <div className="flex flex-wrap items-end gap-3 bg-gray-50 p-3 rounded-lg border border-gray-200">
-                                        <label className="flex-1 min-w-28">
-                                        <span className="block text-xs font-bold text-gray-600 mb-1">
-                                            {manualSource === 'MEAL'
-                                                ? t('addEntry.servings')
-                                                : t('addEntry.amountGrams')}
-                                        </span>
-                                            <input
-                                                type="number"
-                                                step="any"
-                                                min="0.01"
-                                                value={manualAmount}
-                                                onChange={(e) => setManualAmount(e.target.value)}
-                                                className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                                required
-                                            />
-                                        </label>
-
-                                        {!isDraftMode && (
-                                            <label className="w-32">
-                                            <span className="block text-xs font-bold text-gray-600 mb-1">
-                                                {t('calendar.slot.timeOptional')}
-                                            </span>
-                                                <input
-                                                    type="time"
-                                                    value={manualTime}
-                                                    onChange={(e) => setManualTime(e.target.value)}
-                                                    className="w-full border border-gray-300 bg-white p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                                                />
-                                            </label>
-                                        )}
-
-                                        <button
-                                            type="submit"
-                                            disabled={saving}
-                                            className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-50 cursor-pointer"
-                                        >
-                                            {t('common.save')}
-                                        </button>
-                                    </div>
-                                )}
-                            </form>
+                            </div>
                         )}
 
                         {/* === FROM MEAL PREP / BATCH (UC-5.5) === */}
@@ -1008,6 +1043,71 @@ export default function ScheduleSlotModal({
             </div>
 
             {/* Rendered outside the slot modal so clicks inside do not close it */}
+            {!isEditMode && selectedMeal && (
+                <AmountPickerModal
+                    key={selectedMeal.id}
+                    title={localizedName(selectedMeal.name, selectedMeal.nameEn, isEn)}
+                    subtitle={`${Math.round(calcMealPerServing(selectedMeal).calories)} kcal / ${t('units.portion')}`}
+                    options={mealOptions(selectedMeal)}
+                    nutritionPerBase={{
+                        calories: calcMealPerServing(selectedMeal).calories,
+                        protein: calcMealPerServing(selectedMeal).protein,
+                        fat: calcMealPerServing(selectedMeal).fats,
+                        carbs: calcMealPerServing(selectedMeal).carbs,
+                    }}
+                    initialUnit="portion"
+                    initialAmount={1}
+                    confirmLabel={t('common.save')}
+                    saving={saving}
+                    extra={isDraftMode ? undefined : timeField}
+                    onConfirm={handleManualSubmit}
+                    onClose={closeManualPicker}
+                />
+            )}
+
+            {!isEditMode && selectedIngredient && (
+                <AmountPickerModal
+                    key={selectedIngredient.id}
+                    title={localizedName(selectedIngredient.name, selectedIngredient.nameEn, isEn)}
+                    subtitle={`${Math.round(selectedIngredient.calories100g ?? 0)} kcal / 100 g`}
+                    options={ingredientUnitOptions(selectedIngredient)}
+                    nutritionPerBase={{
+                        calories: (selectedIngredient.calories100g ?? 0) / 100,
+                        protein: (selectedIngredient.protein100g ?? 0) / 100,
+                        fat: (selectedIngredient.fats100g ?? 0) / 100,
+                        carbs: (selectedIngredient.carbs100g ?? 0) / 100,
+                    }}
+                    initialUnit={defaultIngredientSelection(ingredientUnitOptions(selectedIngredient)).unit}
+                    initialAmount={defaultIngredientSelection(ingredientUnitOptions(selectedIngredient)).amount}
+                    confirmLabel={t('common.save')}
+                    saving={saving}
+                    extra={timeField}
+                    onConfirm={handleManualSubmit}
+                    onClose={closeManualPicker}
+                />
+            )}
+
+            {isEditMode && editingScheduled && showEditPicker && (
+                <AmountPickerModal
+                    title={localizedName(editingScheduled.name, editingScheduled.nameEn, isEn)}
+                    options={editOptions}
+                    nutritionPerBase={{
+                        calories: editingScheduled.calories / (editingScheduled.servings || 1),
+                        protein: editingScheduled.protein / (editingScheduled.servings || 1),
+                        fat: editingScheduled.fats / (editingScheduled.servings || 1),
+                        carbs: editingScheduled.carbs / (editingScheduled.servings || 1),
+                    }}
+                    initialUnit={bestUnitFor(editServings, editOptions).unit}
+                    initialAmount={bestUnitFor(editServings, editOptions).amount}
+                    confirmLabel={t('amountPicker.apply')}
+                    onConfirm={(selection) => {
+                        setEditServings(toServings(selection, Boolean(editingScheduled.mealId)));
+                        setShowEditPicker(false);
+                    }}
+                    onClose={() => setShowEditPicker(false)}
+                />
+            )}
+
             {showNewMealModal && (
                 <MealFormModal
                     onClose={() => setShowNewMealModal(false)}
@@ -1017,7 +1117,6 @@ export default function ScheduleSlotModal({
                         // The list is sorted by name, so filter it to the new meal to keep it visible
                         setSearch(created.name);
                         setSelectedMeal(created);
-                        setManualAmount('1');
                     }}
                 />
             )}
@@ -1030,7 +1129,6 @@ export default function ScheduleSlotModal({
                         setShowNewIngredientModal(false);
                         setSearch(created.name);
                         setSelectedIngredient(created);
-                        setManualAmount('100');
                     }}
                 />
             )}

@@ -7,7 +7,19 @@ import axiosClient from '../api/axiosClient';
 import AddEntryModal from './AddEntryModal';
 import ProfileOnboardingModal from './ProfileOnboardingModal';
 import NutritionProgressBar from './NutritionProgressBar';
+import AmountPickerModal, { type NutritionValues } from './AmountPickerModal';
 import { localizedName } from '../utils/localizedName';
+import {
+    bestUnitFor,
+    ingredientUnitOptions,
+    mealPortionWeightG,
+    mealUnitOptions,
+    round2,
+    type AmountSelection,
+    type AmountUnitOption,
+} from '../utils/amountUnits';
+import type { Ingredient } from '../types/ingredient';
+import type { Meal } from '../types/meal';
 import type {
     DiaryEntry,
     DietProfileSummary,
@@ -27,6 +39,8 @@ import {
 interface DiaryRow {
     id: string;
     mealType: MealType;
+    mealId: string | null;
+    ingredientId: string | null;
     name: string;
     quantity: number;
     unit: string;
@@ -34,6 +48,14 @@ interface DiaryRow {
     protein: number;
     fat: number;
     carbs: number;
+    /** Unrounded nutrition of one gram (ingredients) or one portion (meals) */
+    perBase: NutritionValues;
+}
+
+/** State of the amount picker opened for an existing diary entry */
+interface EditingAmount {
+    row: DiaryRow;
+    options: AmountUnitOption[];
 }
 
 function round1(val: number): number {
@@ -41,17 +63,54 @@ function round1(val: number): number {
 }
 
 function toDiaryRow(item: ScheduledMealResponse, isEn: boolean): DiaryRow {
+    const base = item.servings > 0 ? item.servings : 1;
     return {
         id: item.id,
         mealType: item.mealType,
+        mealId: item.mealId,
+        ingredientId: item.ingredientId,
         name: localizedName(item.name, item.nameEn, isEn),
-        quantity: round1(item.servings),
+        quantity: round2(item.servings),
         unit: item.mealId ? 'portion' : item.unit || 'g',
         calories: Math.round(item.calories),
         protein: round1(item.protein),
         fat: round1(item.fats),
         carbs: round1(item.carbs),
+        perBase: {
+            calories: item.calories / base,
+            protein: item.protein / base,
+            fat: item.fats / base,
+            carbs: item.carbs / base,
+        },
     };
+}
+
+/**
+ * Loads the units that can be used to edit an entry: portion/package/piece weights of an
+ * ingredient or the portion weight of a meal. Falls back to the base unit when loading fails.
+ */
+async function loadUnitOptions(row: DiaryRow): Promise<AmountUnitOption[]> {
+    try {
+        if (row.ingredientId) {
+            const res = await axiosClient.get<Ingredient>(`/ingredients/${row.ingredientId}`);
+            return ingredientUnitOptions(res.data);
+        }
+        if (row.mealId) {
+            const res = await axiosClient.get<Meal[]>('/meals');
+            const meal = res.data.find((m) => m.id === row.mealId);
+            return mealUnitOptions(
+                meal
+                    ? mealPortionWeightG(
+                        meal.ingredients.map((mi) => mi.weightG),
+                        meal.defaultServings
+                    )
+                    : null
+            );
+        }
+    } catch {
+        // Editing still works in the base unit
+    }
+    return row.mealId ? mealUnitOptions(null) : ingredientUnitOptions({});
 }
 
 const ALL_MEAL_TYPES: MealType[] = [
@@ -182,8 +241,7 @@ export default function Diary() {
 
     const [collapsedSections, setCollapsedSections] = useState<Partial<Record<MealType, boolean>>>({});
     const [modalMealType, setModalMealType] = useState<MealType | null>(null);
-    const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
-    const [editingQuantity, setEditingQuantity] = useState('');
+    const [editingAmount, setEditingAmount] = useState<EditingAmount | null>(null);
 
     const dateKey = toDateKey(selectedDate);
     const isToday = dateKey === toDateKey(new Date());
@@ -330,16 +388,20 @@ export default function Diary() {
         });
     };
 
-    const startEdit = (entry: DiaryRow) => {
-        setEditingEntryId(entry.id);
-        setEditingQuantity(String(entry.quantity));
+    const startEdit = async (entry: DiaryRow) => {
+        const options = await loadUnitOptions(entry);
+        setEditingAmount({ row: entry, options });
     };
 
-    const saveEdit = async (entryId: string) => {
-        const qty = parseFloat(editingQuantity);
-        if (Number.isNaN(qty) || qty <= 0) return;
-        setEditingEntryId(null);
-        await runAction(() => axiosClient.patch(`/schedule/${entryId}`, { servings: qty }));
+    const saveEdit = async (selection: AmountSelection) => {
+        if (!editingAmount || selection.baseQty <= 0) return;
+        const entryId = editingAmount.row.id;
+        // Meals are stored in portions, ingredients in grams
+        const servings = editingAmount.row.mealId
+            ? round2(selection.baseQty)
+            : round1(selection.baseQty);
+        setEditingAmount(null);
+        await runAction(() => axiosClient.patch(`/schedule/${entryId}`, { servings }));
     };
 
     const handleDelete = (entryId: string) =>
@@ -527,38 +589,10 @@ export default function Diary() {
                                                 <div className="text-sm font-medium text-gray-800 truncate">
                                                     {entry.name}
                                                 </div>
-                                                {editingEntryId === entry.id ? (
-                                                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                                                        <input
-                                                            type="number"
-                                                            step="any"
-                                                            min="0.01"
-                                                            value={editingQuantity}
-                                                            onChange={(e) => setEditingQuantity(e.target.value)}
-                                                            className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-emerald-500"
-                                                        />
-                                                        <span className="text-xs text-gray-500">{unitLabel(entry.unit)}</span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => saveEdit(entry.id)}
-                                                            className="text-xs bg-emerald-600 text-white font-semibold px-2.5 py-1 rounded-lg hover:bg-emerald-700 cursor-pointer"
-                                                        >
-                                                            {t('common.save')}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setEditingEntryId(null)}
-                                                            className="text-xs bg-gray-100 text-gray-700 font-medium px-2.5 py-1 rounded-lg hover:bg-gray-200 cursor-pointer"
-                                                        >
-                                                            {t('common.cancel')}
-                                                        </button>
-                                                    </div>
-                                                ) : (
-                                                    <div className="text-xs text-gray-500 mt-0.5">
-                                                        {entry.quantity} {unitLabel(entry.unit)} · {t('macros.proteinShort')} {entry.protein}g ·{' '}
-                                                        {t('macros.fatShort')} {entry.fat}g · {t('macros.carbsShort')} {entry.carbs}g
-                                                    </div>
-                                                )}
+                                                <div className="text-xs text-gray-500 mt-0.5">
+                                                    {entry.quantity} {unitLabel(entry.unit)} · {t('macros.proteinShort')} {entry.protein}g ·{' '}
+                                                    {t('macros.fatShort')} {entry.fat}g · {t('macros.carbsShort')} {entry.carbs}g
+                                                </div>
                                             </div>
 
                                             <div className="flex items-center gap-2 shrink-0">
@@ -698,6 +732,21 @@ export default function Diary() {
                     exclusions={exclusions}
                     onClose={() => setModalMealType(null)}
                     onAdd={handleAddEntry}
+                />
+            )}
+
+            {editingAmount && (
+                <AmountPickerModal
+                    key={editingAmount.row.id}
+                    title={editingAmount.row.name}
+                    subtitle={t(`mealTypes.${editingAmount.row.mealType}`)}
+                    options={editingAmount.options}
+                    nutritionPerBase={editingAmount.row.perBase}
+                    initialUnit={bestUnitFor(editingAmount.row.quantity, editingAmount.options).unit}
+                    initialAmount={bestUnitFor(editingAmount.row.quantity, editingAmount.options).amount}
+                    confirmLabel={t('common.save')}
+                    onConfirm={saveEdit}
+                    onClose={() => setEditingAmount(null)}
                 />
             )}
         </div>

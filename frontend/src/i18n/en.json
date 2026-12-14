@@ -102,7 +102,6 @@
     "warningIngredient": "excluded ingredient: {{name}}",
     "per100g": "per 100 g",
     "servings": "Servings",
-    "amountGrams": "Amount (g)",
     "submit": "Add to diary"
   },
   "mealTypes": {
@@ -111,6 +110,16 @@
     "LUNCH": "Lunch",
     "SNACK": "Snack",
     "DINNER": "Dinner"
+  },
+  "amountPicker": {
+    "unit": "Unit",
+    "amount": "Amount",
+    "less": "Less",
+    "more": "More",
+    "invalid": "Enter an amount greater than zero.",
+    "change": "Change",
+    "apply": "Apply",
+    "addToMeal": "Add to meal"
   },
   "units": {
     "portion": "serving",
@@ -421,9 +430,7 @@
     "servingWeight": "Serving has",
     "pieceWeight": "Piece has",
     "errorPositiveWeight": "Unit weights must be greater than zero.",
-    "unitG": "g",
     "unitPackage": "pkg",
-    "unitServing": "serving",
     "unitPiece": "pc"
   },
   "meals": {

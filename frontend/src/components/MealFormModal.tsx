@@ -7,7 +7,17 @@ import type { Meal, MealIngredientRequest, MealRequest } from '../types/meal';
 import TagSelector from './TagSelector';
 import IngredientFormModal from './IngredientFormModal';
 import BilingualNameFields from './BilingualNameFields';
+import AmountPickerModal from './AmountPickerModal';
 import { initialNameFields, toNamePayload, type NameFieldValues } from '../utils/bilingualName';
+import {
+    defaultIngredientSelection,
+    ingredientUnitOptions,
+    parseAmount,
+    toUnitAmount,
+    unitLabelKey,
+    type AmountSelection,
+    type AmountUnit,
+} from '../utils/amountUnits';
 
 interface MealFormModalProps {
     meal?: Meal;
@@ -15,12 +25,10 @@ interface MealFormModalProps {
     onSaved: (meal: Meal) => void;
 }
 
-type IngredientUnit = 'g' | 'package' | 'serving' | 'piece';
-
 interface SelectedIngredientRow {
     ingredient: Ingredient;
     amount: string;
-    unit: IngredientUnit;
+    unit: AmountUnit;
 }
 
 interface RecipeStepRow {
@@ -36,50 +44,12 @@ function formatNumber(value: number | null | undefined): string {
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
 }
 
-function getUnitWeightG(ingredient: Ingredient, unit: IngredientUnit): number {
-    if (unit === 'package' && ingredient.packageWeightG && ingredient.packageWeightG > 0) {
-        return ingredient.packageWeightG;
-    }
-    if (unit === 'serving' && ingredient.servingWeightG && ingredient.servingWeightG > 0) {
-        return ingredient.servingWeightG;
-    }
-    if (unit === 'piece' && ingredient.pieceWeightG && ingredient.pieceWeightG > 0) {
-        return ingredient.pieceWeightG;
-    }
-    return 1;
-}
-
-function getAvailableUnits(ingredient: Ingredient): { unit: IngredientUnit; weightG: number }[] {
-    const units: { unit: IngredientUnit; weightG: number }[] = [{ unit: 'g', weightG: 1 }];
-    if (ingredient.pieceWeightG && ingredient.pieceWeightG > 0) {
-        units.push({ unit: 'piece', weightG: ingredient.pieceWeightG });
-    }
-    if (ingredient.servingWeightG && ingredient.servingWeightG > 0) {
-        units.push({ unit: 'serving', weightG: ingredient.servingWeightG });
-    }
-    if (ingredient.packageWeightG && ingredient.packageWeightG > 0) {
-        units.push({ unit: 'package', weightG: ingredient.packageWeightG });
-    }
-    return units;
-}
-
-function getDefaultUnitAndAmount(ingredient: Ingredient): { unit: IngredientUnit; amount: string } {
-    if (ingredient.pieceWeightG && ingredient.pieceWeightG > 0) {
-        return { unit: 'piece', amount: '1' };
-    }
-    if (ingredient.servingWeightG && ingredient.servingWeightG > 0) {
-        return { unit: 'serving', amount: '1' };
-    }
-    if (ingredient.packageWeightG && ingredient.packageWeightG > 0) {
-        return { unit: 'package', amount: '1' };
-    }
-    return { unit: 'g', amount: '100' };
+function getUnitWeightG(ingredient: Ingredient, unit: AmountUnit): number {
+    return ingredientUnitOptions(ingredient).find((o) => o.unit === unit)?.baseQty ?? 1;
 }
 
 function rowToWeightG(row: SelectedIngredientRow): number {
-    const parsed = Number(row.amount.trim().replace(',', '.'));
-    if (!Number.isFinite(parsed) || parsed <= 0) return 0;
-    return parsed * getUnitWeightG(row.ingredient, row.unit);
+    return parseAmount(row.amount) * getUnitWeightG(row.ingredient, row.unit);
 }
 
 export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalProps) {
@@ -118,6 +88,8 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
     const [ingredientSearch, setIngredientSearch] = useState('');
     const [loadingIngredients, setLoadingIngredients] = useState(true);
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
+    // Ingredient picked from the list, waiting for its amount in the popup
+    const [pickingIngredient, setPickingIngredient] = useState<Ingredient | null>(null);
 
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -148,18 +120,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
     const getIngredientName = (ing: Ingredient) =>
         isEn && ing.nameEn ? ing.nameEn : ing.name;
 
-    const getUnitLabel = (unit: IngredientUnit) => {
-        switch (unit) {
-            case 'package':
-                return t('ingredients.unitPackage');
-            case 'serving':
-                return t('ingredients.unitServing');
-            case 'piece':
-                return t('ingredients.unitPiece');
-            default:
-                return t('ingredients.unitG');
-        }
-    };
+    const getUnitLabel = (unit: AmountUnit) => t(unitLabelKey(unit));
 
     const filteredAvailable = useMemo(() => {
         const selectedIds = new Set(selectedIngredients.map((row) => row.ingredient.id));
@@ -180,10 +141,13 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
             });
     }, [availableIngredients, selectedIngredients, ingredientSearch, isEn]);
 
-    const handleAddIngredient = (ingredient: Ingredient) => {
-        const { unit, amount } = getDefaultUnitAndAmount(ingredient);
-        setSelectedIngredients((prev) => [...prev, { ingredient, amount, unit }]);
+    const handleAddIngredient = (ingredient: Ingredient, selection: AmountSelection) => {
+        setSelectedIngredients((prev) => [
+            ...prev.filter((row) => row.ingredient.id !== ingredient.id),
+            { ingredient, amount: String(selection.amount), unit: selection.unit },
+        ]);
         setIngredientSearch('');
+        setPickingIngredient(null);
     };
 
     const handleAmountChange = (ingredientId: string, amount: string) => {
@@ -194,18 +158,16 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         );
     };
 
-    const handleUnitChange = (ingredientId: string, newUnit: IngredientUnit) => {
+    const handleUnitChange = (ingredientId: string, newUnit: AmountUnit) => {
         setSelectedIngredients((prev) =>
             prev.map((row) => {
                 if (row.ingredient.id !== ingredientId) return row;
                 const currentGrams = rowToWeightG(row);
-                const newUnitG = getUnitWeightG(row.ingredient, newUnit);
+                const newOption = ingredientUnitOptions(row.ingredient).find((o) => o.unit === newUnit);
 
-                if (currentGrams > 0) {
-                    const converted =
-                        newUnit === 'g'
-                            ? Math.round(currentGrams * 10) / 10
-                            : Math.round((currentGrams / newUnitG) * 100) / 100;
+                if (currentGrams > 0 && newOption) {
+                    // Keep the same weight when switching units, e.g. 1 portion (30 g) becomes 30 g
+                    const converted = toUnitAmount(currentGrams, newOption);
                     return {
                         ...row,
                         unit: newUnit,
@@ -434,7 +396,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                         <button
                                             key={ing.id}
                                             type="button"
-                                            onClick={() => handleAddIngredient(ing)}
+                                            onClick={() => setPickingIngredient(ing)}
                                             className="w-full text-left px-3 py-2 text-sm hover:bg-emerald-50 flex items-center justify-between gap-2 transition cursor-pointer"
                                         >
                                             <span>
@@ -464,7 +426,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
                                 {selectedIngredients.map((row) => {
                                     const isLeading = leadingIngredientId === row.ingredient.id;
-                                    const availableUnits = getAvailableUnits(row.ingredient);
+                                    const availableUnits = ingredientUnitOptions(row.ingredient);
                                     const weightG = rowToWeightG(row);
                                     const kcal =
                                         ((row.ingredient.calories100g ?? 0) * weightG) / 100;
@@ -511,7 +473,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                                             onChange={(e) =>
                                                                 handleUnitChange(
                                                                     row.ingredient.id,
-                                                                    e.target.value as IngredientUnit
+                                                                    e.target.value as AmountUnit
                                                                 )
                                                             }
                                                             className="border border-gray-300 bg-white p-1 rounded text-xs text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
@@ -523,7 +485,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                                                 >
                                                                     {opt.unit === 'g'
                                                                         ? getUnitLabel('g')
-                                                                        : `${getUnitLabel(opt.unit)} (${formatNumber(opt.weightG)}g)`}
+                                                                        : `${getUnitLabel(opt.unit)} (${formatNumber(opt.gramsPerUnit)}g)`}
                                                                 </option>
                                                             ))}
                                                         </select>
@@ -710,8 +672,28 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                                 ...prev.filter((ing) => ing.id !== created.id),
                             ]);
                             setShowNewIngredientModal(false);
-                            handleAddIngredient(created);
+                            setPickingIngredient(created);
                         }}
+                    />
+                )}
+
+                {pickingIngredient && (
+                    <AmountPickerModal
+                        key={pickingIngredient.id}
+                        title={getIngredientName(pickingIngredient)}
+                        subtitle={`${formatNumber(pickingIngredient.calories100g)} kcal / 100 g`}
+                        options={ingredientUnitOptions(pickingIngredient)}
+                        nutritionPerBase={{
+                            calories: (pickingIngredient.calories100g ?? 0) / 100,
+                            protein: (pickingIngredient.protein100g ?? 0) / 100,
+                            fat: (pickingIngredient.fats100g ?? 0) / 100,
+                            carbs: (pickingIngredient.carbs100g ?? 0) / 100,
+                        }}
+                        initialUnit={defaultIngredientSelection(ingredientUnitOptions(pickingIngredient)).unit}
+                        initialAmount={defaultIngredientSelection(ingredientUnitOptions(pickingIngredient)).amount}
+                        confirmLabel={t('amountPicker.addToMeal')}
+                        onConfirm={(selection) => handleAddIngredient(pickingIngredient, selection)}
+                        onClose={() => setPickingIngredient(null)}
                     />
                 )}
             </div>
