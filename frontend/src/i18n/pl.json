@@ -510,6 +510,8 @@
   },
   "pantry": {
     "title": "Domowa spiżarnia",
+    "verifyNoticeTitle": "Sprawdzaj stan spiżarni.",
+    "verifyNotice": "Jeśli mieszkasz z innymi osobami, mogą one zużywać produkty bez aktualizacji w aplikacji. Regularnie porównuj ilości i daty ważności z tym, co faktycznie masz w domu, aby plan posiłków i lista zakupów były trafne.",
     "add": "Dodaj produkt",
     "addTitle": "Dodaj produkt do spiżarni",
     "editTitle": "Edytuj produkt w spiżarni",

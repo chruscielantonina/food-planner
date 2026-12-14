@@ -240,10 +240,22 @@ export default function Pantry() {
                 </div>
             </div>
 
+            {/* Reminder that the stock may change outside the app (shared household) */}
+            <div
+                role="note"
+                className="flex items-start gap-2 bg-sky-50 border border-sky-200 text-sky-800 rounded-lg px-3 py-2 text-sm"
+            >
+                <span aria-hidden="true" className="font-bold">ℹ</span>
+                <p>
+                    <span className="font-semibold">{t('pantry.verifyNoticeTitle')}</span>{' '}
+                    {t('pantry.verifyNotice')}
+                </p>
+            </div>
+
             {error && <p className="text-red-500 text-sm">{error}</p>}
             {successMsg && <p className="text-emerald-600 text-sm font-bold">{successMsg}</p>}
 
-            {/* Podsumowanie stanu spiżarni */}
+            {/* Pantry status summary */}
             <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
                     <div className="text-xs text-gray-500">{t('pantry.summaryTotal')}</div>
@@ -259,7 +271,7 @@ export default function Pantry() {
                 </div>
             </div>
 
-            {/* Wyszukiwarka */}
+            {/* Search */}
             <input
                 type="text"
                 placeholder={t('pantry.searchPlaceholder')}
@@ -268,7 +280,7 @@ export default function Pantry() {
                 className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
             />
 
-            {/* Filtry po statusie ważności */}
+            {/* Expiration status filters */}
             <div className="flex flex-wrap gap-2">
                 {(['all', 'expired', 'expiring_soon', 'fresh', 'none'] as StatusFilter[]).map(
                     (filter) => (
@@ -288,7 +300,7 @@ export default function Pantry() {
                 )}
             </div>
 
-            {/* Lista zasobów (UC-7.1) */}
+            {/* Pantry items list */}
             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
                 {loading ? (
                     <p className="p-4 text-gray-500 text-sm text-center">{t('common.loading')}</p>

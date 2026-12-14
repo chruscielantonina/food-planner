@@ -510,6 +510,8 @@
   },
   "pantry": {
     "title": "Home Pantry",
+    "verifyNoticeTitle": "Check your pantry regularly.",
+    "verifyNotice": "If you share your home with others, they may use products without updating the app. Compare amounts and expiration dates with what you actually have, so that meal plans and shopping lists stay accurate.",
     "add": "Add item",
     "addTitle": "Add item to pantry",
     "editTitle": "Edit pantry item",
