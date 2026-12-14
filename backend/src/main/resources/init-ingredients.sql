@@ -47,4 +47,5 @@ FROM (VALUES
     ) AS v(barcode, name, name_en, brand,
     calories_100g, fats_100g, carbs_100g, protein_100g,
     vitamin_a_mcg_100g, vitamin_c_mg_100g, vitamin_d_mcg_100g, vitamin_e_mg_100g, vitamin_b12_mcg_100g,
-    package_weight_g, serving_weight_g, piece_weight_g);
+    package_weight_g, serving_weight_g, piece_weight_g)
+    ON CONFLICT (barcode) DO NOTHING;
