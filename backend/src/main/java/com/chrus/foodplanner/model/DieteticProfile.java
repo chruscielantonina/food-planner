@@ -129,6 +129,7 @@ public class DieteticProfile {
                 ? 10 * weightKg + 6.25 * heightCm - 5 * age + 5
                 : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
 
+        // Physical activity level (PAL) values used in the Polish population nutrition norms
         double activityMultiplier = switch (activityLevel) {
             case SEDENTARY -> 1.4;
             case LIGHT -> 1.6;
@@ -146,13 +147,17 @@ public class DieteticProfile {
         };
     }
 
+    /**
+     * Sets daily vitamin targets for adults according to the Polish population nutrition norms
+     * (NIZP PZH-PIB, 2024): vitamins A, C and B12 at the RDA level, vitamins D and E at the AI level.
+     */
     public void applyVitaminTargets() {
         boolean isMale = this.getGender() == GenderEnum.MALE;
 
         this.setTargetVitaminAMcg(isMale ? 900 : 700);
         this.setTargetVitaminCMg(isMale ? 90 : 75);
         this.setTargetVitaminDMcg(15);
-        this.setTargetVitaminEMg(15);
+        this.setTargetVitaminEMg(isMale ? 10 : 8);
         this.setTargetVitaminB12Mcg(2.4);
     }
 }

@@ -29,7 +29,7 @@ const VITAMINS: VitaminDefinition[] = [
     { code: 'VITAMIN_A', unit: 'µg', per100g: (i) => i.vitaminA100g, targetKey: 'targetVitaminAMcg', defaultTarget: 900 },
     { code: 'VITAMIN_C', unit: 'mg', per100g: (i) => i.vitaminC100g, targetKey: 'targetVitaminCMg', defaultTarget: 90 },
     { code: 'VITAMIN_D', unit: 'µg', per100g: (i) => i.vitaminD100g, targetKey: 'targetVitaminDMcg', defaultTarget: 15 },
-    { code: 'VITAMIN_E', unit: 'mg', per100g: (i) => i.vitaminE100g, targetKey: 'targetVitaminEMg', defaultTarget: 15 },
+    { code: 'VITAMIN_E', unit: 'mg', per100g: (i) => i.vitaminE100g, targetKey: 'targetVitaminEMg', defaultTarget: 10 },
     { code: 'VITAMIN_B12', unit: 'µg', per100g: (i) => i.vitaminB12100g, targetKey: 'targetVitaminB12Mcg', defaultTarget: 2.4 },
 ];
 

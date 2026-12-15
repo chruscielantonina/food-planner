@@ -32,7 +32,7 @@ public class AnalyticsService {
     private static final double DEFAULT_VITAMIN_A_MCG = 800.0;
     private static final double DEFAULT_VITAMIN_C_MG = 80.0;
     private static final double DEFAULT_VITAMIN_D_MCG = 15.0;
-    private static final double DEFAULT_VITAMIN_E_MG = 15.0;
+    private static final double DEFAULT_VITAMIN_E_MG = 10.0;
     private static final double DEFAULT_VITAMIN_B12_MCG = 2.4;
 
     private static final double DEFICIENCY_THRESHOLD_PERCENT = 80.0;
