@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { getBackendErrorMessage } from '../api/errors';
 import NutritionProgressBar from './NutritionProgressBar';
+import SectionNav, { type SectionNavItem } from './SectionNav';
 import { isOverTarget } from '../utils/nutrition';
 import type { MacroTotals } from '../types/calendar';
 import type { PeriodSummaryResponse, VitaminStatus, VitaminStatusDto } from '../types/analytics';
@@ -78,8 +79,16 @@ const STATUS_CLASSES: Record<VitaminStatus, { badge: string; bar: string }> = {
     HIGH: { badge: 'bg-amber-100 text-amber-800', bar: 'bg-amber-500' },
 };
 
+// Ids of the page sections, used by the side menu
+const SECTION_IDS = {
+    range: 'summary-range',
+    macros: 'summary-macros',
+    vitamins: 'summary-vitamins',
+    daily: 'summary-daily',
+} as const;
+
 /**
- * Period summary (UC-6.3): average daily calories, macronutrients and vitamin RWS coverage
+ * Period summary: average daily calories, macronutrients and vitamin RWS coverage
  * for a selected date range, based on eaten (diary) or planned (calendar) meals.
  */
 export default function PeriodSummary() {
@@ -156,8 +165,20 @@ export default function PeriodSummary() {
     const vitaminLabel = (vit: VitaminStatusDto) =>
         t(`summary.vitaminNames.${vit.code}`, { defaultValue: vit.name });
 
+    const showResults = Boolean(data && average && !rangeError);
+    const navSections: SectionNavItem[] = [
+        { id: SECTION_IDS.range, label: t('summary.navRange') },
+        ...(showResults
+            ? [
+                { id: SECTION_IDS.macros, label: t('summary.macrosTitle') },
+                { id: SECTION_IDS.vitamins, label: t('summary.navVitamins') },
+                { id: SECTION_IDS.daily, label: t('summary.dailyTitle') },
+            ]
+            : []),
+    ];
+
     return (
-        <div className="max-w-4xl mx-auto mt-4 mb-10 flex flex-col gap-4">
+        <div className="max-w-4xl lg:max-w-[69rem] mx-auto mt-4 mb-10 flex flex-col gap-4">
             <Link
                 to="/profile"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900 w-fit"
@@ -165,252 +186,270 @@ export default function PeriodSummary() {
                 {t('account.back')}
             </Link>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold text-emerald-600">{t('summary.title')}</h2>
-                    <p className="text-sm text-gray-500 mt-1">{t('summary.description')}</p>
-                </div>
+            <div className="flex items-start gap-8">
+                <SectionNav sections={navSections} className="w-44 shrink-0" />
 
-                <div className="flex flex-wrap items-end gap-3">
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs font-bold text-gray-600">{t('summary.from')}</span>
-                        <input
-                            type="date"
-                            value={dateFrom}
-                            max={dateTo || undefined}
-                            onChange={(e) => setDateFrom(e.target.value)}
-                            className="border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                        />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs font-bold text-gray-600">{t('summary.to')}</span>
-                        <input
-                            type="date"
-                            value={dateTo}
-                            min={dateFrom || undefined}
-                            onChange={(e) => setDateTo(e.target.value)}
-                            className="border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
-                        />
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                        {PRESETS.map((preset) => (
-                            <button
-                                key={preset}
-                                type="button"
-                                onClick={() => applyPreset(preset)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                                    activePreset === preset
-                                        ? 'bg-emerald-600 text-white'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                                }`}
-                            >
-                                {t(`summary.presets.${preset}`)}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-lg max-w-md">
-                    {(['EATEN', 'PLANNED'] as SummarySource[]).map((s) => (
-                        <button
-                            key={s}
-                            type="button"
-                            onClick={() => setSource(s)}
-                            className={`py-2 rounded-md text-sm font-semibold transition cursor-pointer ${
-                                source === s
-                                    ? 'bg-white text-emerald-700 shadow-sm'
-                                    : 'text-gray-600 hover:text-gray-800'
-                            }`}
-                        >
-                            {s === 'EATEN' ? t('summary.sourceEaten') : t('summary.sourcePlanned')}
-                        </button>
-                    ))}
-                </div>
-                <p className="text-xs text-gray-500 -mt-2">
-                    {isEaten ? t('summary.sourceEatenHint') : t('summary.sourcePlannedHint')}
-                </p>
-
-                {rangeError && <p className="text-sm text-red-600">{rangeError}</p>}
-            </div>
-
-            {error && (
-                <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>
-            )}
-
-            {loading && !data && (
-                <p className="text-sm text-gray-500 text-center py-6">{t('common.loading')}</p>
-            )}
-
-            {data && average && !rangeError && (
-                <div className={`flex flex-col gap-4 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-4">
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <h3 className="text-lg font-bold text-gray-800">{t('summary.macrosTitle')}</h3>
-                            <span className="text-xs text-gray-500">{formatRange(data.dateFrom, data.dateTo)}</span>
+                <div className="flex-1 min-w-0 flex flex-col gap-4">
+                    <div
+                        id={SECTION_IDS.range}
+                        className="scroll-mt-6 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-4"
+                    >
+                        <div>
+                            <h2 className="text-2xl font-bold text-emerald-600">{t('summary.title')}</h2>
+                            <p className="text-sm text-gray-500 mt-1">{t('summary.description')}</p>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
-                                <div className="text-xs text-gray-500">{t('summary.daysInRange')}</div>
-                                <div className="text-xl font-bold text-gray-800">{data.totalDays}</div>
+                        <div className="flex flex-wrap items-end gap-3">
+                            <label className="flex flex-col gap-1">
+                                <span className="text-xs font-bold text-gray-600">{t('summary.from')}</span>
+                                <input
+                                    type="date"
+                                    value={dateFrom}
+                                    max={dateTo || undefined}
+                                    onChange={(e) => setDateFrom(e.target.value)}
+                                    className="border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                                <span className="text-xs font-bold text-gray-600">{t('summary.to')}</span>
+                                <input
+                                    type="date"
+                                    value={dateTo}
+                                    min={dateFrom || undefined}
+                                    onChange={(e) => setDateTo(e.target.value)}
+                                    className="border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
+                                />
+                            </label>
+                            <div className="flex flex-wrap gap-1.5">
+                                {PRESETS.map((preset) => (
+                                    <button
+                                        key={preset}
+                                        type="button"
+                                        onClick={() => applyPreset(preset)}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                                            activePreset === preset
+                                                ? 'bg-emerald-600 text-white'
+                                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                        }`}
+                                    >
+                                        {t(`summary.presets.${preset}`)}
+                                    </button>
+                                ))}
                             </div>
-                            <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
-                                <div className="text-xs text-gray-500">
-                                    {isEaten ? t('summary.daysWithEaten') : t('summary.daysWithPlanned')}
-                                </div>
-                                <div className="text-xl font-bold text-gray-800">
-                                    {daysWithEntries}
-                                    <span className="text-sm font-normal text-gray-500"> / {data.totalDays}</span>
-                                </div>
-                            </div>
-                            <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
-                                <div className="text-xs text-gray-500">{t('summary.avgCalories')}</div>
-                                <div
-                                    className={`text-xl font-bold ${
-                                        isOverTarget(average.calories, data.dailyTargets.calories)
-                                            ? 'text-red-600'
-                                            : 'text-emerald-700'
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-lg max-w-md">
+                            {(['EATEN', 'PLANNED'] as SummarySource[]).map((s) => (
+                                <button
+                                    key={s}
+                                    type="button"
+                                    onClick={() => setSource(s)}
+                                    className={`py-2 rounded-md text-sm font-semibold transition cursor-pointer ${
+                                        source === s
+                                            ? 'bg-white text-emerald-700 shadow-sm'
+                                            : 'text-gray-600 hover:text-gray-800'
                                     }`}
                                 >
-                                    {Math.round(average.calories)} kcal
+                                    {s === 'EATEN' ? t('summary.sourceEaten') : t('summary.sourcePlanned')}
+                                </button>
+                            ))}
+                        </div>
+                        <p className="text-xs text-gray-500 -mt-2">
+                            {isEaten ? t('summary.sourceEatenHint') : t('summary.sourcePlannedHint')}
+                        </p>
+
+                        {rangeError && <p className="text-sm text-red-600">{rangeError}</p>}
+                    </div>
+
+                    {error && (
+                        <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>
+                    )}
+
+                    {loading && !data && (
+                        <p className="text-sm text-gray-500 text-center py-6">{t('common.loading')}</p>
+                    )}
+
+                    {showResults && data && average && (
+                        <div className={`flex flex-col gap-4 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+                            <div
+                                id={SECTION_IDS.macros}
+                                className="scroll-mt-6 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-4"
+                            >
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <h3 className="text-lg font-bold text-gray-800">{t('summary.macrosTitle')}</h3>
+                                    <span className="text-xs text-gray-500">{formatRange(data.dateFrom, data.dateTo)}</span>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                                        <div className="text-xs text-gray-500">{t('summary.daysInRange')}</div>
+                                        <div className="text-xl font-bold text-gray-800">{data.totalDays}</div>
+                                    </div>
+                                    <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                                        <div className="text-xs text-gray-500">
+                                            {isEaten ? t('summary.daysWithEaten') : t('summary.daysWithPlanned')}
+                                        </div>
+                                        <div className="text-xl font-bold text-gray-800">
+                                            {daysWithEntries}
+                                            <span className="text-sm font-normal text-gray-500"> / {data.totalDays}</span>
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                                        <div className="text-xs text-gray-500">{t('summary.avgCalories')}</div>
+                                        <div
+                                            className={`text-xl font-bold ${
+                                                isOverTarget(average.calories, data.dailyTargets.calories)
+                                                    ? 'text-red-600'
+                                                    : 'text-emerald-700'
+                                            }`}
+                                        >
+                                            {Math.round(average.calories)} kcal
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {daysWithEntries === 0 ? (
+                                    <p className="text-sm text-gray-400 italic">
+                                        {isEaten ? t('summary.noEatenData') : t('summary.noPlannedData')}
+                                    </p>
+                                ) : (
+                                    <>
+                                        <p className="text-xs text-gray-500">
+                                            {t('summary.averageHint', { days: data.totalDays })}
+                                        </p>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                                            <NutritionProgressBar
+                                                label={t('diary.calories')}
+                                                value={average.calories}
+                                                target={data.dailyTargets.calories}
+                                                unit="kcal"
+                                                barClassName="bg-emerald-600"
+                                            />
+                                            <NutritionProgressBar
+                                                label={t('diary.protein')}
+                                                value={average.protein}
+                                                target={data.dailyTargets.protein}
+                                                unit="g"
+                                                barClassName="bg-blue-500"
+                                            />
+                                            <NutritionProgressBar
+                                                label={t('diary.fat')}
+                                                value={average.fats}
+                                                target={data.dailyTargets.fats}
+                                                unit="g"
+                                                barClassName="bg-amber-500"
+                                            />
+                                            <NutritionProgressBar
+                                                label={t('diary.carbs')}
+                                                value={average.carbs}
+                                                target={data.dailyTargets.carbs}
+                                                unit="g"
+                                                barClassName="bg-violet-500"
+                                            />
+                                        </div>
+                                    </>
+                                )}
+
+                                {!data.profileConfigured && (
+                                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                                        {t('summary.noProfile')}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div
+                                id={SECTION_IDS.vitamins}
+                                className="scroll-mt-6 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-3"
+                            >
+                                <div>
+                                    <h3 className="text-lg font-bold text-gray-800">{t('summary.vitaminsTitle')}</h3>
+                                    <p className="text-xs text-gray-500 mt-0.5">{t('summary.vitaminsHint')}</p>
+                                </div>
+
+                                <div className="flex flex-col divide-y divide-gray-100">
+                                    {data.vitamins.map((vit) => {
+                                        const percent = isEaten ? vit.eatenRwsPercent : vit.plannedRwsPercent;
+                                        const avg = isEaten ? vit.eatenDailyAverage : vit.plannedDailyAverage;
+                                        const status = isEaten ? vit.eatenStatus : vit.plannedStatus;
+                                        const classes = STATUS_CLASSES[status] ?? STATUS_CLASSES.OPTIMAL;
+                                        return (
+                                            <div key={vit.code} className="py-2.5 flex flex-col gap-1.5">
+                                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                    <span className="font-semibold text-gray-800">{vitaminLabel(vit)}</span>
+                                                    <span className="flex items-center gap-2 text-xs text-gray-600">
+                                                        <span>
+                                                            {formatNumber(avg)} / {formatNumber(vit.dailyTarget)} {vit.unit}
+                                                        </span>
+                                                        <span className="font-bold text-gray-800">{Math.round(percent)}%</span>
+                                                        <span className={`px-2 py-0.5 rounded-full font-semibold ${classes.badge}`}>
+                                                            {t(`summary.status.${status}`)}
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                                <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                                    <div
+                                                        className={`h-full ${classes.bar}`}
+                                                        style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div
+                                id={SECTION_IDS.daily}
+                                className="scroll-mt-6 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-3"
+                            >
+                                <h3 className="text-lg font-bold text-gray-800">{t('summary.dailyTitle')}</h3>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                        <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
+                                            <th className="py-2 pr-3 font-semibold">{t('summary.day')}</th>
+                                            <th className="py-2 px-3 font-semibold text-right">kcal</th>
+                                            <th className="py-2 px-3 font-semibold text-right">{t('macros.proteinShort')}</th>
+                                            <th className="py-2 px-3 font-semibold text-right">{t('macros.fatShort')}</th>
+                                            <th className="py-2 px-3 font-semibold text-right">{t('macros.carbsShort')}</th>
+                                            <th className="py-2 pl-3 font-semibold text-right">{t('summary.entries')}</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        {data.dailyBreakdown.map((day) => {
+                                            const macros = isEaten ? day.eaten : day.planned;
+                                            const count = isEaten ? day.eatenMealsCount : day.plannedMealsCount;
+                                            const over = isOverTarget(macros.calories, data.dailyTargets.calories);
+                                            return (
+                                                <tr
+                                                    key={day.date}
+                                                    className={`border-b border-gray-100 last:border-0 ${
+                                                        count === 0 ? 'text-gray-400' : 'text-gray-700'
+                                                    }`}
+                                                >
+                                                    <td className="py-2 pr-3 whitespace-nowrap">{formatDay(day.date)}</td>
+                                                    <td
+                                                        className={`py-2 px-3 text-right font-semibold ${
+                                                            over ? 'text-red-600' : ''
+                                                        }`}
+                                                    >
+                                                        {Math.round(macros.calories)}
+                                                    </td>
+                                                    <td className="py-2 px-3 text-right">{formatNumber(macros.protein)}</td>
+                                                    <td className="py-2 px-3 text-right">{formatNumber(macros.fats)}</td>
+                                                    <td className="py-2 px-3 text-right">{formatNumber(macros.carbs)}</td>
+                                                    <td className="py-2 pl-3 text-right">{count}</td>
+                                                </tr>
+                                            );
+                                        })}
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         </div>
-
-                        {daysWithEntries === 0 ? (
-                            <p className="text-sm text-gray-400 italic">
-                                {isEaten ? t('summary.noEatenData') : t('summary.noPlannedData')}
-                            </p>
-                        ) : (
-                            <>
-                                <p className="text-xs text-gray-500">
-                                    {t('summary.averageHint', { days: data.totalDays })}
-                                </p>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-                                    <NutritionProgressBar
-                                        label={t('diary.calories')}
-                                        value={average.calories}
-                                        target={data.dailyTargets.calories}
-                                        unit="kcal"
-                                        barClassName="bg-emerald-600"
-                                    />
-                                    <NutritionProgressBar
-                                        label={t('diary.protein')}
-                                        value={average.protein}
-                                        target={data.dailyTargets.protein}
-                                        unit="g"
-                                        barClassName="bg-blue-500"
-                                    />
-                                    <NutritionProgressBar
-                                        label={t('diary.fat')}
-                                        value={average.fats}
-                                        target={data.dailyTargets.fats}
-                                        unit="g"
-                                        barClassName="bg-amber-500"
-                                    />
-                                    <NutritionProgressBar
-                                        label={t('diary.carbs')}
-                                        value={average.carbs}
-                                        target={data.dailyTargets.carbs}
-                                        unit="g"
-                                        barClassName="bg-violet-500"
-                                    />
-                                </div>
-                            </>
-                        )}
-
-                        {!data.profileConfigured && (
-                            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
-                                {t('summary.noProfile')}
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-3">
-                        <div>
-                            <h3 className="text-lg font-bold text-gray-800">{t('summary.vitaminsTitle')}</h3>
-                            <p className="text-xs text-gray-500 mt-0.5">{t('summary.vitaminsHint')}</p>
-                        </div>
-
-                        <div className="flex flex-col divide-y divide-gray-100">
-                            {data.vitamins.map((vit) => {
-                                const percent = isEaten ? vit.eatenRwsPercent : vit.plannedRwsPercent;
-                                const avg = isEaten ? vit.eatenDailyAverage : vit.plannedDailyAverage;
-                                const status = isEaten ? vit.eatenStatus : vit.plannedStatus;
-                                const classes = STATUS_CLASSES[status] ?? STATUS_CLASSES.OPTIMAL;
-                                return (
-                                    <div key={vit.code} className="py-2.5 flex flex-col gap-1.5">
-                                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                                            <span className="font-semibold text-gray-800">{vitaminLabel(vit)}</span>
-                                            <span className="flex items-center gap-2 text-xs text-gray-600">
-                                                <span>
-                                                    {formatNumber(avg)} / {formatNumber(vit.dailyTarget)} {vit.unit}
-                                                </span>
-                                                <span className="font-bold text-gray-800">{Math.round(percent)}%</span>
-                                                <span className={`px-2 py-0.5 rounded-full font-semibold ${classes.badge}`}>
-                                                    {t(`summary.status.${status}`)}
-                                                </span>
-                                            </span>
-                                        </div>
-                                        <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                            <div
-                                                className={`h-full ${classes.bar}`}
-                                                style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-                                            />
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-3">
-                        <h3 className="text-lg font-bold text-gray-800">{t('summary.dailyTitle')}</h3>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
-                                    <th className="py-2 pr-3 font-semibold">{t('summary.day')}</th>
-                                    <th className="py-2 px-3 font-semibold text-right">kcal</th>
-                                    <th className="py-2 px-3 font-semibold text-right">{t('macros.proteinShort')}</th>
-                                    <th className="py-2 px-3 font-semibold text-right">{t('macros.fatShort')}</th>
-                                    <th className="py-2 px-3 font-semibold text-right">{t('macros.carbsShort')}</th>
-                                    <th className="py-2 pl-3 font-semibold text-right">{t('summary.entries')}</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {data.dailyBreakdown.map((day) => {
-                                    const macros = isEaten ? day.eaten : day.planned;
-                                    const count = isEaten ? day.eatenMealsCount : day.plannedMealsCount;
-                                    const over = isOverTarget(macros.calories, data.dailyTargets.calories);
-                                    return (
-                                        <tr
-                                            key={day.date}
-                                            className={`border-b border-gray-100 last:border-0 ${
-                                                count === 0 ? 'text-gray-400' : 'text-gray-700'
-                                            }`}
-                                        >
-                                            <td className="py-2 pr-3 whitespace-nowrap">{formatDay(day.date)}</td>
-                                            <td
-                                                className={`py-2 px-3 text-right font-semibold ${
-                                                    over ? 'text-red-600' : ''
-                                                }`}
-                                            >
-                                                {Math.round(macros.calories)}
-                                            </td>
-                                            <td className="py-2 px-3 text-right">{formatNumber(macros.protein)}</td>
-                                            <td className="py-2 px-3 text-right">{formatNumber(macros.fats)}</td>
-                                            <td className="py-2 px-3 text-right">{formatNumber(macros.carbs)}</td>
-                                            <td className="py-2 pl-3 text-right">{count}</td>
-                                        </tr>
-                                    );
-                                })}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                    )}
                 </div>
-            )}
+            </div>
         </div>
     );
 }

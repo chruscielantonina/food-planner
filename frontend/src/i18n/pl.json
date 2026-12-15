@@ -871,7 +871,12 @@
     },
     "dailyTitle": "Dzień po dniu",
     "day": "Dzień",
-    "entries": "Wpisy"
+    "entries": "Wpisy",
+    "navRange": "Zakres i źródło danych",
+    "navVitamins": "Witaminy"
+  },
+  "sectionNav": {
+    "title": "Na tej stronie"
   },
   "nameFields": {
     "pl": "Nazwa po polsku",

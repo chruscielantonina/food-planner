@@ -871,7 +871,12 @@
     },
     "dailyTitle": "Day by day",
     "day": "Day",
-    "entries": "Entries"
+    "entries": "Entries",
+    "navRange": "Range and data source",
+    "navVitamins": "Vitamins"
+  },
+  "sectionNav": {
+    "title": "On this page"
   },
   "nameFields": {
     "pl": "Polish name",
