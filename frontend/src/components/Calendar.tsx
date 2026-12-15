@@ -35,6 +35,7 @@ interface SlotModalState {
     initialTab: SlotModalMode;
     editingScheduled?: ScheduledMealResponse | null;
     replaceScheduledMealId?: string | null;
+    replaceScheduledTime?: string | null;
     draftSlot?: GeneratedMealSlotResponse | null;
 }
 
@@ -181,12 +182,23 @@ export default function Calendar() {
             if (!map[key]) map[key] = [];
             map[key].push(item);
         }
+        // Entries with a time go first, in time order; the rest keep the order they were added in
+        for (const list of Object.values(map)) {
+            list.sort((a, b) => {
+                if (a.scheduledTime && b.scheduledTime) {
+                    return a.scheduledTime.localeCompare(b.scheduledTime);
+                }
+                if (a.scheduledTime) return -1;
+                if (b.scheduledTime) return 1;
+                return 0;
+            });
+        }
         return map;
     }, [scheduledMeals]);
 
     const draftDayCount = Object.keys(draftDays).length;
 
-    // --- Generated preview handling (UC-5.2, UC-5.3, UC-5.8) ---
+    // --- Generated preview handling ---
     const handlePlanGenerated = async (
         plan: GeneratedPlanResponse,
         options: GenerationOptionsSnapshot
@@ -389,7 +401,7 @@ export default function Calendar() {
         });
     };
 
-    // --- Actions on the saved schedule (UC-5.6) ---
+    // --- Actions on the saved schedule ---
     const handleDeleteScheduled = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -515,7 +527,7 @@ export default function Calendar() {
     const targetCalories = profile?.targetCalories ?? 0;
 
     return (
-        <div className="max-w-7xl mx-auto mt-2 mb-12 flex flex-col gap-4">
+        <div className="max-w-[1680px] mx-auto mt-2 mb-12 flex flex-col gap-4">
             {/* Top toolbar */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -692,8 +704,8 @@ export default function Calendar() {
                     <div
                         className={`grid gap-3 ${
                             viewMode === 'week'
-                                ? 'grid-cols-7 min-w-[1040px]'
-                                : 'grid-cols-1 max-w-3xl mx-auto'
+                                ? 'grid-cols-7 min-w-[1180px]'
+                                : 'grid-cols-1 max-w-4xl mx-auto'
                         }`}
                     >
                         {visibleDates.map((dateObj) => {
@@ -735,7 +747,13 @@ export default function Calendar() {
                                                     : 'bg-gray-50 border-gray-200'
                                         }`}
                                     >
-                                        <div className="flex items-center justify-between gap-1">
+                                        <div
+                                            className={`flex gap-1.5 ${
+                                                viewMode === 'week'
+                                                    ? 'flex-col items-stretch'
+                                                    : 'items-center justify-between'
+                                            }`}
+                                        >
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -744,10 +762,10 @@ export default function Calendar() {
                                                 }}
                                                 className="text-left cursor-pointer hover:text-emerald-700"
                                             >
-                                                <div className="text-[11px] font-semibold uppercase text-gray-500">
+                                                <div className="text-xs font-semibold uppercase text-gray-500">
                                                     {weekdayName}
                                                 </div>
-                                                <div className="text-sm font-bold text-gray-800">
+                                                <div className="text-base font-bold text-gray-800 whitespace-nowrap">
                                                     {dayNum}
                                                 </div>
                                             </button>
@@ -757,21 +775,21 @@ export default function Calendar() {
                                                     type="button"
                                                     onClick={() => handleMarkDayEaten(dateKey)}
                                                     title={t('calendar.eaten.markDayHint')}
-                                                    className="text-[11px] px-2 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 font-semibold hover:bg-emerald-600 hover:text-white transition cursor-pointer"
+                                                    className="text-xs px-2 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 font-semibold hover:bg-emerald-600 hover:text-white transition cursor-pointer"
                                                 >
                                                     → {t('calendar.eaten.markDay')}
                                                 </button>
                                             )}
                                         </div>
 
-                                        {/* Draft day approval actions (UC-5.8) */}
+                                        {/* Draft day approval actions */}
                                         {hasDraft && (
                                             <div className="flex flex-wrap gap-1 pt-1">
                                                 <button
                                                     type="button"
                                                     disabled={approvingDate !== null}
                                                     onClick={() => handleApproveDay(dateKey)}
-                                                    className="flex-1 px-2 py-1 rounded-md text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                                                    className="flex-1 px-2 py-1 rounded-md text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
                                                 >
                                                     {approvingDate === dateKey
                                                         ? '...'
@@ -782,7 +800,7 @@ export default function Calendar() {
                                                     disabled={rerollingDate === dateKey}
                                                     onClick={() => handleRerollDay(dateKey)}
                                                     title={t('calendar.draft.rerollDay')}
-                                                    className="px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition cursor-pointer disabled:opacity-50"
+                                                    className="px-2 py-1 rounded-md text-xs font-semibold bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition cursor-pointer disabled:opacity-50"
                                                 >
                                                     ↻
                                                 </button>
@@ -790,7 +808,7 @@ export default function Calendar() {
                                                     type="button"
                                                     onClick={() => handleRejectDay(dateKey)}
                                                     title={t('calendar.draft.rejectDay')}
-                                                    className="px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-red-200 text-red-600 hover:bg-red-50 transition cursor-pointer"
+                                                    className="px-2 py-1 rounded-md text-xs font-semibold bg-white border border-red-200 text-red-600 hover:bg-red-50 transition cursor-pointer"
                                                 >
                                                     ✕
                                                 </button>
@@ -811,10 +829,10 @@ export default function Calendar() {
                                             return (
                                                 <div
                                                     key={mealType}
-                                                    className="p-2.5 flex flex-col gap-1.5 min-h-[86px]"
+                                                    className="p-3 flex flex-col gap-2 min-h-[104px]"
                                                 >
                                                     <div className="flex items-center justify-between gap-1">
-                                                        <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                                                        <span className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
                                                             {t(`mealTypes.${mealType}`)}
                                                         </span>
                                                         <div className="flex items-center gap-1">
@@ -828,7 +846,7 @@ export default function Calendar() {
                                                                     })
                                                                 }
                                                                 title={t('calendar.slot.tabRecommend')}
-                                                                className="text-[11px] px-1.5 py-0.5 rounded text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+                                                                className="text-sm px-1.5 py-0.5 rounded text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
                                                             >
                                                                 🎲
                                                             </button>
@@ -842,7 +860,7 @@ export default function Calendar() {
                                                                     })
                                                                 }
                                                                 title={t('calendar.slot.addTitle')}
-                                                                className="text-xs font-bold px-1.5 py-0.5 rounded text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+                                                                className="text-base font-bold px-2 py-0.5 rounded text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
                                                             >
                                                                 +
                                                             </button>
@@ -859,7 +877,7 @@ export default function Calendar() {
                                                         return (
                                                             <div
                                                                 key={item.id}
-                                                                className={`p-2 rounded-lg border text-xs flex flex-col gap-1 ${
+                                                                className={`p-2.5 rounded-lg border text-sm flex flex-col gap-1 ${
                                                                     eaten
                                                                         ? 'bg-emerald-50/50 border-emerald-200'
                                                                         : 'bg-gray-50 border-gray-200'
@@ -867,6 +885,19 @@ export default function Calendar() {
                                                             >
                                                                 <div className="font-semibold text-gray-800 leading-tight flex items-start justify-between gap-1">
                                                                     <span className="break-words">
+                                                                        {item.scheduledTime && (
+                                                                            <span
+                                                                                title={t(
+                                                                                    'calendar.slot.timeOptional'
+                                                                                )}
+                                                                                className="mr-1.5 px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-semibold tabular-nums"
+                                                                            >
+                                                                                {item.scheduledTime.slice(
+                                                                                    0,
+                                                                                    5
+                                                                                )}
+                                                                            </span>
+                                                                        )}
                                                                         {isPrep && (
                                                                             <span
                                                                                 title="Meal Prep"
@@ -882,14 +913,14 @@ export default function Calendar() {
                                                                             title={t(
                                                                                 'calendar.eaten.badge'
                                                                             )}
-                                                                            className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0"
+                                                                            className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0"
                                                                         >
                                                                             ✓
                                                                         </span>
                                                                     )}
                                                                 </div>
 
-                                                                <div className="text-[11px] text-gray-500">
+                                                                <div className="text-xs text-gray-500">
                                                                     <strong className="text-emerald-700">
                                                                         {Math.round(item.calories)}{' '}
                                                                         kcal
@@ -912,7 +943,7 @@ export default function Calendar() {
                                                                     )}
                                                                 </div>
 
-                                                                <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                                                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 text-xs">
                                                                     <button
                                                                         type="button"
                                                                         onClick={() =>
@@ -938,6 +969,8 @@ export default function Calendar() {
                                                                                     'recommend',
                                                                                 replaceScheduledMealId:
                                                                                 item.id,
+                                                                                replaceScheduledTime:
+                                                                                item.scheduledTime,
                                                                             })
                                                                         }
                                                                         className="text-gray-500 hover:text-emerald-700 cursor-pointer"
@@ -978,7 +1011,7 @@ export default function Calendar() {
 
                                                     {/* Generated slot draft */}
                                                     {draftSlot && (
-                                                        <div className="p-2 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/50 text-xs flex flex-col gap-1">
+                                                        <div className="p-2.5 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/50 text-sm flex flex-col gap-1">
                                                             <div className="flex items-start justify-between gap-1">
                                                                 <span className="font-semibold text-gray-800 leading-tight">
                                                                     {localizedName(
@@ -987,12 +1020,12 @@ export default function Calendar() {
                                                                         isEn
                                                                     )}
                                                                 </span>
-                                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 font-semibold shrink-0">
+                                                                <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 font-semibold shrink-0">
                                                                     {t('calendar.draft.badge')}
                                                                 </span>
                                                             </div>
 
-                                                            <div className="text-[11px] text-gray-600">
+                                                            <div className="text-xs text-gray-600">
                                                                 <strong className="text-emerald-700">
                                                                     {Math.round(draftSlot.calories)}{' '}
                                                                     kcal
@@ -1015,7 +1048,7 @@ export default function Calendar() {
 
                                                             {draftSlot.expiringSoonIngredients
                                                                 ?.length > 0 && (
-                                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold w-fit">
+                                                                <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold w-fit">
                                                                     Zero Waste:{' '}
                                                                     {draftSlot.expiringSoonIngredients.join(
                                                                         ', '
@@ -1023,7 +1056,7 @@ export default function Calendar() {
                                                                 </span>
                                                             )}
 
-                                                            <div className="flex items-center gap-2 pt-0.5 text-[11px]">
+                                                            <div className="flex items-center gap-2.5 pt-0.5 text-xs">
                                                                 <button
                                                                     type="button"
                                                                     onClick={() =>
@@ -1060,7 +1093,7 @@ export default function Calendar() {
                                     </div>
 
                                     {/* Day summary footer */}
-                                    <div className="px-3 py-2.5 bg-gray-50 border-t border-gray-200 text-xs flex flex-col gap-1">
+                                    <div className="px-3 py-3 bg-gray-50 border-t border-gray-200 text-sm flex flex-col gap-1.5">
                                         <div className="flex items-center justify-between">
                                             <span
                                                 className={`font-bold ${
@@ -1072,7 +1105,7 @@ export default function Calendar() {
                                                 {summary.calories} kcal
                                             </span>
                                             {targetCalories > 0 && (
-                                                <span className="text-[11px] text-gray-500">
+                                                <span className="text-xs text-gray-500">
                                                     / {Math.round(targetCalories)}
                                                 </span>
                                             )}
@@ -1097,7 +1130,7 @@ export default function Calendar() {
                                         )}
 
                                         {summary.eatenCalories > 0 && (
-                                            <div className="text-[11px] text-gray-500 flex justify-between">
+                                            <div className="text-xs text-gray-500 flex justify-between">
                                                 <span>
                                                     {t('calendar.eaten.eatenShort')}{' '}
                                                     <strong className="text-emerald-700">
@@ -1123,7 +1156,7 @@ export default function Calendar() {
                                             </div>
                                         )}
 
-                                        <div className="text-[11px] text-gray-500 flex flex-wrap justify-between gap-x-1.5">
+                                        <div className="text-xs text-gray-500 flex flex-wrap justify-between gap-x-1.5">
                                             {(
                                                 [
                                                     ['proteinShort', summary.protein, profile?.targetProteinG ?? 0],
@@ -1178,6 +1211,7 @@ export default function Calendar() {
                     initialTab={slotModal.initialTab}
                     editingScheduled={slotModal.editingScheduled}
                     replaceScheduledMealId={slotModal.replaceScheduledMealId}
+                    replaceScheduledTime={slotModal.replaceScheduledTime}
                     draftSlot={slotModal.draftSlot}
                     activeBatches={activeBatches}
                     onClose={() => setSlotModal(null)}
