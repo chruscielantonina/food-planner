@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from './LanguageSwitcher';
+import ThemeToggle from './ThemeToggle';
 import UserMenu from './UserMenu';
 
 // Pages grouped under the "Database" dropdown in the top bar
@@ -55,7 +56,7 @@ export default function Layout() {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            <nav className="bg-emerald-600 text-white p-4 shadow-md flex justify-between items-center">
+            <nav className="bg-emerald-600 dark:bg-emerald-900 text-white p-4 shadow-md flex justify-between items-center">
                 <div className="flex items-center gap-6">
                     <Link to="/" className="text-xl font-bold flex items-center gap-2 hover:text-emerald-100 transition">
                         <span>🥗</span> FoodPlanner
@@ -133,6 +134,7 @@ export default function Layout() {
                 </div>
 
                 <div className="flex items-center gap-4">
+                    <ThemeToggle />
                     <LanguageSwitcher />
                     {authContext?.isAuthenticated ? (
                         <UserMenu />

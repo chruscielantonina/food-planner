@@ -13,7 +13,9 @@
     "pantry": "Spiżarnia",
     "calendar": "Kalendarz",
     "shoppingList": "Lista zakupów",
-    "database": "Baza"
+    "database": "Baza",
+    "themeDark": "Włącz ciemny motyw",
+    "themeLight": "Włącz jasny motyw"
   },
   "admin": {
     "title": "Panel administratora",

@@ -15,7 +15,7 @@ export default function LanguageSwitcher() {
                     aria-pressed={i18n.resolvedLanguage === lng}
                     className={`px-2 py-1 rounded text-sm font-semibold transition ${
                         i18n.resolvedLanguage === lng
-                            ? 'bg-white text-emerald-700'
+                            ? 'bg-white text-emerald-700 dark:bg-emerald-500 dark:text-white'
                             : 'bg-emerald-700 hover:bg-emerald-800'
                     }`}
                 >

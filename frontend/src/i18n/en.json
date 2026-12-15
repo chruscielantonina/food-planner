@@ -13,7 +13,9 @@
     "pantry": "Pantry",
     "calendar": "Calendar",
     "shoppingList": "Shopping list",
-    "database": "Database"
+    "database": "Database",
+    "themeDark": "Switch to dark theme",
+    "themeLight": "Switch to light theme"
   },
   "admin": {
     "title": "Admin panel",
