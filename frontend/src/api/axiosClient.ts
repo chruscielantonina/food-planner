@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { AUTH_EXPIRED_EVENT, TOKEN_KEY, clearStoredAuth } from '../utils/authToken';
 
 const axiosClient = axios.create({
     baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api',
@@ -9,7 +10,7 @@ const axiosClient = axios.create({
 
 axiosClient.interceptors.request.use(
     (config) => {
-        const token = localStorage.getItem('jwt_token');
+        const token = localStorage.getItem(TOKEN_KEY);
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
@@ -29,11 +30,8 @@ axiosClient.interceptors.response.use(
         const isAuthRequest = url.includes('/auth/login') || url.includes('/auth/register');
 
         if (status === 401 && !isAuthRequest) {
-            localStorage.removeItem('jwt_token');
-            localStorage.removeItem('user_role');
-            if (window.location.pathname !== '/login') {
-                window.location.href = '/login';
-            }
+            clearStoredAuth();
+            window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
         }
         return Promise.reject(error);
     }

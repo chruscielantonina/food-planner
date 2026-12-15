@@ -1,5 +1,13 @@
 import { createContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import axiosClient from '../api/axiosClient';
+import {
+    AUTH_EXPIRED_EVENT,
+    ROLE_KEY,
+    TOKEN_KEY,
+    clearStoredAuth,
+    getTokenExpiration,
+    getValidStoredToken,
+} from '../utils/authToken';
 
 export interface AuthUser {
     id: string;
@@ -18,15 +26,19 @@ interface AuthContextType {
     refreshUser: () => Promise<void>;
 }
 
+// Longest delay accepted by setTimeout (about 24.8 days)
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
 // The context is exported next to its provider on purpose; this file only loses fast refresh
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
-        !!localStorage.getItem('jwt_token')
+    // An expired token left from an earlier visit is dropped here, so the app starts on the welcome screen
+    const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => !!getValidStoredToken());
+    const [role, setRole] = useState<string | null>(() =>
+        getValidStoredToken() ? localStorage.getItem(ROLE_KEY) : null
     );
-    const [role, setRole] = useState<string | null>(localStorage.getItem('user_role'));
     const [user, setUser] = useState<AuthUser | null>(null);
 
     const refreshUser = useCallback(async () => {
@@ -34,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const res = await axiosClient.get<AuthUser>('/users/me');
             setUser(res.data);
             if (res.data.role) {
-                localStorage.setItem('user_role', res.data.role);
+                localStorage.setItem(ROLE_KEY, res.data.role);
                 setRole(res.data.role);
             }
         } catch {
@@ -42,6 +54,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }, []);
 
+    const logout = useCallback(() => {
+        clearStoredAuth();
+
+        setIsAuthenticated(false);
+        setRole(null);
+        setUser(null);
+    }, []);
+
+    // The user is cleared in logout(), so the effect only loads it after login
     useEffect(() => {
         if (!isAuthenticated) return;
 
@@ -51,21 +72,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loadUser();
     }, [isAuthenticated, refreshUser]);
 
+    // The backend rejected the token (401): log out so the router shows the welcome screen
+    useEffect(() => {
+        window.addEventListener(AUTH_EXPIRED_EVENT, logout);
+        return () => window.removeEventListener(AUTH_EXPIRED_EVENT, logout);
+    }, [logout]);
+
+    // Log out on its own when the token expires while the app is open
+    useEffect(() => {
+        if (!isAuthenticated) return;
+
+        const token = localStorage.getItem(TOKEN_KEY);
+        const expiration = token ? getTokenExpiration(token) : null;
+        if (expiration === null) return;
+
+        const delay = expiration - Date.now();
+        if (delay > MAX_TIMEOUT_MS) return;
+
+        const timer = window.setTimeout(logout, Math.max(delay, 0));
+        return () => window.clearTimeout(timer);
+    }, [isAuthenticated, logout]);
+
     const login = (token: string, userRole: string) => {
-        localStorage.setItem('jwt_token', token);
-        localStorage.setItem('user_role', userRole);
+        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.setItem(ROLE_KEY, userRole);
 
         setIsAuthenticated(true);
         setRole(userRole);
-    };
-
-    const logout = () => {
-        localStorage.removeItem('jwt_token');
-        localStorage.removeItem('user_role');
-
-        setIsAuthenticated(false);
-        setRole(null);
-        setUser(null);
     };
 
     return (

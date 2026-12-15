@@ -10,7 +10,7 @@ export default function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
     const authContext = useContext(AuthContext);
 
     if (!authContext?.isAuthenticated) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/" replace />;
     }
 
     const normalizedRole = authContext.role?.replace(/^ROLE_/, '');
