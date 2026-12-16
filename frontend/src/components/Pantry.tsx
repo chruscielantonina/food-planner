@@ -254,16 +254,16 @@ export default function Pantry() {
             {successMsg && <p className="text-emerald-600 text-sm font-bold">{successMsg}</p>}
 
             {/* Pantry status summary */}
-            <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 sm:text-center">
+                <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 sm:p-3 flex items-center justify-between sm:block">
                     <div className="text-xs text-gray-500">{t('pantry.summaryTotal')}</div>
                     <div className="text-lg font-bold text-gray-800">{totalItems}</div>
                 </div>
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 sm:p-3 flex items-center justify-between sm:block">
                     <div className="text-xs text-gray-500">{t('pantry.summaryExpiringSoon')}</div>
                     <div className="text-lg font-bold text-protein-700">{expiringSoonCount}</div>
                 </div>
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 sm:p-3 flex items-center justify-between sm:block">
                     <div className="text-xs text-gray-500">{t('pantry.summaryExpired')}</div>
                     <div className="text-lg font-bold text-fat-700">{expiredCount}</div>
                 </div>

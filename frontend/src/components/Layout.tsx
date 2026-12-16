@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from './LanguageSwitcher';
 import ThemeToggle from './ThemeToggle';
 import UserMenu from './UserMenu';
+import { CloseIcon, MenuIcon } from './Icons';
 
 // Pages grouped under the "Database" dropdown in the top bar
 const databaseLinks = [
@@ -14,8 +15,14 @@ const databaseLinks = [
 ] as const;
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `transition border-b-2 pb-0.5 ${
+    `whitespace-nowrap transition border-b-2 pb-0.5 ${
         isActive ? 'border-white font-semibold' : 'border-transparent hover:text-emerald-200'
+    }`;
+
+// Links in the menu that replaces the top bar links on phones and tablets
+const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `block rounded-lg px-3 py-2.5 transition ${
+        isActive ? 'bg-emerald-700 font-semibold' : 'hover:bg-emerald-700/60'
     }`;
 
 export default function Layout() {
@@ -28,7 +35,23 @@ export default function Layout() {
     const [databaseOpen, setDatabaseOpen] = useState(false);
     const databaseRef = useRef<HTMLDivElement>(null);
 
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const closeMobileMenu = () => setMobileMenuOpen(false);
+
     const isDatabaseActive = databaseLinks.some((item) => location.pathname.startsWith(item.to));
+
+    // Main links shared by the desktop top bar and the mobile menu
+    const mainLinks = isAdmin
+        ? [
+            { to: '/', label: t('nav.admin'), end: true },
+            { to: '/users', label: t('nav.users'), end: false },
+        ]
+        : [
+            { to: '/', label: t('nav.diary'), end: true },
+            { to: '/calendar', label: t('nav.calendar'), end: false },
+            { to: '/shopping-lists', label: t('nav.shoppingList'), end: false },
+            { to: '/pantry', label: t('nav.pantry'), end: false },
+        ];
 
     // Close the dropdown on a click or tap outside of it and on Escape
     useEffect(() => {
@@ -56,100 +79,138 @@ export default function Layout() {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            <nav className="bg-emerald-600 dark:bg-emerald-900 text-white p-4 shadow-md flex justify-between items-center">
-                <div className="flex items-center gap-6">
-                    <Link to="/" className="text-xl font-bold flex items-center gap-2 hover:text-emerald-100 transition">
-                        FoodPlanner
-                    </Link>
-
-                    {authContext?.isAuthenticated && (
-                        <div className="flex items-center gap-4">
-                            <NavLink to="/" end className={navLinkClass}>
-                                {isAdmin ? t('nav.admin') : t('nav.diary')}
-                            </NavLink>
-                            {isAdmin ? (
-                                <NavLink to="/users" className={navLinkClass}>
-                                    {t('nav.users')}
-                                </NavLink>
-                            ) : (
-                                <>
-                                    <NavLink to="/calendar" className={navLinkClass}>
-                                        {t('nav.calendar')}
-                                    </NavLink>
-                                    <NavLink to="/shopping-lists" className={navLinkClass}>
-                                        {t('nav.shoppingList')}
-                                    </NavLink>
-                                    <NavLink to="/pantry" className={navLinkClass}>
-                                        {t('nav.pantry')}
-                                    </NavLink>
-                                </>
-                            )}
-
-                            <div className="relative" ref={databaseRef}>
-                                <button
-                                    type="button"
-                                    onClick={() => setDatabaseOpen((prev) => !prev)}
-                                    aria-haspopup="menu"
-                                    aria-expanded={databaseOpen}
-                                    className={`flex items-center gap-1 cursor-pointer ${navLinkClass({
-                                        isActive: isDatabaseActive,
-                                    })}`}
-                                >
-                                    {t('nav.database')}
-                                    <span
-                                        className={`text-xs transition-transform ${databaseOpen ? 'rotate-180' : ''}`}
-                                        aria-hidden="true"
-                                    >
-                                        ▾
-                                    </span>
-                                </button>
-
-                                {databaseOpen && (
-                                    <div
-                                        role="menu"
-                                        className="absolute left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50 text-gray-800"
-                                    >
-                                        {databaseLinks.map((item) => (
-                                            <NavLink
-                                                key={item.to}
-                                                to={item.to}
-                                                role="menuitem"
-                                                onClick={() => setDatabaseOpen(false)}
-                                                className={({ isActive }) =>
-                                                    `block px-4 py-2 text-sm transition ${
-                                                        isActive
-                                                            ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                                                            : 'text-gray-700 hover:bg-emerald-50 hover:text-emerald-700'
-                                                    }`
-                                                }
-                                            >
-                                                {t(`nav.${item.key}`)}
-                                            </NavLink>
-                                        ))}
-                                    </div>
+            <nav className="bg-emerald-600 dark:bg-emerald-900 text-white shadow-md relative z-40">
+                <div className="px-4 py-3 lg:p-4 flex justify-between items-center gap-3">
+                    <div className="flex items-center gap-2 lg:gap-6 min-w-0">
+                        {authContext?.isAuthenticated && (
+                            <button
+                                type="button"
+                                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                                aria-label={t('nav.menu')}
+                                aria-expanded={mobileMenuOpen}
+                                className="lg:hidden -ml-1.5 h-9 w-9 shrink-0 flex items-center justify-center rounded-lg hover:bg-emerald-700 transition cursor-pointer"
+                            >
+                                {mobileMenuOpen ? (
+                                    <CloseIcon className="w-6 h-6" />
+                                ) : (
+                                    <MenuIcon className="w-6 h-6" />
                                 )}
+                            </button>
+                        )}
+
+                        <Link
+                            to="/"
+                            onClick={closeMobileMenu}
+                            className="text-lg sm:text-xl font-bold flex items-center gap-2 hover:text-emerald-100 transition"
+                        >
+                            FoodPlanner
+                        </Link>
+
+                        {authContext?.isAuthenticated && (
+                            <div className="hidden lg:flex items-center gap-4">
+                                {mainLinks.map((link) => (
+                                    <NavLink key={link.to} to={link.to} end={link.end} className={navLinkClass}>
+                                        {link.label}
+                                    </NavLink>
+                                ))}
+
+                                <div className="relative" ref={databaseRef}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setDatabaseOpen((prev) => !prev)}
+                                        aria-haspopup="menu"
+                                        aria-expanded={databaseOpen}
+                                        className={`flex items-center gap-1 cursor-pointer ${navLinkClass({
+                                            isActive: isDatabaseActive,
+                                        })}`}
+                                    >
+                                        {t('nav.database')}
+                                        <span
+                                            className={`text-xs transition-transform ${databaseOpen ? 'rotate-180' : ''}`}
+                                            aria-hidden="true"
+                                        >
+                                            ▾
+                                        </span>
+                                    </button>
+
+                                    {databaseOpen && (
+                                        <div
+                                            role="menu"
+                                            className="absolute left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50 text-gray-800"
+                                        >
+                                            {databaseLinks.map((item) => (
+                                                <NavLink
+                                                    key={item.to}
+                                                    to={item.to}
+                                                    role="menuitem"
+                                                    onClick={() => setDatabaseOpen(false)}
+                                                    className={({ isActive }) =>
+                                                        `block px-4 py-2 text-sm transition ${
+                                                            isActive
+                                                                ? 'bg-emerald-50 text-emerald-700 font-semibold'
+                                                                : 'text-gray-700 hover:bg-emerald-50 hover:text-emerald-700'
+                                                        }`
+                                                    }
+                                                >
+                                                    {t(`nav.${item.key}`)}
+                                                </NavLink>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+                        <ThemeToggle />
+                        <LanguageSwitcher />
+                        {authContext?.isAuthenticated ? (
+                            <UserMenu />
+                        ) : (
+                            <Link
+                                to="/login"
+                                className="bg-emerald-700 px-3 sm:px-4 py-2 rounded hover:bg-emerald-800 transition block whitespace-nowrap"
+                            >
+                                {t('nav.login')}
+                            </Link>
+                        )}
+                    </div>
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <ThemeToggle />
-                    <LanguageSwitcher />
-                    {authContext?.isAuthenticated ? (
-                        <UserMenu />
-                    ) : (
-                        <Link
-                            to="/login"
-                            className="bg-emerald-700 px-4 py-2 rounded hover:bg-emerald-800 transition block"
-                        >
-                            {t('nav.login')}
-                        </Link>
-                    )}
-                </div>
+                {/* Menu for phones and tablets: the links do not fit in the top bar there */}
+                {authContext?.isAuthenticated && mobileMenuOpen && (
+                    <div className="lg:hidden border-t border-white/15 px-4 pt-2 pb-4">
+                        {mainLinks.map((link) => (
+                            <NavLink
+                                key={link.to}
+                                to={link.to}
+                                end={link.end}
+                                onClick={closeMobileMenu}
+                                className={mobileLinkClass}
+                            >
+                                {link.label}
+                            </NavLink>
+                        ))}
+
+                        <p className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-white/60">
+                            {t('nav.database')}
+                        </p>
+                        {databaseLinks.map((item) => (
+                            <NavLink
+                                key={item.to}
+                                to={item.to}
+                                onClick={closeMobileMenu}
+                                className={mobileLinkClass}
+                            >
+                                {t(`nav.${item.key}`)}
+                            </NavLink>
+                        ))}
+                    </div>
+                )}
             </nav>
 
-            <main className="p-6">
+            <main className="p-4 sm:p-6">
                 <Outlet />
             </main>
         </div>

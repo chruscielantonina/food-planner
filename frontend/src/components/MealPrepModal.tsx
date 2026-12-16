@@ -359,7 +359,7 @@ export default function MealPrepModal({
                                         {slots.map((slot, idx) => (
                                             <div
                                                 key={idx}
-                                                className="grid grid-cols-[1fr_1fr_72px_auto] gap-2 items-center"
+                                                className="grid grid-cols-[1fr_72px_auto] sm:grid-cols-[1fr_1fr_72px_auto] gap-2 items-center pb-2 sm:pb-0 border-b border-gray-100 sm:border-0 last:border-0 last:pb-0"
                                             >
                                                 <input
                                                     type="date"
@@ -369,7 +369,7 @@ export default function MealPrepModal({
                                                             scheduledDate: e.target.value,
                                                         })
                                                     }
-                                                    className="border border-gray-300 p-1.5 rounded text-xs"
+                                                    className="col-span-3 sm:col-span-1 border border-gray-300 p-1.5 rounded text-xs"
                                                     required
                                                 />
                                                 <select

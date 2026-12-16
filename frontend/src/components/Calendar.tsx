@@ -75,7 +75,10 @@ export default function Calendar() {
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
     const isEn = i18n.language.startsWith('en');
 
-    const [viewMode, setViewMode] = useState<ViewMode>('week');
+    // Phones open the day view: seven day columns do not fit on a narrow screen
+    const [viewMode, setViewMode] = useState<ViewMode>(() =>
+        window.matchMedia('(max-width: 639px)').matches ? 'day' : 'week'
+    );
     const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
 
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);

@@ -157,3 +157,15 @@
         :where(.dark) .group:hover .group-hover\:text-red-700 { color: oklch(80.8% 0.114 19.571); }
     }
 }
+
+/*
+ * Phones: iOS Safari zooms the page in when a field with text smaller than 16px gets focus,
+ * so form fields use 16px text on small touch screens.
+ */
+@media (max-width: 639px) and (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+}

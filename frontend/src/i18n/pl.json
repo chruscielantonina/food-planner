@@ -15,7 +15,8 @@
     "shoppingList": "Lista zakupów",
     "database": "Baza",
     "themeDark": "Włącz ciemny motyw",
-    "themeLight": "Włącz jasny motyw"
+    "themeLight": "Włącz jasny motyw",
+    "menu": "Menu"
   },
   "admin": {
     "title": "Panel administratora",

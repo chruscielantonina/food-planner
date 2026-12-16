@@ -15,7 +15,8 @@
     "shoppingList": "Shopping list",
     "database": "Database",
     "themeDark": "Switch to dark theme",
-    "themeLight": "Switch to light theme"
+    "themeLight": "Switch to light theme",
+    "menu": "Menu"
   },
   "admin": {
     "title": "Admin panel",

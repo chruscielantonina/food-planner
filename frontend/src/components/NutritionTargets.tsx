@@ -340,43 +340,43 @@ export default function NutritionTargets() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3 text-center">
-                            <div className="bg-white rounded-xl p-4 border border-emerald-100">
-                                <span className="block text-xs text-gray-500 font-semibold">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 sm:text-center">
+                            <div className="bg-white rounded-xl px-4 py-2.5 sm:p-4 border border-emerald-100 flex items-baseline gap-3 sm:block">
+                                <span className="block flex-1 text-xs text-gray-500 font-semibold">
                                     {t('targets.protein')}
                                 </span>
-                                <span className="block text-xl font-bold text-gray-800 mt-1">
+                                <span className="block text-xl font-bold text-gray-800 whitespace-nowrap sm:mt-1">
                                     {Math.round(targets.targetProteinG)} g
                                 </span>
-                                <span className="block text-xs text-protein-700 font-medium mt-0.5">
+                                <span className="block w-24 sm:w-auto text-right sm:text-center text-xs text-protein-700 font-medium sm:mt-0.5">
                                     {t('targets.energyPercent', {
                                         percent: calcMacroPercent(targets.targetProteinG, 4, targets.targetCalories),
                                     })}
                                 </span>
                             </div>
 
-                            <div className="bg-white rounded-xl p-4 border border-emerald-100">
-                                <span className="block text-xs text-gray-500 font-semibold">
+                            <div className="bg-white rounded-xl px-4 py-2.5 sm:p-4 border border-emerald-100 flex items-baseline gap-3 sm:block">
+                                <span className="block flex-1 text-xs text-gray-500 font-semibold">
                                     {t('targets.fat')}
                                 </span>
-                                <span className="block text-xl font-bold text-gray-800 mt-1">
+                                <span className="block text-xl font-bold text-gray-800 whitespace-nowrap sm:mt-1">
                                     {Math.round(targets.targetFatsG)} g
                                 </span>
-                                <span className="block text-xs text-fat-700 font-medium mt-0.5">
+                                <span className="block w-24 sm:w-auto text-right sm:text-center text-xs text-fat-700 font-medium sm:mt-0.5">
                                     {t('targets.energyPercent', {
                                         percent: calcMacroPercent(targets.targetFatsG, 9, targets.targetCalories),
                                     })}
                                 </span>
                             </div>
 
-                            <div className="bg-white rounded-xl p-4 border border-emerald-100">
-                                <span className="block text-xs text-gray-500 font-semibold">
+                            <div className="bg-white rounded-xl px-4 py-2.5 sm:p-4 border border-emerald-100 flex items-baseline gap-3 sm:block">
+                                <span className="block flex-1 text-xs text-gray-500 font-semibold">
                                     {t('targets.carbohydrates')}
                                 </span>
-                                <span className="block text-xl font-bold text-gray-800 mt-1">
+                                <span className="block text-xl font-bold text-gray-800 whitespace-nowrap sm:mt-1">
                                     {Math.round(targets.targetCarbsG)} g
                                 </span>
-                                <span className="block text-xs text-carbs-700 font-medium mt-0.5">
+                                <span className="block w-24 sm:w-auto text-right sm:text-center text-xs text-carbs-700 font-medium sm:mt-0.5">
                                     {t('targets.energyPercent', {
                                         percent: calcMacroPercent(targets.targetCarbsG, 4, targets.targetCalories),
                                     })}

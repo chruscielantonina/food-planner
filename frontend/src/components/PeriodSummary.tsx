@@ -407,12 +407,12 @@ export default function PeriodSummary() {
                                     <table className="w-full text-sm">
                                         <thead>
                                         <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
-                                            <th className="py-2 pr-3 font-semibold">{t('summary.day')}</th>
-                                            <th className="py-2 px-3 font-semibold text-right">kcal</th>
-                                            <th className="py-2 px-3 font-semibold text-right">{t('macros.proteinShort')}</th>
-                                            <th className="py-2 px-3 font-semibold text-right">{t('macros.fatShort')}</th>
-                                            <th className="py-2 px-3 font-semibold text-right">{t('macros.carbsShort')}</th>
-                                            <th className="py-2 pl-3 font-semibold text-right">{t('summary.entries')}</th>
+                                            <th className="py-2 pr-2 sm:pr-3 font-semibold">{t('summary.day')}</th>
+                                            <th className="py-2 px-2 sm:px-3 font-semibold text-right">kcal</th>
+                                            <th className="py-2 px-2 sm:px-3 font-semibold text-right">{t('macros.proteinShort')}</th>
+                                            <th className="py-2 px-2 sm:px-3 font-semibold text-right">{t('macros.fatShort')}</th>
+                                            <th className="py-2 px-2 sm:px-3 font-semibold text-right">{t('macros.carbsShort')}</th>
+                                            <th className="py-2 pl-2 sm:pl-3 font-semibold text-right">{t('summary.entries')}</th>
                                         </tr>
                                         </thead>
                                         <tbody>
@@ -427,18 +427,18 @@ export default function PeriodSummary() {
                                                         count === 0 ? 'text-gray-400' : 'text-gray-700'
                                                     }`}
                                                 >
-                                                    <td className="py-2 pr-3 whitespace-nowrap">{formatDay(day.date)}</td>
+                                                    <td className="py-2 pr-2 sm:pr-3 whitespace-nowrap">{formatDay(day.date)}</td>
                                                     <td
-                                                        className={`py-2 px-3 text-right font-semibold ${
+                                                        className={`py-2 px-2 sm:px-3 text-right font-semibold ${
                                                             over ? 'text-red-600' : ''
                                                         }`}
                                                     >
                                                         {Math.round(macros.calories)}
                                                     </td>
-                                                    <td className="py-2 px-3 text-right">{formatNumber(macros.protein)}</td>
-                                                    <td className="py-2 px-3 text-right">{formatNumber(macros.fats)}</td>
-                                                    <td className="py-2 px-3 text-right">{formatNumber(macros.carbs)}</td>
-                                                    <td className="py-2 pl-3 text-right">{count}</td>
+                                                    <td className="py-2 px-2 sm:px-3 text-right">{formatNumber(macros.protein)}</td>
+                                                    <td className="py-2 px-2 sm:px-3 text-right">{formatNumber(macros.fats)}</td>
+                                                    <td className="py-2 px-2 sm:px-3 text-right">{formatNumber(macros.carbs)}</td>
+                                                    <td className="py-2 pl-2 sm:pl-3 text-right">{count}</td>
                                                 </tr>
                                             );
                                         })}
