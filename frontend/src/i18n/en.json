@@ -726,7 +726,6 @@
   },
   "shoppingList": {
     "title": "Shopping lists",
-    "subtitle": "Generate a list from your meal plan for selected days, or create an empty one and fill it in yourself. You can keep several lists at once.",
     "generate": "Generate from plan",
     "newEmpty": "New empty list",
     "savedLists": "Saved lists",
@@ -771,7 +770,6 @@
       "generateTitle": "Generate shopping list",
       "manualTitle": "New shopping list",
       "generateHint": "Ingredients of meals planned in the calendar are scaled to the planned servings and summed. Batch-cooked meals are counted once, on the cooking day.",
-      "manualHint": "An empty list where you add products yourself (from the ingredient database or non-diet products).",
       "rangeLabel": "Plan date range",
       "useDates": "Set a shopping date (date range)",
       "useDatesHint": "By default the list has no date. Tick this to assign it to specific days.",

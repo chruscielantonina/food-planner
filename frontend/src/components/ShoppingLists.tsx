@@ -745,7 +745,6 @@ export default function ShoppingLists() {
                         </button>
                     </div>
                 </div>
-                <p className="text-sm text-gray-500">{t('shoppingList.subtitle')}</p>
                 {error && <p className="text-red-500 text-sm">{error}</p>}
                 {successMsg && <p className="text-emerald-600 text-sm font-bold">{successMsg}</p>}
             </div>

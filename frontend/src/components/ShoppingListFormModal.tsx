@@ -227,11 +227,9 @@ export default function ShoppingListFormModal({
                 >
                     {error && <p className="text-red-500 text-sm">{error}</p>}
 
-                    <p className="text-xs text-gray-500">
-                        {mode === 'generate'
-                            ? t('shoppingList.form.generateHint')
-                            : t('shoppingList.form.manualHint')}
-                    </p>
+                    {mode === 'generate' && (
+                        <p className="text-xs text-gray-500">{t('shoppingList.form.generateHint')}</p>
+                    )}
 
                     {mode === 'manual' && (
                         <label className="flex items-start gap-2.5 p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer">

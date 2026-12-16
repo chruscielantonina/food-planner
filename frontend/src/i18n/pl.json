@@ -726,7 +726,6 @@
   },
   "shoppingList": {
     "title": "Listy zakupów",
-    "subtitle": "Wygeneruj listę z planu posiłków na wybrane dni albo utwórz pustą i uzupełnij ją sam. Możesz mieć kilka list naraz.",
     "generate": "Generuj z planu",
     "newEmpty": "Nowa pusta lista",
     "savedLists": "Zapisane listy",
@@ -771,7 +770,6 @@
       "generateTitle": "Generuj listę zakupów",
       "manualTitle": "Nowa lista zakupów",
       "generateHint": "Składniki z posiłków zaplanowanych w kalendarzu zostaną przeliczone na zaplanowane porcje i zsumowane. Posiłki gotowane na kilka dni liczą się raz, w dniu gotowania.",
-      "manualHint": "Pusta lista, do której sam dopiszesz produkty (z bazy składników albo spoza diety).",
       "rangeLabel": "Zakres dat z planu",
       "useDates": "Ustal termin zakupów (zakres dat)",
       "useDatesHint": "Domyślnie lista jest bez terminu. Zaznacz, jeśli chcesz przypisać ją do konkretnych dni.",
