@@ -143,8 +143,7 @@
     "eatenToday": "Eaten today:",
     "completeProfile": "Complete profile",
     "loadError": "Could not load diary entries.",
-    "saveError": "Could not save the diary change.",
-    "backToPlanned": "Move back to calendar"
+    "saveError": "Could not save the diary change."
   },
   "gender": {
     "FEMALE": "Female",

@@ -143,8 +143,7 @@
     "eatenToday": "Zjedzono dziś:",
     "completeProfile": "Uzupełnij profil",
     "loadError": "Nie udało się pobrać wpisów dziennika.",
-    "saveError": "Nie udało się zapisać zmiany w dzienniku.",
-    "backToPlanned": "Cofnij do kalendarza"
+    "saveError": "Nie udało się zapisać zmiany w dzienniku."
   },
   "gender": {
     "FEMALE": "Kobieta",

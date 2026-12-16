@@ -407,9 +407,6 @@ export default function Diary() {
     const handleDelete = (entryId: string) =>
         runAction(() => axiosClient.delete(`/schedule/${entryId}`));
 
-    const handleSetEaten = (entryId: string, eaten: boolean) =>
-        runAction(() => axiosClient.patch(`/schedule/${entryId}`, { isEaten: eaten }));
-
     const handleDateInputChange = (value: string) => {
         if (!value) return;
         const [year, month, day] = value.split('-').map(Number);
@@ -619,15 +616,6 @@ export default function Diary() {
                                                             d="M16.862 4.487a2.1 2.1 0 1 1 2.97 2.97L8.25 19.04 4 20l.96-4.25L16.862 4.487Z"
                                                         />
                                                     </svg>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleSetEaten(entry.id, false)}
-                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition cursor-pointer text-sm leading-none"
-                                                    title={t('diary.backToPlanned')}
-                                                    aria-label={t('diary.backToPlanned')}
-                                                >
-                                                    ↺
                                                 </button>
                                                 <button
                                                     type="button"
