@@ -10,6 +10,7 @@ import {
     type ShoppingListItemResponse,
     type ShoppingListItemUpdateRequest,
 } from '../types/shoppingList';
+import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
 interface ShoppingListItemModalProps {
     listId: string;
@@ -71,14 +72,7 @@ export default function ShoppingListItemModal({
     const filteredIngredients = useMemo(() => {
         const query = ingredientSearch.trim().toLowerCase();
         return [...ingredients]
-            .filter((ing) => {
-                if (!query) return true;
-                return (
-                    ing.name.toLowerCase().includes(query) ||
-                    (ing.nameEn?.toLowerCase().includes(query) ?? false) ||
-                    (ing.brand?.toLowerCase().includes(query) ?? false)
-                );
-            })
+            .filter((ing) => matchesIngredientQuery(ing, query))
             .sort((a, b) => {
                 if (a.verified !== b.verified) {
                     return Number(b.verified) - Number(a.verified);

@@ -18,6 +18,7 @@ import {
     type AmountSelection,
     type AmountUnit,
 } from '../utils/amountUnits';
+import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
 interface MealFormModalProps {
     meal?: Meal;
@@ -127,14 +128,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         const query = ingredientSearch.trim().toLowerCase();
         return availableIngredients
             .filter((ing) => !selectedIds.has(ing.id))
-            .filter((ing) => {
-                if (!query) return true;
-                return (
-                    ing.name.toLowerCase().includes(query) ||
-                    (ing.nameEn?.toLowerCase().includes(query) ?? false) ||
-                    (ing.brand?.toLowerCase().includes(query) ?? false)
-                );
-            })
+            .filter((ing) => matchesIngredientQuery(ing, query))
             .sort((a, b) => {
                 if (a.verified !== b.verified) return Number(b.verified) - Number(a.verified);
                 return getIngredientName(a).localeCompare(getIngredientName(b));

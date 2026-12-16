@@ -36,6 +36,7 @@ import {
     type AmountUnitOption,
 } from '../utils/amountUnits';
 import { DiceIcon, PotIcon } from './Icons';
+import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
 
@@ -302,15 +303,7 @@ export default function ScheduleSlotModal({
     }, [meals, search, isEn]);
 
     const filteredIngredients = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        return ingredients.filter((ing) => {
-            if (!q) return true;
-            return (
-                ing.name.toLowerCase().includes(q) ||
-                (ing.nameEn?.toLowerCase().includes(q) ?? false) ||
-                (ing.brand?.toLowerCase().includes(q) ?? false)
-            );
-        });
+        return ingredients.filter((ing) => matchesIngredientQuery(ing, search));
     }, [ingredients, search]);
 
     const excludedTagIds = useMemo(

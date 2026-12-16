@@ -60,6 +60,13 @@ public interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
      */
     Optional<Ingredient> findByIdAndUser(UUID id, User user);
 
+    /**
+     * Gets visible ingredients whose Polish name, English name, brand or barcode contains the query
+     * (names and brand ignore case). Verified ingredients come first.
+     *
+     * @param query the text or barcode fragment to search for
+     * @return a list of matching, visible ingredients
+     */
     @Query("""
         SELECT i FROM Ingredient i
         WHERE i.hidden = false
@@ -67,6 +74,7 @@ public interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
               LOWER(i.name) LIKE LOWER(CONCAT('%', :query, '%'))
               OR (i.nameEn IS NOT NULL AND LOWER(i.nameEn) LIKE LOWER(CONCAT('%', :query, '%')))
               OR (i.brand IS NOT NULL AND LOWER(i.brand) LIKE LOWER(CONCAT('%', :query, '%')))
+              OR (i.barcode IS NOT NULL AND i.barcode LIKE CONCAT('%', :query, '%'))
           )
         ORDER BY i.verified DESC
         """)

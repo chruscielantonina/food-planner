@@ -25,6 +25,7 @@ import {
     round2,
     type AmountSelection,
 } from '../utils/amountUnits';
+import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
 interface AddEntryModalProps {
     mealType: MealType;
@@ -37,6 +38,7 @@ interface AddEntryModalProps {
 type ModalIngredient = CatalogIngredient & {
     verified?: boolean;
     brand?: string | null;
+    barcode?: string | null;
     nameEn?: string | null;
     packageWeightG?: number | null;
     servingWeightG?: number | null;
@@ -140,6 +142,7 @@ function normalizeIngredient(raw: Record<string, unknown>): ModalIngredient {
         name: String(raw.name ?? ''),
         nameEn: raw.nameEn ? String(raw.nameEn) : null,
         brand: raw.brand ? String(raw.brand) : null,
+        barcode: raw.barcode ? String(raw.barcode) : null,
         calories: Number(raw.calories100g ?? raw.calories ?? raw.caloriesPer100g ?? raw.kcal ?? 0),
         protein: Number(raw.protein100g ?? raw.protein ?? raw.proteinPer100g ?? 0),
         fat: Number(raw.fats100g ?? raw.fat ?? raw.fatPer100g ?? 0),
@@ -281,14 +284,7 @@ export default function AddEntryModal({
     });
 
     const filteredIngredients = ingredients
-        .filter((i) => {
-            const query = search.toLowerCase();
-            return (
-                i.name.toLowerCase().includes(query) ||
-                (i.nameEn?.toLowerCase().includes(query) ?? false) ||
-                (i.brand?.toLowerCase().includes(query) ?? false)
-            );
-        })
+        .filter((i) => matchesIngredientQuery(i, search))
         .sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)));
 
     const activeItem = activeTab === 'MEAL' ? selectedMeal : selectedIngredient;
