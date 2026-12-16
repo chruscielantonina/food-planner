@@ -6,6 +6,7 @@
  * so the palette is changed here instead of in every component:
  * - emerald is redefined as a muted sage green,
  * - gray is redefined with the warm stone tones.
+ * Macronutrients have their own colors (mustard protein, terracotta fat, steel blue carbs).
  * The dark theme below builds on these values.
  */
 @theme {
@@ -32,6 +33,14 @@
     --color-gray-800: oklch(26.8% 0.007 34.298);
     --color-gray-900: oklch(21.6% 0.006 56.043);
     --color-gray-950: oklch(14.7% 0.004 49.25);
+
+    /* Macronutrient colors: 500 for progress bars, 700 for text */
+    --color-protein-500: oklch(74% 0.12 85);
+    --color-protein-700: oklch(55% 0.1 80);
+    --color-fat-500: oklch(60% 0.11 35);
+    --color-fat-700: oklch(50% 0.11 35);
+    --color-carbs-500: oklch(58% 0.07 245);
+    --color-carbs-700: oklch(48% 0.07 245);
 }
 
 /*
@@ -121,6 +130,10 @@
     :where(.dark) .text-blue-700 { color: oklch(80.9% 0.105 251.813); }
     :where(.dark) .text-rose-600 { color: oklch(71.2% 0.194 13.428); }
     :where(.dark) .text-indigo-600 { color: oklch(67.3% 0.182 276.935); }
+
+    :where(.dark) .text-protein-700 { color: oklch(84% 0.11 88); }
+    :where(.dark) .text-fat-700 { color: oklch(76% 0.09 35); }
+    :where(.dark) .text-carbs-700 { color: oklch(76% 0.06 245); }
 
     /* Light text on the green top bar keeps its light sage shades */
     :where(.dark) .text-emerald-100 { color: oklch(95.0% 0.026 150); }

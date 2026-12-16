@@ -348,7 +348,7 @@ export default function NutritionTargets() {
                                 <span className="block text-xl font-bold text-gray-800 mt-1">
                                     {Math.round(targets.targetProteinG)} g
                                 </span>
-                                <span className="block text-xs text-blue-600 font-medium mt-0.5">
+                                <span className="block text-xs text-protein-700 font-medium mt-0.5">
                                     {t('targets.energyPercent', {
                                         percent: calcMacroPercent(targets.targetProteinG, 4, targets.targetCalories),
                                     })}
@@ -362,7 +362,7 @@ export default function NutritionTargets() {
                                 <span className="block text-xl font-bold text-gray-800 mt-1">
                                     {Math.round(targets.targetFatsG)} g
                                 </span>
-                                <span className="block text-xs text-amber-600 font-medium mt-0.5">
+                                <span className="block text-xs text-fat-700 font-medium mt-0.5">
                                     {t('targets.energyPercent', {
                                         percent: calcMacroPercent(targets.targetFatsG, 9, targets.targetCalories),
                                     })}
@@ -376,7 +376,7 @@ export default function NutritionTargets() {
                                 <span className="block text-xl font-bold text-gray-800 mt-1">
                                     {Math.round(targets.targetCarbsG)} g
                                 </span>
-                                <span className="block text-xs text-emerald-600 font-medium mt-0.5">
+                                <span className="block text-xs text-carbs-700 font-medium mt-0.5">
                                     {t('targets.energyPercent', {
                                         percent: calcMacroPercent(targets.targetCarbsG, 4, targets.targetCalories),
                                     })}

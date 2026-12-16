@@ -677,21 +677,21 @@ export default function Diary() {
                                     value={totals.protein}
                                     target={profile.targetProteinG}
                                     unit="g"
-                                    barClassName="bg-blue-500"
+                                    barClassName="bg-protein-500"
                                 />
                                 <NutritionProgressBar
                                     label={t('diary.fat')}
                                     value={totals.fat}
                                     target={profile.targetFatsG}
                                     unit="g"
-                                    barClassName="bg-amber-500"
+                                    barClassName="bg-fat-500"
                                 />
                                 <NutritionProgressBar
                                     label={t('diary.carbs')}
                                     value={totals.carbs}
                                     target={profile.targetCarbsG}
                                     unit="g"
-                                    barClassName="bg-violet-500"
+                                    barClassName="bg-carbs-500"
                                 />
                             </div>
                         ) : (

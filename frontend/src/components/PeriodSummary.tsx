@@ -330,21 +330,21 @@ export default function PeriodSummary() {
                                                 value={average.protein}
                                                 target={data.dailyTargets.protein}
                                                 unit="g"
-                                                barClassName="bg-blue-500"
+                                                barClassName="bg-protein-500"
                                             />
                                             <NutritionProgressBar
                                                 label={t('diary.fat')}
                                                 value={average.fats}
                                                 target={data.dailyTargets.fats}
                                                 unit="g"
-                                                barClassName="bg-amber-500"
+                                                barClassName="bg-fat-500"
                                             />
                                             <NutritionProgressBar
                                                 label={t('diary.carbs')}
                                                 value={average.carbs}
                                                 target={data.dailyTargets.carbs}
                                                 unit="g"
-                                                barClassName="bg-violet-500"
+                                                barClassName="bg-carbs-500"
                                             />
                                         </div>
                                     </>
