@@ -45,11 +45,6 @@ export default function BilingualNameFields({
                             maxLength={maxLength}
                             className={inputClassName}
                         />
-                        {!primary && (
-                            <span className="text-xs text-gray-400">
-                                {t(isEn ? 'nameFields.plHint' : 'nameFields.enHint')}
-                            </span>
-                        )}
                     </div>
                 );
             })}

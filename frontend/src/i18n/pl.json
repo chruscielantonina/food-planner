@@ -432,7 +432,6 @@
     "barcodeLabel": "Kod kreskowy",
     "noDetails": "Brak dodatkowych szczegółów.",
     "weightsSection": "Miary i opakowanie (opcjonalne)",
-    "weightsHint": "Ułatwiają dodawanie składnika w sztukach, porcjach lub opakowaniach.",
     "packageWeight": "Opakowanie ma",
     "servingWeight": "Porcja ma",
     "pieceWeight": "Sztuka ma",
@@ -881,8 +880,6 @@
   "nameFields": {
     "pl": "Nazwa po polsku",
     "en": "Nazwa po angielsku",
-    "optional": "(opcjonalnie)",
-    "enHint": "Bez nazwy angielskiej w wersji EN pokaże się nazwa polska.",
-    "plHint": "Bez nazwy polskiej w wersji PL pokaże się nazwa angielska."
+    "optional": "(opcjonalnie)"
   }
 }

@@ -304,12 +304,9 @@ export default function IngredientFormModal({
                     </div>
 
                     <div className="border-t border-gray-100 pt-3">
-                        <span className="block text-xs font-bold text-gray-600 mb-1">
+                        <span className="block text-xs font-bold text-gray-600 mb-2.5">
                             {t('ingredients.weightsSection')}
                         </span>
-                        <p className="text-xs text-gray-400 mb-2.5">
-                            {t('ingredients.weightsHint')}
-                        </p>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <label className="block">
                                 <span className="block text-xs text-gray-500 mb-1">

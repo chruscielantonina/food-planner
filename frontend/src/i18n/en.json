@@ -432,7 +432,6 @@
     "barcodeLabel": "Barcode",
     "noDetails": "No additional details.",
     "weightsSection": "Weights & portions (optional)",
-    "weightsHint": "Makes it easier to log by package, serving, or piece.",
     "packageWeight": "Package has",
     "servingWeight": "Serving has",
     "pieceWeight": "Piece has",
@@ -881,8 +880,6 @@
   "nameFields": {
     "pl": "Polish name",
     "en": "English name",
-    "optional": "(optional)",
-    "enHint": "Without an English name, the Polish name is shown in the English version.",
-    "plHint": "Without a Polish name, the English name is shown in the Polish version."
+    "optional": "(optional)"
   }
 }
