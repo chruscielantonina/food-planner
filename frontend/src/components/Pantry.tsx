@@ -168,9 +168,9 @@ export default function Pantry() {
 
         const badgeClass =
             category === 'expired'
-                ? 'bg-red-100 text-red-700 border border-red-200 font-semibold'
+                ? 'bg-fat-500/15 text-fat-700 border border-fat-500/30 font-semibold'
                 : category === 'expiring_soon'
-                    ? 'bg-amber-100 text-amber-800 border border-amber-200 font-semibold'
+                    ? 'bg-protein-500/15 text-protein-700 border border-protein-500/30 font-semibold'
                     : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
 
         return (
@@ -243,9 +243,8 @@ export default function Pantry() {
             {/* Reminder that the stock may change outside the app (shared household) */}
             <div
                 role="note"
-                className="flex items-start gap-2 bg-sky-50 border border-sky-200 text-sky-800 rounded-lg px-3 py-2 text-sm"
+                className="bg-gray-50 border border-gray-200 text-gray-600 rounded-lg px-3 py-2 text-sm"
             >
-                <span aria-hidden="true" className="font-bold">ℹ</span>
                 <p>
                     <span className="font-semibold">{t('pantry.verifyNoticeTitle')}</span>{' '}
                     {t('pantry.verifyNotice')}
@@ -261,13 +260,13 @@ export default function Pantry() {
                     <div className="text-xs text-gray-500">{t('pantry.summaryTotal')}</div>
                     <div className="text-lg font-bold text-gray-800">{totalItems}</div>
                 </div>
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <div className="text-xs text-amber-700">{t('pantry.summaryExpiringSoon')}</div>
-                    <div className="text-lg font-bold text-amber-800">{expiringSoonCount}</div>
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                    <div className="text-xs text-gray-500">{t('pantry.summaryExpiringSoon')}</div>
+                    <div className="text-lg font-bold text-protein-700">{expiringSoonCount}</div>
                 </div>
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                    <div className="text-xs text-red-600">{t('pantry.summaryExpired')}</div>
-                    <div className="text-lg font-bold text-red-700">{expiredCount}</div>
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                    <div className="text-xs text-gray-500">{t('pantry.summaryExpired')}</div>
+                    <div className="text-lg font-bold text-fat-700">{expiredCount}</div>
                 </div>
             </div>
 
@@ -312,9 +311,9 @@ export default function Pantry() {
                         const isCustom = isCustomPantryItem(item);
                         const rowHighlight =
                             category === 'expired'
-                                ? 'bg-red-50/40'
+                                ? 'bg-fat-500/5'
                                 : category === 'expiring_soon'
-                                    ? 'bg-amber-50/40'
+                                    ? 'bg-protein-500/5'
                                     : '';
 
                         return (
