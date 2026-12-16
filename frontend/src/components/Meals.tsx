@@ -9,7 +9,7 @@ import MealFormModal from './MealFormModal';
 import MealVitamins from './MealVitamins';
 import { localizedName } from '../utils/localizedName';
 
-type ScopeFilter = 'all' | 'favorites' | 'mine' | 'public';
+type ScopeFilter = 'all' | 'favorites' | 'mine' | 'public' | 'fromUsers';
 
 function formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) return '0';
@@ -127,6 +127,8 @@ export default function Meals() {
                 if (scope === 'favorites') return meal.isFavorite;
                 if (scope === 'mine') return meal.userId === currentUserId;
                 if (scope === 'public') return meal.isPublic;
+                // Admin view: meals shared by users, i.e. the ones that need moderation
+                if (scope === 'fromUsers') return meal.isPublic && meal.userId !== currentUserId;
                 return true;
             })
             .sort((a, b) =>
@@ -241,7 +243,7 @@ export default function Meals() {
     };
 
     const scopeTabs: ScopeFilter[] = isAdmin
-        ? ['all', 'mine', 'public']
+        ? ['all', 'mine', 'fromUsers']
         : ['all', 'favorites', 'mine', 'public'];
 
     const selectedStats = selectedMeal ? calcMealMacros(selectedMeal) : null;

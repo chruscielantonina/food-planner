@@ -8,6 +8,7 @@ import {
     saveTheme,
     type Theme,
 } from '../utils/theme';
+import { MoonIcon, SunIcon } from './Icons';
 
 export default function ThemeToggle() {
     const { t } = useTranslation();
@@ -41,9 +42,9 @@ export default function ThemeToggle() {
             onClick={handleToggle}
             aria-label={label}
             title={label}
-            className="px-2 py-1 rounded text-sm bg-emerald-700 hover:bg-emerald-800 transition cursor-pointer"
+            className="h-7 w-8 flex items-center justify-center rounded bg-emerald-700 hover:bg-emerald-800 transition cursor-pointer"
         >
-            <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
+            {theme === 'dark' ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
         </button>
     );
 }

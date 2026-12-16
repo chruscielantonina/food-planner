@@ -503,7 +503,8 @@
       "all": "Wszystkie",
       "favorites": "Ulubione",
       "mine": "Moje",
-      "public": "Publiczne"
+      "public": "Publiczne",
+      "fromUsers": "Od użytkowników"
     },
     "addFavorite": "Dodaj do ulubionych",
     "removeFavorite": "Usuń z ulubionych",
