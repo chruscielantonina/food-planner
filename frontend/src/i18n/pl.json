@@ -437,17 +437,7 @@
     "pieceWeight": "Sztuka ma",
     "errorPositiveWeight": "Wagi miar muszą być większe od zera.",
     "unitPackage": "opak.",
-    "unitPiece": "szt.",
-    "view": {
-      "all": "Wszystkie",
-      "unverified": "Niezweryfikowane",
-      "hidden": "Usunięte"
-    },
-    "emptyUnverified": "Wszystkie składniki są zweryfikowane.",
-    "emptyHidden": "Brak usuniętych składników.",
-    "restore": "Przywróć",
-    "restored": "Składnik został przywrócony.",
-    "restoreError": "Nie udało się przywrócić składnika."
+    "unitPiece": "szt."
   },
   "meals": {
     "title": "Baza posiłków",
@@ -503,8 +493,7 @@
       "all": "Wszystkie",
       "favorites": "Ulubione",
       "mine": "Moje",
-      "public": "Publiczne",
-      "fromUsers": "Od użytkowników"
+      "public": "Publiczne"
     },
     "addFavorite": "Dodaj do ulubionych",
     "removeFavorite": "Usuń z ulubionych",
@@ -556,7 +545,6 @@
     "productLabel": "Produkt",
     "customNameLabel": "Nazwa produktu",
     "customNamePlaceholder": "np. Mleko owsiane",
-    "customBadge": "Własny",
     "amountLabel": "Ilość",
     "unitLabel": "Jednostka",
     "expirationDateLabel": "Data ważności (opcjonalna)",
@@ -772,7 +760,6 @@
     "emptyList": "Lista jest pusta. Dodaj pierwszą pozycję.",
     "allBought": "Wszystko kupione! 🎉",
     "markBought": "Oznacz jako kupione",
-    "customBadge": "spoza bazy",
     "inPantryEnough": "Masz w spiżarni: {{amount}} (wystarczy)",
     "inPantryPartial": "W spiżarni: {{amount}} (za mało)",
     "pantryAlreadyDeducted": "Uwzględniono już zapas ze spiżarni: {{amount}}",

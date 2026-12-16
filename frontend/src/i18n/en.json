@@ -437,17 +437,7 @@
     "pieceWeight": "Piece has",
     "errorPositiveWeight": "Unit weights must be greater than zero.",
     "unitPackage": "pkg",
-    "unitPiece": "pc",
-    "view": {
-      "all": "All",
-      "unverified": "Unverified",
-      "hidden": "Deleted"
-    },
-    "emptyUnverified": "All ingredients are verified.",
-    "emptyHidden": "No deleted ingredients.",
-    "restore": "Restore",
-    "restored": "The ingredient has been restored.",
-    "restoreError": "Could not restore the ingredient."
+    "unitPiece": "pc"
   },
   "meals": {
     "title": "Meals database",
@@ -503,8 +493,7 @@
       "all": "All",
       "favorites": "Favorites",
       "mine": "Mine",
-      "public": "Public",
-      "fromUsers": "From users"
+      "public": "Public"
     },
     "addFavorite": "Add to favorites",
     "removeFavorite": "Remove from favorites",
@@ -556,7 +545,6 @@
     "productLabel": "Product",
     "customNameLabel": "Product name",
     "customNamePlaceholder": "e.g. Oat milk",
-    "customBadge": "Custom",
     "amountLabel": "Amount",
     "unitLabel": "Unit",
     "expirationDateLabel": "Expiration date (optional)",
@@ -772,7 +760,6 @@
     "emptyList": "The list is empty. Add the first item.",
     "allBought": "Everything bought! 🎉",
     "markBought": "Mark as bought",
-    "customBadge": "non-catalog",
     "inPantryEnough": "In pantry: {{amount}} (enough)",
     "inPantryPartial": "In pantry: {{amount}} (not enough)",
     "pantryAlreadyDeducted": "Pantry stock already subtracted: {{amount}}",

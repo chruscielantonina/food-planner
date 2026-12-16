@@ -315,7 +315,6 @@ export default function ShoppingLists() {
 
     const renderItemRow = (item: ShoppingListItemResponse) => {
         const bought = isShoppingItemBought(item);
-        const isCustom = isCustomShoppingItem(item);
         const freePantry = getFreePantryAmount(item);
         const deducted = item.pantryDeductedAmount ?? 0;
         const fullyCovered = !bought && freePantry >= item.amount;
@@ -353,11 +352,6 @@ export default function ShoppingLists() {
                             >
                                 {formatAmount(item.amount)} {item.unit}
                             </span>
-                            {isCustom && (
-                                <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">
-                                    {t('shoppingList.customBadge')}
-                                </span>
-                            )}
                         </div>
                         {(fullyCovered || partlyCovered) && (
                             <span

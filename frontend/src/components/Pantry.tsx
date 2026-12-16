@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { localizedName } from '../utils/localizedName';
 import {
-    isCustomPantryItem,
     type PantryItemResponse,
     type PantryResponse,
 } from '../types/pantry';
@@ -308,7 +307,6 @@ export default function Pantry() {
                 ) : (
                     visibleItems.map((item) => {
                         const category = getExpirationCategory(item);
-                        const isCustom = isCustomPantryItem(item);
                         const rowHighlight =
                             category === 'expired'
                                 ? 'bg-fat-500/5'
@@ -330,11 +328,6 @@ export default function Pantry() {
                                             {formatAmount(item.amount)}
                                             {item.unit ? ` ${item.unit}` : ''}
                                         </span>
-                                        {isCustom && (
-                                            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">
-                                                {t('pantry.customBadge')}
-                                            </span>
-                                        )}
                                     </div>
 
                                     {renderExpirationInfo(item)}
