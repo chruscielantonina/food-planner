@@ -55,6 +55,16 @@ public class IngredientService {
     }
 
     @Transactional(readOnly = true)
+    public List<IngredientResponse> getHiddenIngredients(User currentUser) {
+        requireAdmin(currentUser, "Only administrators can browse hidden ingredients");
+
+        return ingredientRepository.findAllByHiddenTrueOrderByNameAsc()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<IngredientResponse> searchByName(String query) {
         return ingredientRepository.searchVisible(query)
                 .stream()
@@ -96,10 +106,21 @@ public class IngredientService {
     }
 
     @Transactional
+    public IngredientResponse restore(User currentUser, UUID id) {
+        requireAdmin(currentUser, "Only administrators can restore hidden ingredients");
+
+        Ingredient ingredient = ingredientRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found"));
+
+        ingredient.setHidden(false);
+        Ingredient saved = ingredientRepository.save(ingredient);
+
+        return toResponse(saved);
+    }
+
+    @Transactional
     public IngredientResponse verify(User currentUser, UUID id) {
-        if (currentUser.getRole() != RoleEnum.ADMIN) {
-            throw new AccessDeniedException("Only administrators can verify ingredients");
-        }
+        requireAdmin(currentUser, "Only administrators can verify ingredients");
 
         Ingredient ingredient = ingredientRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found"));
@@ -108,6 +129,12 @@ public class IngredientService {
         Ingredient saved = ingredientRepository.save(ingredient);
 
         return toResponse(saved);
+    }
+
+    private void requireAdmin(User currentUser, String message) {
+        if (currentUser.getRole() != RoleEnum.ADMIN) {
+            throw new AccessDeniedException(message);
+        }
     }
 
     private Ingredient findEditable(User currentUser, UUID id) {

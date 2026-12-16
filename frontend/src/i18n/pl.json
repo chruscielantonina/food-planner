@@ -437,7 +437,17 @@
     "pieceWeight": "Sztuka ma",
     "errorPositiveWeight": "Wagi miar muszą być większe od zera.",
     "unitPackage": "opak.",
-    "unitPiece": "szt."
+    "unitPiece": "szt.",
+    "view": {
+      "all": "Wszystkie",
+      "unverified": "Niezweryfikowane",
+      "hidden": "Usunięte"
+    },
+    "emptyUnverified": "Wszystkie składniki są zweryfikowane.",
+    "emptyHidden": "Brak usuniętych składników.",
+    "restore": "Przywróć",
+    "restored": "Składnik został przywrócony.",
+    "restoreError": "Nie udało się przywrócić składnika."
   },
   "meals": {
     "title": "Baza posiłków",

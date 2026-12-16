@@ -51,6 +51,14 @@ public interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
     List<Ingredient> findAllByHiddenFalseOrderByVerifiedDesc();
 
     /**
+     * Gets all hidden (soft-deleted) ingredients, sorted by name.
+     * Used by administrators to review and restore hidden records.
+     *
+     * @return a list of hidden ingredients
+     */
+    List<Ingredient> findAllByHiddenTrueOrderByNameAsc();
+
+    /**
      * Gets a specific ingredient only if it belongs to the specified user.
      * Used to verify ownership before performing updates or deletions.
      *

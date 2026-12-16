@@ -140,41 +140,44 @@ export default function AdminUsers() {
                                     </span>
                                 </div>
 
-                                <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
-                                    {deletingUserId === user.id ? (
-                                        <>
-                                            <span className="text-xs text-red-600 font-semibold">
-                                                {t('admin.users.confirmDelete')}
-                                            </span>
+                                {/* Admin accounts cannot be deleted, so they get no delete action */}
+                                {!isUserAdmin && (
+                                    <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                                        {deletingUserId === user.id ? (
+                                            <>
+                                                <span className="text-xs text-red-600 font-semibold">
+                                                    {t('admin.users.confirmDelete')}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteUser(user.id)}
+                                                    className="bg-red-600 text-white text-sm px-3 py-1 rounded hover:bg-red-700 transition"
+                                                >
+                                                    {t('tags.yes')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDeletingUserId(null)}
+                                                    className="bg-gray-200 text-gray-700 text-sm px-3 py-1 rounded hover:bg-gray-300 transition"
+                                                >
+                                                    {t('tags.no')}
+                                                </button>
+                                            </>
+                                        ) : (
                                             <button
                                                 type="button"
-                                                onClick={() => handleDeleteUser(user.id)}
-                                                className="bg-red-600 text-white text-sm px-3 py-1 rounded hover:bg-red-700 transition"
+                                                onClick={() => {
+                                                    setError('');
+                                                    setSuccessMsg('');
+                                                    setDeletingUserId(user.id);
+                                                }}
+                                                className="text-sm text-red-600 hover:underline font-medium"
                                             >
-                                                {t('tags.yes')}
+                                                {t('admin.users.delete')}
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setDeletingUserId(null)}
-                                                className="bg-gray-200 text-gray-700 text-sm px-3 py-1 rounded hover:bg-gray-300 transition"
-                                            >
-                                                {t('tags.no')}
-                                            </button>
-                                        </>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setError('');
-                                                setSuccessMsg('');
-                                                setDeletingUserId(user.id);
-                                            }}
-                                            className="text-sm text-red-600 hover:underline font-medium"
-                                        >
-                                            {t('admin.users.delete')}
-                                        </button>
-                                    )}
-                                </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         );
                     })

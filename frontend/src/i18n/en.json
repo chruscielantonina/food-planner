@@ -437,7 +437,17 @@
     "pieceWeight": "Piece has",
     "errorPositiveWeight": "Unit weights must be greater than zero.",
     "unitPackage": "pkg",
-    "unitPiece": "pc"
+    "unitPiece": "pc",
+    "view": {
+      "all": "All",
+      "unverified": "Unverified",
+      "hidden": "Deleted"
+    },
+    "emptyUnverified": "All ingredients are verified.",
+    "emptyHidden": "No deleted ingredients.",
+    "restore": "Restore",
+    "restored": "The ingredient has been restored.",
+    "restoreError": "Could not restore the ingredient."
   },
   "meals": {
     "title": "Meals database",

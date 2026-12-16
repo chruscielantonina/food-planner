@@ -5,6 +5,11 @@ import axiosClient from '../api/axiosClient';
 import { AuthContext } from '../context/AuthContext';
 import type { Ingredient } from '../types/ingredient';
 import IngredientFormModal from './IngredientFormModal';
+import { matchesIngredientQuery } from '../utils/ingredientSearch';
+
+// Admin-only list views: every visible ingredient, the ones still waiting for verification, or the hidden ones
+type AdminView = 'all' | 'unverified' | 'hidden';
+const ADMIN_VIEWS: AdminView[] = ['all', 'unverified', 'hidden'];
 
 function sortVerifiedFirst(list: Ingredient[], isEn: boolean): Ingredient[] {
     return [...list].sort((a, b) => {
@@ -39,6 +44,8 @@ export default function Ingredients() {
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [editingIngredient, setEditingIngredient] = useState<Ingredient | null>(null);
     const [hidingId, setHidingId] = useState<string | null>(null);
+    const [view, setView] = useState<AdminView>('all');
+    const [hiddenIngredients, setHiddenIngredients] = useState<Ingredient[]>([]);
 
     const fetchIngredients = async (query: string) => {
         setLoading(true);
@@ -67,10 +74,59 @@ export default function Ingredients() {
         return () => clearTimeout(timer);
     }, [search]);
 
+    useEffect(() => {
+        if (!isAdmin) return;
+        const loadHiddenIngredients = async () => {
+            try {
+                const response = await axiosClient.get<Ingredient[]>('/ingredients/hidden');
+                setHiddenIngredients(response.data);
+            } catch {
+                setError(t('ingredients.loadError'));
+            }
+        };
+        loadHiddenIngredients();
+    }, [isAdmin, t]);
+
     const sortedIngredients = useMemo(
         () => sortVerifiedFirst(ingredients, isEn),
         [ingredients, isEn]
     );
+
+    const unverifiedIngredients = useMemo(
+        () => sortedIngredients.filter((item) => !item.verified),
+        [sortedIngredients]
+    );
+
+    // The hidden list is loaded once, so the search box filters it on the client
+    const matchingHiddenIngredients = useMemo(
+        () =>
+            sortVerifiedFirst(
+                hiddenIngredients.filter((item) => matchesIngredientQuery(item, search)),
+                isEn
+            ),
+        [hiddenIngredients, search, isEn]
+    );
+
+    const activeView: AdminView = isAdmin ? view : 'all';
+    const displayedIngredients =
+        activeView === 'hidden'
+            ? matchingHiddenIngredients
+            : activeView === 'unverified'
+                ? unverifiedIngredients
+                : sortedIngredients;
+
+    const viewCounts: Record<AdminView, number> = {
+        all: sortedIngredients.length,
+        unverified: unverifiedIngredients.length,
+        hidden: matchingHiddenIngredients.length,
+    };
+
+    const emptyMessage =
+        activeView === 'hidden'
+            ? t('ingredients.emptyHidden')
+            : activeView === 'unverified'
+                ? t('ingredients.emptyUnverified')
+                : t('ingredients.empty');
 
     const handleSaved = (saved: Ingredient) => {
         const wasEdit = Boolean(editingIngredient);
@@ -94,6 +150,10 @@ export default function Ingredients() {
         setSuccessMsg('');
         try {
             await axiosClient.delete(`/ingredients/${id}`);
+            const hiddenItem = ingredients.find((item) => item.id === id);
+            if (isAdmin && hiddenItem) {
+                setHiddenIngredients((prev) => [...prev, hiddenItem]);
+            }
             setHidingId(null);
             setSelectedIngredient((prev) => (prev?.id === id ? null : prev));
             setIngredients((prev) => prev.filter((item) => item.id !== id));
@@ -105,6 +165,21 @@ export default function Ingredients() {
             } else {
                 setError(t('ingredients.hideError'));
             }
+        }
+    };
+
+    const handleRestore = async (id: string) => {
+        setError('');
+        setSuccessMsg('');
+        try {
+            const response = await axiosClient.patch<Ingredient>(`/ingredients/${id}/restore`);
+            setHiddenIngredients((prev) => prev.filter((item) => item.id !== id));
+            if (matchesIngredientQuery(response.data, search)) {
+                setIngredients((prev) => [...prev, response.data]);
+            }
+            setSuccessMsg(t('ingredients.restored'));
+        } catch {
+            setError(t('ingredients.restoreError'));
         }
     };
 
@@ -208,15 +283,37 @@ export default function Ingredients() {
                 className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
             />
 
+            {isAdmin && (
+                <div className="flex flex-wrap gap-2 -mt-2">
+                    {ADMIN_VIEWS.map((v) => (
+                        <button
+                            key={v}
+                            type="button"
+                            onClick={() => {
+                                setView(v);
+                                setHidingId(null);
+                            }}
+                            className={`px-3 py-1.5 rounded text-xs font-semibold transition cursor-pointer ${
+                                activeView === v
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                            }`}
+                        >
+                            {t(`ingredients.view.${v}`)} ({viewCounts[v]})
+                        </button>
+                    ))}
+                </div>
+            )}
+
             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
-                {loading ? (
+                {loading && activeView !== 'hidden' ? (
                     <p className="p-4 text-gray-500 text-sm text-center">{t('common.loading')}</p>
-                ) : sortedIngredients.length === 0 ? (
+                ) : displayedIngredients.length === 0 ? (
                     <p className="p-4 text-gray-500 text-sm text-center">
-                        {t('ingredients.empty')}
+                        {emptyMessage}
                     </p>
                 ) : (
-                    sortedIngredients.map((ingredient) => (
+                    displayedIngredients.map((ingredient) => (
                         <div
                             key={ingredient.id}
                             onClick={() => setSelectedIngredient(ingredient)}
@@ -254,7 +351,15 @@ export default function Ingredients() {
                                 onClick={(e) => e.stopPropagation()}
                                 className="flex items-center gap-3 self-end sm:self-center shrink-0"
                             >
-                                {hidingId === ingredient.id ? (
+                                {activeView === 'hidden' ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRestore(ingredient.id)}
+                                        className="text-sm text-emerald-700 hover:underline font-medium"
+                                    >
+                                        {t('ingredients.restore')}
+                                    </button>
+                                ) : hidingId === ingredient.id ? (
                                     <>
                                         <span className="text-xs text-red-600 font-semibold">
                                             {t('ingredients.confirmHide')}
@@ -280,7 +385,7 @@ export default function Ingredients() {
                                             <button
                                                 type="button"
                                                 onClick={() => handleVerify(ingredient.id)}
-                                                className="text-sm text-blue-600 hover:underline font-medium"
+                                                className="text-sm text-emerald-700 hover:underline font-medium"
                                             >
                                                 {t('ingredients.verify')}
                                             </button>

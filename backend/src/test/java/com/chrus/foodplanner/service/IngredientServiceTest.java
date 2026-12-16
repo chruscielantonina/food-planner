@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -236,6 +237,67 @@ class IngredientServiceTest {
         assertThatThrownBy(() -> ingredientService.verify(admin, missingId))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Ingredient not found");
+    }
+
+    /**
+     * Verifies that an administrator receives the list of hidden ingredients.
+     */
+    @Test
+    void shouldReturnHiddenIngredients_whenRequestedByAdmin() {
+        User admin = createUser(RoleEnum.ADMIN);
+        Ingredient hidden = createIngredient(createUser(RoleEnum.USER), false, true);
+
+        when(ingredientRepository.findAllByHiddenTrueOrderByNameAsc()).thenReturn(List.of(hidden));
+
+        List<IngredientResponse> response = ingredientService.getHiddenIngredients(admin);
+
+        assertThat(response).hasSize(1);
+        assertThat(response.get(0).getId()).isEqualTo(hidden.getId());
+    }
+
+    /**
+     * Verifies that a regular user cannot browse hidden ingredients.
+     */
+    @Test
+    void shouldThrowAccessDeniedException_whenNonAdminBrowsesHiddenIngredients() {
+        User regularUser = createUser(RoleEnum.USER);
+
+        assertThatThrownBy(() -> ingredientService.getHiddenIngredients(regularUser))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Only administrators can browse hidden ingredients");
+
+        verifyNoInteractions(ingredientRepository);
+    }
+
+    /**
+     * Verifies that an administrator can restore a hidden ingredient.
+     */
+    @Test
+    void shouldRestoreIngredient_whenRequestedByAdmin() {
+        User admin = createUser(RoleEnum.ADMIN);
+        Ingredient hidden = createIngredient(createUser(RoleEnum.USER), false, true);
+
+        when(ingredientRepository.findById(hidden.getId())).thenReturn(Optional.of(hidden));
+        when(ingredientRepository.save(hidden)).thenReturn(hidden);
+
+        ingredientService.restore(admin, hidden.getId());
+
+        assertThat(hidden.isHidden()).isFalse();
+        verify(ingredientRepository).save(hidden);
+    }
+
+    /**
+     * Verifies that a regular user cannot restore a hidden ingredient.
+     */
+    @Test
+    void shouldThrowAccessDeniedException_whenNonAdminRestoresIngredient() {
+        User regularUser = createUser(RoleEnum.USER);
+
+        assertThatThrownBy(() -> ingredientService.restore(regularUser, UUID.randomUUID()))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Only administrators can restore hidden ingredients");
+
+        verifyNoInteractions(ingredientRepository);
     }
 
     private User createUser(RoleEnum role) {

@@ -51,6 +51,19 @@ public class IngredientController {
     }
 
     /**
+     * Gets all hidden ingredients. Available to administrators only.
+     *
+     * @param currentUser the currently authenticated administrator
+     * @return a {@link ResponseEntity} containing a list of hidden {@link IngredientResponse} objects
+     */
+    @GetMapping("/hidden")
+    public ResponseEntity<List<IngredientResponse>> getHiddenIngredients(
+            @AuthenticationPrincipal User currentUser) {
+
+        return ResponseEntity.ok(ingredientService.getHiddenIngredients(currentUser));
+    }
+
+    /**
      * Searches for ingredients by their name.
      *
      * @param name the text to search for within ingredient names
@@ -78,7 +91,7 @@ public class IngredientController {
         return ResponseEntity.ok(ingredientService.getById(currentUser, id));
     }
 
-     /**
+    /**
      * Updates an existing ingredient.
      *
      * @param currentUser the currently authenticated user attempting the update
@@ -124,6 +137,21 @@ public class IngredientController {
             @PathVariable UUID id) {
 
         return ResponseEntity.ok(ingredientService.verify(currentUser, id));
+    }
+
+    /**
+     * Restores a hidden ingredient, making it visible to all users again. Available to administrators only.
+     *
+     * @param currentUser the currently authenticated administrator
+     * @param id the unique identifier of the ingredient to restore
+     * @return a {@link ResponseEntity} containing the restored {@link IngredientResponse}
+     */
+    @PatchMapping("/{id}/restore")
+    public ResponseEntity<IngredientResponse> restore(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable UUID id) {
+
+        return ResponseEntity.ok(ingredientService.restore(currentUser, id));
     }
 
 }
