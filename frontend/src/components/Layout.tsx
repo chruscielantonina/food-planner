@@ -59,7 +59,7 @@ export default function Layout() {
             <nav className="bg-emerald-600 dark:bg-emerald-900 text-white p-4 shadow-md flex justify-between items-center">
                 <div className="flex items-center gap-6">
                     <Link to="/" className="text-xl font-bold flex items-center gap-2 hover:text-emerald-100 transition">
-                        <span>🥗</span> FoodPlanner
+                        FoodPlanner
                     </Link>
 
                     {authContext?.isAuthenticated && (
