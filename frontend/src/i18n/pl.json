@@ -239,6 +239,7 @@
     "deleteError": "Wystąpił błąd podczas usuwania konta."
   },
   "targets": {
+    "backToDiet": "← Wróć do Profilu dietetycznego",
     "title": "Cele żywieniowe",
     "updated": "Aktualizacja: {{date}}",
     "loading": "Ładowanie wyliczonego zapotrzebowania...",

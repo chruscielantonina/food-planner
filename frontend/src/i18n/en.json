@@ -239,6 +239,7 @@
     "deleteError": "An error occurred while deleting your account."
   },
   "targets": {
+    "backToDiet": "← Back to Dietary Profile",
     "title": "Nutrition targets",
     "updated": "Updated: {{date}}",
     "loading": "Loading your calculated requirements...",

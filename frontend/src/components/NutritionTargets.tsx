@@ -267,10 +267,10 @@ export default function NutritionTargets() {
     return (
         <div className="max-w-2xl mx-auto mt-10 pb-12 flex flex-col gap-5">
             <Link
-                to="/profile"
+                to="/profile/diet"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900 w-fit"
             >
-                {t('account.back')}
+                {t('targets.backToDiet')}
             </Link>
 
             <div className="flex flex-wrap items-baseline justify-between gap-2">
