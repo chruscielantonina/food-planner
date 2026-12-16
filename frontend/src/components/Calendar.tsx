@@ -18,6 +18,7 @@ import MealPrepModal from './MealPrepModal';
 import { translatePlanWarning } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
 import { isOverTarget, progressPercent } from '../utils/nutrition';
+import { DiceIcon, PotIcon, SparklesIcon } from './Icons';
 
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
@@ -609,18 +610,20 @@ export default function Calendar() {
                     <button
                         type="button"
                         onClick={() => setShowMealPrepModal(true)}
-                        className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
+                        className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer inline-flex items-center gap-1.5"
                     >
-                        🍲 {t('calendar.prep.button')}
+                        <PotIcon />
+                        {t('calendar.prep.button')}
                         {activeBatches.length > 0 && ` (${activeBatches.length})`}
                     </button>
 
                     <button
                         type="button"
                         onClick={() => setShowGenerateModal(true)}
-                        className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
+                        className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer inline-flex items-center gap-1.5"
                     >
-                        ✨ {t('calendar.generate.button')}
+                        <SparklesIcon />
+                        {t('calendar.generate.button')}
                     </button>
                 </div>
             </div>
@@ -855,9 +858,9 @@ export default function Calendar() {
                                                                     })
                                                                 }
                                                                 title={t('calendar.slot.tabRecommend')}
-                                                                className="text-sm px-1.5 py-0.5 rounded text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+                                                                className="p-1 rounded text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
                                                             >
-                                                                🎲
+                                                                <DiceIcon />
                                                             </button>
                                                             <button
                                                                 type="button"
@@ -914,9 +917,9 @@ export default function Calendar() {
                                                                         {isPrep && (
                                                                             <span
                                                                                 title="Meal Prep"
-                                                                                className="mr-1"
+                                                                                className="mr-1 inline-block align-[-2px] text-gray-500"
                                                                             >
-                                                                                🍲
+                                                                                <PotIcon className="w-3.5 h-3.5" />
                                                                             </span>
                                                                         )}
                                                                         {localizedName(item.name, item.nameEn, isEn)}
@@ -1112,9 +1115,12 @@ export default function Calendar() {
                                         })}
                                     </div>
 
-                                    {/* Day summary footer */}
-                                    <div className="px-3 py-3 bg-gray-50 border-t border-gray-200 text-sm flex flex-col gap-1.5">
-                                        <div className="flex items-center justify-between">
+                                    {/* Day summary footer: planned totals, then what is already in the diary */}
+                                    <div className="px-3 py-3 bg-gray-50 border-t border-gray-200 text-sm flex flex-col gap-2">
+                                        <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                                            {t('calendar.footer.planned')}
+                                        </div>
+                                        <div className="flex items-baseline justify-between gap-2">
                                             <span
                                                 className={`font-bold ${
                                                     isOverTarget(summary.calories, targetCalories)
@@ -1126,7 +1132,9 @@ export default function Calendar() {
                                             </span>
                                             {targetCalories > 0 && (
                                                 <span className="text-xs text-gray-500">
-                                                    / {Math.round(targetCalories)}
+                                                    {t('calendar.footer.ofTarget', {
+                                                        target: Math.round(targetCalories),
+                                                    })}
                                                 </span>
                                             )}
                                         </div>
@@ -1149,53 +1157,70 @@ export default function Calendar() {
                                             </div>
                                         )}
 
-                                        {summary.eatenCalories > 0 && (
-                                            <div className="text-xs text-gray-500 flex justify-between">
-                                                <span>
-                                                    {t('calendar.eaten.eatenShort')}{' '}
-                                                    <strong className="text-emerald-700">
-                                                        {summary.eatenCalories}
-                                                    </strong>
+                                        <div className="flex flex-col gap-1.5 mt-1">
+                                            {(
+                                                [
+                                                    ['protein', summary.protein, profile?.targetProteinG ?? 0, 'bg-protein-500'],
+                                                    ['fat', summary.fats, profile?.targetFatsG ?? 0, 'bg-fat-500'],
+                                                    ['carbs', summary.carbs, profile?.targetCarbsG ?? 0, 'bg-carbs-500'],
+                                                ] as const
+                                            ).map(([key, value, target, barClass]) => {
+                                                const over = isOverTarget(value, target);
+                                                return (
+                                                    <div key={key}>
+                                                        <div
+                                                            className={`flex justify-between gap-2 text-xs mb-0.5 ${
+                                                                over ? 'text-red-600 font-semibold' : 'text-gray-600'
+                                                            }`}
+                                                        >
+                                                            <span className="truncate">{t(`diary.${key}`)}</span>
+                                                            <span className="whitespace-nowrap">
+                                                                {value}
+                                                                {target > 0 ? ` / ${Math.round(target)}` : ''} g
+                                                            </span>
+                                                        </div>
+                                                        {target > 0 && (
+                                                            <div className="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                                                                <div
+                                                                    className={`h-full transition-all ${
+                                                                        over ? 'bg-red-500' : barClass
+                                                                    }`}
+                                                                    style={{
+                                                                        width: `${progressPercent(value, target)}%`,
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+
+                                        {/* Always rendered so every day footer has the same height */}
+                                        <div className="border-t border-gray-200 pt-2 mt-1">
+                                            <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                                                {t('calendar.footer.inDiary')}
+                                            </div>
+                                            <div className="flex items-baseline justify-between gap-2 mt-1">
+                                                <span className="font-semibold text-gray-800">
+                                                    {summary.eatenCalories} kcal
                                                 </span>
                                                 {targetCalories > 0 && (
-                                                    <span>
-                                                        {t('calendar.eaten.remainingShort')}{' '}
-                                                        <strong
-                                                            className={
-                                                                targetCalories - summary.eatenCalories < 0
-                                                                    ? 'text-red-600'
-                                                                    : 'text-gray-700'
-                                                            }
-                                                        >
-                                                            {Math.round(
+                                                    <span
+                                                        className={`text-xs ${
+                                                            targetCalories - summary.eatenCalories < 0
+                                                                ? 'text-red-600 font-semibold'
+                                                                : 'text-gray-500'
+                                                        }`}
+                                                    >
+                                                        {t('calendar.footer.remaining', {
+                                                            value: Math.round(
                                                                 targetCalories - summary.eatenCalories
-                                                            )}
-                                                        </strong>
+                                                            ),
+                                                        })}
                                                     </span>
                                                 )}
                                             </div>
-                                        )}
-
-                                        <div className="text-xs text-gray-500 flex flex-wrap justify-between gap-x-1.5">
-                                            {(
-                                                [
-                                                    ['proteinShort', summary.protein, profile?.targetProteinG ?? 0],
-                                                    ['fatShort', summary.fats, profile?.targetFatsG ?? 0],
-                                                    ['carbsShort', summary.carbs, profile?.targetCarbsG ?? 0],
-                                                ] as const
-                                            ).map(([key, value, target]) => (
-                                                <span
-                                                    key={key}
-                                                    className={
-                                                        isOverTarget(value, target)
-                                                            ? 'text-red-600 font-semibold'
-                                                            : ''
-                                                    }
-                                                >
-                                                    {t(`macros.${key}`)} {value}
-                                                    {target > 0 ? `/${Math.round(target)}` : ''}g
-                                                </span>
-                                            ))}
                                         </div>
                                     </div>
                                 </div>

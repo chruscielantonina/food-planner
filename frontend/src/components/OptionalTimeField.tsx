@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ClockIcon } from './Icons';
 
 interface OptionalTimeFieldProps {
     /** Time as "HH:mm", empty string when not set */
@@ -48,9 +49,10 @@ export default function OptionalTimeField({ value, onChange }: OptionalTimeField
                 <button
                     type="button"
                     onClick={() => setEditing(true)}
-                    className="px-2.5 py-1 rounded-lg border border-dashed border-gray-300 text-xs font-semibold text-gray-500 hover:border-emerald-500 hover:text-emerald-700 transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border border-dashed border-gray-300 text-xs font-semibold text-gray-500 hover:border-emerald-500 hover:text-emerald-700 transition cursor-pointer inline-flex items-center gap-1.5"
                 >
-                    🕒 {t('calendar.slot.addTime')}
+                    <ClockIcon className="w-3.5 h-3.5" />
+                    {t('calendar.slot.addTime')}
                 </button>
             )}
 

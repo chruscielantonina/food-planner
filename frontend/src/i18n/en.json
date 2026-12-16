@@ -691,6 +691,12 @@
       "createError": "Failed to create batch.",
       "deleteError": "Failed to delete batch."
     },
+    "footer": {
+      "planned": "Planned",
+      "ofTarget": "of {{target}}",
+      "inDiary": "In diary",
+      "remaining": "{{value}} left"
+    },
     "eaten": {
       "mark": "Move to diary",
       "undo": "Undo move",
@@ -698,9 +704,7 @@
       "markDay": "Move day to diary",
       "markDayHint": "Move all meals of this day to the diary",
       "dayMarked": "Moved {{count}} meals to the diary.",
-      "error": "Could not move the meal to the diary.",
-      "eatenShort": "In diary:",
-      "remainingShort": "Left:"
+      "error": "Could not move the meal to the diary."
     },
     "backend": {
       "noMealsForSource": "No meals in the selected source. Pick another source or add meals (or favourites) in the Meal base.",

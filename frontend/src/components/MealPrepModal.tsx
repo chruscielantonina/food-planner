@@ -6,6 +6,7 @@ import type { MealType } from '../types/diary';
 import type { Meal } from '../types/meal';
 import type { MealPrepBatchResponse, MealPrepRequest } from '../types/calendar';
 import { localizedName } from '../utils/localizedName';
+import { PotIcon } from './Icons';
 
 interface MealPrepModalProps {
     initialDate: string;
@@ -195,8 +196,9 @@ export default function MealPrepModal({
                 className="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden"
             >
                 <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-                    <h3 className="text-xl font-bold text-emerald-600">
-                        🍲 {t('calendar.prep.title')}
+                    <h3 className="text-xl font-bold text-emerald-600 flex items-center gap-2">
+                        <PotIcon className="w-5 h-5" />
+                        {t('calendar.prep.title')}
                     </h3>
                     <button
                         type="button"

@@ -35,6 +35,7 @@ import {
     type AmountSelection,
     type AmountUnitOption,
 } from '../utils/amountUnits';
+import { DiceIcon, PotIcon } from './Icons';
 
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
 
@@ -605,7 +606,10 @@ export default function ScheduleSlotModal({
                                             : 'text-gray-600 hover:text-gray-800'
                                     }`}
                                 >
-                                    🎲 {t('calendar.slot.tabRecommend')}
+                                <span className="inline-flex items-center justify-center gap-1.5">
+                                    <DiceIcon />
+                                    {t('calendar.slot.tabRecommend')}
+                                </span>
                                 </button>
                                 <button
                                     type="button"
@@ -628,7 +632,10 @@ export default function ScheduleSlotModal({
                                                 : 'text-gray-600 hover:text-gray-800'
                                         }`}
                                     >
-                                        🍲 {t('calendar.slot.tabBatch')} ({activeBatches.length})
+                                    <span className="inline-flex items-center justify-center gap-1.5">
+                                        <PotIcon />
+                                        {t('calendar.slot.tabBatch')} ({activeBatches.length})
+                                    </span>
                                     </button>
                                 )}
                             </div>

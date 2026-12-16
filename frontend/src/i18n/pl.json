@@ -691,6 +691,12 @@
       "createError": "Nie udało się utworzyć partii.",
       "deleteError": "Nie udało się usunąć partii."
     },
+    "footer": {
+      "planned": "Zaplanowano",
+      "ofTarget": "z {{target}}",
+      "inDiary": "W dzienniku",
+      "remaining": "zostało {{value}}"
+    },
     "eaten": {
       "mark": "Przenieś do dziennika",
       "undo": "Cofnij z dziennika",
@@ -698,9 +704,7 @@
       "markDay": "Przenieś dzień do dziennika",
       "markDayHint": "Przenieś wszystkie posiłki tego dnia do dziennika",
       "dayMarked": "Przeniesiono {{count}} posiłków do dziennika.",
-      "error": "Nie udało się przenieść posiłku do dziennika.",
-      "eatenShort": "W dzienniku:",
-      "remainingShort": "Pozostało:"
+      "error": "Nie udało się przenieść posiłku do dziennika."
     },
     "backend": {
       "noMealsForSource": "Brak posiłków w wybranym źródle. Wybierz inne źródło albo dodaj posiłki (lub ulubione) w Bazie posiłków.",

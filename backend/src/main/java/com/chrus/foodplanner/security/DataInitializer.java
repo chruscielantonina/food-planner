@@ -47,9 +47,10 @@ public class DataInitializer implements CommandLineRunner {
 
         List<String> scripts = List.of(
                 "init-ingredients.sql",
-                "init-tags.sql",
-                "init-meals.sql"
+                "init-tags.sql"
+
         );
+        //"init-meals.sql"
 
         for (String scriptName : scripts) {
             ClassPathResource script = new ClassPathResource(scriptName);
