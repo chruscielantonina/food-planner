@@ -61,6 +61,13 @@ public class ScheduledMeal {
     @Column(name = "is_prep_day", nullable = false)
     private boolean isPrepDay = false;
 
+    /**
+     * True for entries added directly in the diary. They were never planned,
+     * so the calendar, planned totals and shopping lists leave them out.
+     */
+    @Column(name = "added_in_diary", nullable = false)
+    private boolean addedInDiary = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

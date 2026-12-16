@@ -76,6 +76,31 @@ class AnalyticsServiceTest {
     }
 
     /**
+     * Verifies that an entry added directly in the diary counts as eaten but not as planned.
+     */
+    @Test
+    void shouldLeaveDiaryOnlyEntriesOutOfPlannedTotals() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        ScheduledMeal plannedEntry = createIngredientEntry(date, 100.0, false, 500.0, 30.0, 15.0, 40.0);
+        ScheduledMeal diaryOnlyEntry = createIngredientEntry(date, 100.0, true, 200.0, 10.0, 5.0, 20.0);
+        diaryOnlyEntry.setAddedInDiary(true);
+
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(scheduledMealRepository.findByUserIdAndScheduledDateOrderByCreatedAtAsc(user.getId(), date))
+                .thenReturn(List.of(plannedEntry, diaryOnlyEntry));
+        when(scheduledMealService.mapToResponse(any(ScheduledMeal.class)))
+                .thenReturn(ScheduledMealResponse.builder().build());
+
+        DailyBalanceResponse response = analyticsService.getDailyBalance(date, user);
+
+        assertThat(response.getPlanned().getCalories()).isEqualTo(500.0);
+        assertThat(response.getEaten().getCalories()).isEqualTo(200.0);
+        assertThat(response.getMeals()).hasSize(2);
+    }
+
+    /**
      * Verifies that vitamin analytics classifies intake into DEFICIENT, OPTIMAL, and HIGH
      * based on RWS thresholds and lists deficient vitamin names.
      */

@@ -79,6 +79,8 @@ export default function Calendar() {
 
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);
     const [scheduledMeals, setScheduledMeals] = useState<ScheduledMealResponse[]>([]);
+    // Food added directly in the diary: not shown as planned, only counted in the day's diary total
+    const [diaryOnlyMeals, setDiaryOnlyMeals] = useState<ScheduledMealResponse[]>([]);
     const [activeBatches, setActiveBatches] = useState<MealPrepBatchResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -149,7 +151,8 @@ export default function Calendar() {
             ]);
 
             if (schedRes.status === 'fulfilled') {
-                setScheduledMeals(schedRes.value.data);
+                setScheduledMeals(schedRes.value.data.filter((m) => !m.addedInDiary));
+                setDiaryOnlyMeals(schedRes.value.data.filter((m) => m.addedInDiary));
             } else {
                 setError(t('calendar.loadError'));
             }
@@ -216,7 +219,9 @@ export default function Calendar() {
                     params: { from: plan.dateFrom, to: plan.dateTo },
                 });
                 occupiedKeys = new Set(
-                    existingRes.data.map((m) => `${m.scheduledDate}__${m.mealType}`)
+                    existingRes.data
+                        .filter((m) => !m.addedInDiary)
+                        .map((m) => `${m.scheduledDate}__${m.mealType}`)
                 );
             } catch {
                 // if this request fails, the backend still skips occupied slots
@@ -479,6 +484,10 @@ export default function Calendar() {
             fats += item.fats;
             carbs += item.carbs;
             if (isScheduledMealEaten(item)) eatenCalories += item.calories;
+        }
+
+        for (const item of diaryOnlyMeals) {
+            if (item.scheduledDate === dateKey) eatenCalories += item.calories;
         }
 
         if (dayDraft) {
@@ -879,11 +888,15 @@ export default function Calendar() {
                                                                 key={item.id}
                                                                 className={`p-2.5 rounded-lg border text-sm flex flex-col gap-1 ${
                                                                     eaten
-                                                                        ? 'bg-emerald-50/50 border-emerald-200'
+                                                                        ? 'bg-gray-50 border-gray-200 opacity-60 hover:opacity-100 transition-opacity'
                                                                         : 'bg-gray-50 border-gray-200'
                                                                 }`}
                                                             >
-                                                                <div className="font-semibold text-gray-800 leading-tight flex items-start justify-between gap-1">
+                                                                <div
+                                                                    className={`font-semibold leading-tight flex items-start justify-between gap-1 ${
+                                                                        eaten ? 'text-gray-500' : 'text-gray-800'
+                                                                    }`}
+                                                                >
                                                                     <span className="break-words">
                                                                         {item.scheduledTime && (
                                                                             <span
@@ -913,7 +926,7 @@ export default function Calendar() {
                                                                             title={t(
                                                                                 'calendar.eaten.badge'
                                                                             )}
-                                                                            className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0"
+                                                                            className="text-[11px] px-1.5 py-0.5 rounded bg-gray-200 text-gray-600 shrink-0"
                                                                         >
                                                                             ✓
                                                                         </span>
@@ -944,39 +957,44 @@ export default function Calendar() {
                                                                 </div>
 
                                                                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 text-xs">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            setSlotModal({
-                                                                                date: dateKey,
-                                                                                mealType,
-                                                                                initialTab: 'edit',
-                                                                                editingScheduled:
-                                                                                item,
-                                                                            })
-                                                                        }
-                                                                        className="text-gray-500 hover:text-emerald-700 cursor-pointer"
-                                                                    >
-                                                                        {t('pantry.edit')}
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            setSlotModal({
-                                                                                date: dateKey,
-                                                                                mealType,
-                                                                                initialTab:
-                                                                                    'recommend',
-                                                                                replaceScheduledMealId:
-                                                                                item.id,
-                                                                                replaceScheduledTime:
-                                                                                item.scheduledTime,
-                                                                            })
-                                                                        }
-                                                                        className="text-gray-500 hover:text-emerald-700 cursor-pointer"
-                                                                    >
-                                                                        {t('calendar.slot.swap')}
-                                                                    </button>
+                                                                    {/* A meal moved to the diary can only be moved back */}
+                                                                    {!eaten && (
+                                                                        <>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    setSlotModal({
+                                                                                        date: dateKey,
+                                                                                        mealType,
+                                                                                        initialTab: 'edit',
+                                                                                        editingScheduled:
+                                                                                        item,
+                                                                                    })
+                                                                                }
+                                                                                className="text-gray-500 hover:text-emerald-700 cursor-pointer"
+                                                                            >
+                                                                                {t('pantry.edit')}
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    setSlotModal({
+                                                                                        date: dateKey,
+                                                                                        mealType,
+                                                                                        initialTab:
+                                                                                            'recommend',
+                                                                                        replaceScheduledMealId:
+                                                                                        item.id,
+                                                                                        replaceScheduledTime:
+                                                                                        item.scheduledTime,
+                                                                                    })
+                                                                                }
+                                                                                className="text-gray-500 hover:text-emerald-700 cursor-pointer"
+                                                                            >
+                                                                                {t('calendar.slot.swap')}
+                                                                            </button>
+                                                                        </>
+                                                                    )}
                                                                     <button
                                                                         type="button"
                                                                         disabled={markingIds.includes(item.id)}
@@ -993,17 +1011,19 @@ export default function Calendar() {
                                                                             ? t('calendar.eaten.undo')
                                                                             : `→ ${t('calendar.eaten.mark')}`}
                                                                     </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            handleDeleteScheduled(
-                                                                                item.id
-                                                                            )
-                                                                        }
-                                                                        className="text-red-500 hover:text-red-700 ml-auto cursor-pointer"
-                                                                    >
-                                                                        ×
-                                                                    </button>
+                                                                    {!eaten && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                handleDeleteScheduled(
+                                                                                    item.id
+                                                                                )
+                                                                            }
+                                                                            className="text-red-500 hover:text-red-700 ml-auto cursor-pointer"
+                                                                        >
+                                                                            ×
+                                                                        </button>
+                                                                    )}
                                                                 </div>
                                                             </div>
                                                         );

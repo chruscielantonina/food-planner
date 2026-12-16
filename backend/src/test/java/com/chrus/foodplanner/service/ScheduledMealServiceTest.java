@@ -108,6 +108,52 @@ class ScheduledMealServiceTest {
     }
 
     /**
+     * Verifies that an entry added in the diary is stored as already moved to the diary.
+     */
+    @Test
+    void shouldStoreDiaryEntryAsEaten_whenAddedInDiary() {
+        User user = createUser();
+        Ingredient banana = createIngredient("Banana", 100.0, 2.0, 0.5, 22.0);
+
+        ScheduledMealRequest request = new ScheduledMealRequest();
+        request.setIngredientId(banana.getId());
+        request.setScheduledDate(LocalDate.of(2026, 12, 2));
+        request.setMealType(MealTypeEnum.SNACK);
+        request.setServings(100.0);
+        request.setAddedInDiary(true);
+
+        when(ingredientRepository.findById(banana.getId())).thenReturn(Optional.of(banana));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealResponse response = scheduledMealService.createScheduledMeal(request, user);
+
+        assertThat(response.isAddedInDiary()).isTrue();
+        assertThat(response.isEaten()).isTrue();
+    }
+
+    /**
+     * Verifies that an entry added in the diary cannot be moved back to the calendar.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenMovingDiaryOnlyEntryBackToCalendar() {
+        User user = createUser();
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setId(UUID.randomUUID());
+        entry.setUser(user);
+        entry.setEaten(true);
+        entry.setAddedInDiary(true);
+
+        ScheduledMealUpdateRequest request = new ScheduledMealUpdateRequest();
+        request.setIsEaten(false);
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+
+        assertThatThrownBy(() -> scheduledMealService.updateScheduledMeal(entry.getId(), request, user))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("An entry added in the diary cannot be moved back to the calendar.");
+    }
+
+    /**
      * Verifies that providing both mealId and ingredientId throws {@link IllegalArgumentException}.
      */
     @Test

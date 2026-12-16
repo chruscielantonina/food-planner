@@ -18,6 +18,8 @@ export interface ScheduledMealResponse {
     eaten?: boolean;
     isPrepDay?: boolean;
     prepDay?: boolean;
+    /** True for entries added directly in the diary; the calendar does not show them */
+    addedInDiary?: boolean;
     calories: number;
     protein: number;
     fats: number;
@@ -41,6 +43,7 @@ export interface ScheduledMealUpdateRequest {
     mealType?: MealType;
     scheduledDate?: string;
     scheduledTime?: string | null;
+    /** Set to true to remove the time (null scheduledTime alone means unchanged) */
     clearScheduledTime?: boolean;
 }
 

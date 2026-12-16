@@ -268,6 +268,10 @@ public class RecommendationService {
 
         Map<SlotKey, List<ScheduledMeal>> existingBySlot = new HashMap<>();
         for (ScheduledMeal entry : existingEntries) {
+            // Diary-only entries are not part of the plan: they neither block nor get replaced
+            if (entry.isAddedInDiary()) {
+                continue;
+            }
             SlotKey key = new SlotKey(entry.getScheduledDate(), entry.getMealType());
             existingBySlot.computeIfAbsent(key, k -> new ArrayList<>()).add(entry);
         }

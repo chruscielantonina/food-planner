@@ -109,8 +109,10 @@ export default function ShoppingListFormModal({
                     params: { from: dateFrom, to: dateTo },
                 });
                 if (cancelled) return;
-                setPlannedCount(response.data.length);
-                setPlannedDays(new Set(response.data.map((m) => m.scheduledDate)).size);
+                // Food added directly in the diary was not planned, so it is not shopped for
+                const planned = response.data.filter((m) => !m.addedInDiary);
+                setPlannedCount(planned.length);
+                setPlannedDays(new Set(planned.map((m) => m.scheduledDate)).size);
             } catch {
                 if (!cancelled) setPlannedCount(null);
             }

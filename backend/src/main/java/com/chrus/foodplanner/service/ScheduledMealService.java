@@ -60,8 +60,9 @@ public class ScheduledMealService {
         entry.setScheduledTime(request.getScheduledTime());
         entry.setMealType(request.getMealType());
         entry.setServings(request.getServings());
-        entry.setEaten(false);
+        entry.setEaten(request.isAddedInDiary());
         entry.setPrepDay(false);
+        entry.setAddedInDiary(request.isAddedInDiary());
 
         if (hasMeal) {
             entry.setMeal(findAccessibleMeal(request.getMealId(), currentUser));
@@ -116,6 +117,9 @@ public class ScheduledMealService {
         }
 
         if (request.getIsEaten() != null) {
+            if (entry.isAddedInDiary() && !request.getIsEaten()) {
+                throw new IllegalArgumentException("An entry added in the diary cannot be moved back to the calendar.");
+            }
             entry.setEaten(request.getIsEaten());
         }
         if (request.getMealType() != null) {
@@ -204,6 +208,7 @@ public class ScheduledMealService {
                 .servings(entry.getServings())
                 .isEaten(entry.isEaten())
                 .isPrepDay(entry.isPrepDay())
+                .addedInDiary(entry.isAddedInDiary())
                 .calories(Math.round(calories))
                 .protein(round1(protein))
                 .fats(round1(fats))

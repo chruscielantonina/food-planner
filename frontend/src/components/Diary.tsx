@@ -48,6 +48,8 @@ interface DiaryRow {
     protein: number;
     fat: number;
     carbs: number;
+    /** True when added directly in the diary, false when moved here from the calendar */
+    addedInDiary: boolean;
     /** Unrounded nutrition of one gram (ingredients) or one portion (meals) */
     perBase: NutritionValues;
 }
@@ -76,6 +78,7 @@ function toDiaryRow(item: ScheduledMealResponse, isEn: boolean): DiaryRow {
         protein: round1(item.protein),
         fat: round1(item.fats),
         carbs: round1(item.carbs),
+        addedInDiary: Boolean(item.addedInDiary),
         perBase: {
             calories: item.calories / base,
             protein: item.protein / base,
@@ -203,7 +206,7 @@ function formatDateHeading(date: Date, locale: string, t: TFunction): string {
 const isPortionUnit = (unit: string) => unit === 'portion';
 
 /**
- * Loads the day's entries from the daily balance (UC-6.1). Without a dietetic profile the balance
+ * Loads the day's entries from the daily balance. Without a dietetic profile the balance
  * may be unavailable, so the plain day schedule is used instead. Returns null when both calls fail.
  */
 async function fetchDayMeals(key: string): Promise<ScheduledMealResponse[] | null> {
@@ -369,7 +372,7 @@ export default function Diary() {
         }));
     };
 
-    // Adding from the diary creates a schedule entry that is already moved to the diary
+    // Adding from the diary creates an entry that is stored as eaten and never shown in the calendar
     const handleAddEntry = async (entry: Omit<DiaryEntry, 'id'>) => {
         setModalMealType(null);
         setCollapsedSections((prev) => ({
@@ -377,14 +380,14 @@ export default function Diary() {
             [entry.mealType]: false,
         }));
         await runAction(async () => {
-            const created = await axiosClient.post<ScheduledMealResponse>('/schedule', {
+            await axiosClient.post<ScheduledMealResponse>('/schedule', {
                 mealId: entry.sourceType === 'MEAL' ? entry.sourceId : null,
                 ingredientId: entry.sourceType === 'INGREDIENT' ? entry.sourceId : null,
                 scheduledDate: dateKey,
                 mealType: entry.mealType,
                 servings: entry.quantity,
+                addedInDiary: true,
             });
-            await axiosClient.patch(`/schedule/${created.data.id}`, { isEaten: true });
         });
     };
 
@@ -404,8 +407,13 @@ export default function Diary() {
         await runAction(() => axiosClient.patch(`/schedule/${entryId}`, { servings }));
     };
 
-    const handleDelete = (entryId: string) =>
-        runAction(() => axiosClient.delete(`/schedule/${entryId}`));
+    // An entry moved from the calendar only leaves the diary and stays planned; one added here is deleted
+    const handleDelete = (entry: DiaryRow) =>
+        runAction(() =>
+            entry.addedInDiary
+                ? axiosClient.delete(`/schedule/${entry.id}`)
+                : axiosClient.patch(`/schedule/${entry.id}`, { isEaten: false })
+        );
 
     const handleDateInputChange = (value: string) => {
         if (!value) return;
@@ -619,7 +627,7 @@ export default function Diary() {
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleDelete(entry.id)}
+                                                    onClick={() => handleDelete(entry)}
                                                     className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
                                                     title={t('diary.deleteEntry')}
                                                     aria-label={t('diary.deleteEntry')}

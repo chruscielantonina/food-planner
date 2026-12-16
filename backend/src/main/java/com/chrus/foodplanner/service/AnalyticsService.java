@@ -14,8 +14,8 @@ import java.util.*;
 
 /**
  * Service responsible for nutritional analytics, including daily caloric and macronutrient
- * balance monitoring (UC-6.1), vitamin intake and RWS deficiency tracking (UC-6.2),
- * and multi-day period summaries (UC-6.3).
+ * balance monitoring, vitamin intake and RWS deficiency tracking,
+ * and multi-day period summaries.
  */
 @Service
 @RequiredArgsConstructor
@@ -43,7 +43,7 @@ public class AnalyticsService {
     private final ScheduledMealService scheduledMealService;
 
     /**
-     * Computes the daily energy and macronutrient balance for the specified date (UC-6.1).
+     * Computes the daily energy and macronutrient balance for the specified date.
      * Aggregates both eaten and planned entries from the user's schedule, compares them
      * against {@link DieteticProfile} targets, and calculates remaining-to-consume indicators
      * and completion percentages.
@@ -71,10 +71,13 @@ public class AnalyticsService {
         for (ScheduledMeal entry : entries) {
             MacroValues values = computeExactMacros(entry);
 
-            plannedCal += values.calories;
-            plannedPro += values.protein;
-            plannedFat += values.fats;
-            plannedCarb += values.carbs;
+            // Entries added directly in the diary were never planned
+            if (!entry.isAddedInDiary()) {
+                plannedCal += values.calories;
+                plannedPro += values.protein;
+                plannedFat += values.fats;
+                plannedCarb += values.carbs;
+            }
 
             if (entry.isEaten()) {
                 eatenCal += values.calories;
@@ -122,7 +125,7 @@ public class AnalyticsService {
 
     /**
      * Computes cumulative vitamin intake (A, C, D, E, B12), daily averages, RWS realization
-     * percentages, and deficiency flags across a single day or date range (UC-6.2).
+     * percentages, and deficiency flags across a single day or date range.
      *
      * @param dateFrom    start of the analyzed range (defaults to today when both dates are null)
      * @param dateTo      end of the analyzed range (defaults to {@code dateFrom} when omitted)
@@ -174,7 +177,7 @@ public class AnalyticsService {
     }
 
     /**
-     * Generates a period nutritional summary for a chosen date range (UC-6.3), including average
+     * Generates a period nutritional summary for a chosen date range, including average
      * daily calories and macronutrients, target realization percentages, vitamin RWS coverage,
      * deficiency alerts, and a day-by-day breakdown for chart visualization.
      * Defaults to the last {@value #DEFAULT_PERIOD_DAYS} days ending today when both dates are omitted.
@@ -232,17 +235,20 @@ public class AnalyticsService {
             MacroValues values = computeExactMacros(entry);
             DayAccumulator acc = dailyMap.get(entry.getScheduledDate());
 
-            totalPlannedCal += values.calories;
-            totalPlannedPro += values.protein;
-            totalPlannedFat += values.fats;
-            totalPlannedCarb += values.carbs;
+            // Entries added directly in the diary were never planned
+            if (!entry.isAddedInDiary()) {
+                totalPlannedCal += values.calories;
+                totalPlannedPro += values.protein;
+                totalPlannedFat += values.fats;
+                totalPlannedCarb += values.carbs;
 
-            if (acc != null) {
-                acc.plannedMealsCount++;
-                acc.plannedCal += values.calories;
-                acc.plannedPro += values.protein;
-                acc.plannedFat += values.fats;
-                acc.plannedCarb += values.carbs;
+                if (acc != null) {
+                    acc.plannedMealsCount++;
+                    acc.plannedCal += values.calories;
+                    acc.plannedPro += values.protein;
+                    acc.plannedFat += values.fats;
+                    acc.plannedCarb += values.carbs;
+                }
             }
 
             if (entry.isEaten()) {
@@ -378,11 +384,14 @@ public class AnalyticsService {
         for (ScheduledMeal entry : entries) {
             VitaminValues values = computeExactVitamins(entry);
 
-            plannedA += values.vitA;
-            plannedC += values.vitC;
-            plannedD += values.vitD;
-            plannedE += values.vitE;
-            plannedB12 += values.vitB12;
+            // Entries added directly in the diary were never planned
+            if (!entry.isAddedInDiary()) {
+                plannedA += values.vitA;
+                plannedC += values.vitC;
+                plannedD += values.vitD;
+                plannedE += values.vitE;
+                plannedB12 += values.vitB12;
+            }
 
             if (entry.isEaten()) {
                 eatenA += values.vitA;

@@ -148,6 +148,50 @@ class ShoppingListServiceTest {
     }
 
     /**
+     * Verifies that food added directly in the diary is left out of a generated shopping list.
+     */
+    @Test
+    void shouldSkipDiaryOnlyEntries_whenGeneratingShoppingList() {
+        User user = createUser();
+        LocalDate from = LocalDate.of(2026, 12, 2);
+        LocalDate to = LocalDate.of(2026, 12, 2);
+
+        Ingredient rice = createIngredient("Rice");
+        Ingredient apple = createIngredient("Apple");
+
+        ScheduledMeal planned = new ScheduledMeal();
+        planned.setUser(user);
+        planned.setIngredient(rice);
+        planned.setServings(100.0);
+
+        ScheduledMeal diaryOnly = new ScheduledMeal();
+        diaryOnly.setUser(user);
+        diaryOnly.setIngredient(apple);
+        diaryOnly.setServings(150.0);
+        diaryOnly.setEaten(true);
+        diaryOnly.setAddedInDiary(true);
+
+        ShoppingListGenerateRequest request = new ShoppingListGenerateRequest();
+        request.setDateFrom(from);
+        request.setDateTo(to);
+        request.setSubtractPantry(false);
+
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                user.getId(), from, to)).thenReturn(List.of(planned, diaryOnly));
+        when(shoppingListRepository.saveAndFlush(any(ShoppingList.class))).thenAnswer(invocation -> {
+            ShoppingList list = invocation.getArgument(0);
+            list.setId(UUID.randomUUID());
+            return list;
+        });
+        when(shoppingListItemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ShoppingListResponse response = shoppingListService.generateShoppingList(request, user);
+
+        assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getName()).isEqualTo("Rice");
+    }
+
+    /**
      * Verifies that adding an unbought custom item that already exists on the list
      * merges the quantities instead of creating a duplicate entry.
      */

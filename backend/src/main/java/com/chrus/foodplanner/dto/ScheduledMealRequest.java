@@ -24,4 +24,7 @@ public class ScheduledMealRequest {
 
     @Positive(message = "Servings / quantity must be positive")
     private double servings = 1.0;
+
+    /** True when the entry is added directly in the diary (it is stored as already moved to the diary). */
+    private boolean addedInDiary;
 }

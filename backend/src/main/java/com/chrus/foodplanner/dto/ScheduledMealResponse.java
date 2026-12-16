@@ -27,6 +27,7 @@ public class ScheduledMealResponse {
     private double servings;
     private boolean isEaten;
     private boolean isPrepDay;
+    private boolean addedInDiary;
 
     private double calories;
     private double protein;

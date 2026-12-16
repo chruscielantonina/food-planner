@@ -6,7 +6,6 @@ export default function Welcome() {
 
     return (
         <div className="max-w-2xl mx-auto mt-16 p-8 bg-white rounded-xl shadow-sm border border-gray-200 text-center flex flex-col items-center gap-5">
-            <span className="text-5xl">🥗</span>
             <h1 className="text-3xl font-bold text-emerald-700">{t('welcome.title')}</h1>
             <p className="text-gray-600">{t('welcome.description')}</p>
             <div className="flex gap-3 mt-2">

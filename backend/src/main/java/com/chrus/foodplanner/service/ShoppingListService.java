@@ -65,6 +65,10 @@ public class ShoppingListService {
         Set<UUID> processedBatchIds = new HashSet<>();
 
         for (ScheduledMeal entry : scheduleEntries) {
+            // Food added directly in the diary was not planned, so there is nothing to buy for it
+            if (entry.isAddedInDiary()) {
+                continue;
+            }
             if (entry.getBatch() != null) {
                 MealPrepBatch batch = entry.getBatch();
                 if (!entry.isPrepDay() || !processedBatchIds.add(batch.getId())) {
