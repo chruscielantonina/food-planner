@@ -582,6 +582,7 @@
     "invalidServings": "Liczba porcji lub ilość musi być większa od zera.",
     "generate": {
       "button": "Generuj plan",
+      "buttonHint": "Automatycznie ułóż posiłki na wybrane dni według Twoich celów.",
       "title": "Generuj plan posiłków",
       "rangeLabel": "Okres planu",
       "presetDay": "1 dzień",
@@ -668,6 +669,7 @@
     },
     "prep": {
       "button": "Gotowanie",
+      "buttonHint": "Zaplanuj jedno gotowanie na kilka porcji i rozłóż je na kilka dni.",
       "title": "Gotowanie wieloporcjowe (Meal Prep)",
       "tabCreate": "Nowa partia",
       "tabActive": "Aktywne partie",

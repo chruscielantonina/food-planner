@@ -18,7 +18,7 @@ import MealPrepModal from './MealPrepModal';
 import { translatePlanWarning } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
 import { isOverTarget, progressPercent } from '../utils/nutrition';
-import { DiceIcon, PotIcon, SparklesIcon } from './Icons';
+import { DiceIcon, PotIcon } from './Icons';
 
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
@@ -610,9 +610,9 @@ export default function Calendar() {
                     <button
                         type="button"
                         onClick={() => setShowMealPrepModal(true)}
-                        className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer inline-flex items-center gap-1.5"
+                        title={t('calendar.prep.buttonHint')}
+                        className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
                     >
-                        <PotIcon />
                         {t('calendar.prep.button')}
                         {activeBatches.length > 0 && ` (${activeBatches.length})`}
                     </button>
@@ -620,9 +620,9 @@ export default function Calendar() {
                     <button
                         type="button"
                         onClick={() => setShowGenerateModal(true)}
-                        className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer inline-flex items-center gap-1.5"
+                        title={t('calendar.generate.buttonHint')}
+                        className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
                     >
-                        <SparklesIcon />
                         {t('calendar.generate.button')}
                     </button>
                 </div>

@@ -517,7 +517,7 @@ export default function ShoppingLists() {
 
         return (
             <div className="bg-white rounded-lg shadow-md p-6 flex flex-col gap-5 min-w-0">
-                {/* List header with rename (UC-8.9) */}
+                {/* List header with rename */}
                 <div className="flex flex-col gap-2">
                     {isRenaming ? (
                         <div className="flex flex-col gap-2">
@@ -698,7 +698,7 @@ export default function ShoppingLists() {
                     </div>
                 )}
 
-                {/* Pantry preview (UC-8.7) */}
+                {/* Pantry preview */}
                 <div className="flex flex-col gap-2 border-t border-gray-100 pt-4">
                     <button
                         type="button"
@@ -741,7 +741,7 @@ export default function ShoppingLists() {
                             }}
                             className="bg-emerald-600 text-white font-bold px-4 py-2 rounded hover:bg-emerald-700 transition text-sm cursor-pointer"
                         >
-                            ⚡ {t('shoppingList.generate')}
+                            {t('shoppingList.generate')}
                         </button>
                     </div>
                 </div>
@@ -754,13 +754,12 @@ export default function ShoppingLists() {
                 <p className="text-gray-500 text-sm text-center">{t('common.loading')}</p>
             ) : lists.length === 0 ? (
                 <div className="bg-white rounded-lg shadow-md p-10 flex flex-col items-center gap-3 text-center">
-                    <span className="text-4xl">🛒</span>
                     <p className="text-gray-700 font-semibold">{t('shoppingList.noLists')}</p>
                     <p className="text-sm text-gray-500 max-w-md">{t('shoppingList.noListsHint')}</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-[18rem_1fr] gap-5 items-start">
-                    {/* Saved lists (UC-8.7) */}
+                    {/* Saved lists */}
                     <div className="bg-white rounded-lg shadow-md p-3 flex flex-col gap-2">
                         <h3 className="text-xs font-bold text-gray-600 uppercase tracking-wide px-1 pt-1">
                             {t('shoppingList.savedLists')} ({lists.length})

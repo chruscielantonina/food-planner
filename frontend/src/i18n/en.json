@@ -582,6 +582,7 @@
     "invalidServings": "Servings or amount must be greater than zero.",
     "generate": {
       "button": "Generate plan",
+      "buttonHint": "Automatically fill the chosen days with meals that fit your targets.",
       "title": "Generate meal plan",
       "rangeLabel": "Plan period",
       "presetDay": "1 day",
@@ -668,6 +669,7 @@
     },
     "prep": {
       "button": "Meal Prep",
+      "buttonHint": "Plan one cooking session for several servings and spread them over several days.",
       "title": "Multi-serving cooking (Meal Prep)",
       "tabCreate": "New batch",
       "tabActive": "Active batches",
