@@ -86,11 +86,13 @@ public class ScheduledMealService {
         if (request.getMealId() != null || request.getIngredientId() != null) {
             if (entry.getBatch() != null) {
                 MealPrepBatch batch = entry.getBatch();
-                double restored = Math.min(batch.getTotalServings(), batch.getRemainingServings() + entry.getServings());
+                double restored = Math.min(batch.getTotalServings(),
+                        batch.getRemainingServings() + entry.getServings() + entry.getOthersServings());
                 batch.setRemainingServings(round1(restored));
                 mealPrepBatchRepository.save(batch);
                 entry.setBatch(null);
                 entry.setPrepDay(false);
+                entry.setOthersServings(0);
             }
 
             if (request.getMealId() != null) {
@@ -145,7 +147,8 @@ public class ScheduledMealService {
 
         if (entry.getBatch() != null) {
             MealPrepBatch batch = entry.getBatch();
-            double restored = Math.min(batch.getTotalServings(), batch.getRemainingServings() + entry.getServings());
+            double restored = Math.min(batch.getTotalServings(),
+                    batch.getRemainingServings() + entry.getServings() + entry.getOthersServings());
             batch.setRemainingServings(round1(restored));
             mealPrepBatchRepository.save(batch);
         }
@@ -206,6 +209,7 @@ public class ScheduledMealService {
                 .scheduledTime(entry.getScheduledTime())
                 .mealType(entry.getMealType())
                 .servings(entry.getServings())
+                .othersServings(entry.getOthersServings())
                 .isEaten(entry.isEaten())
                 .isPrepDay(entry.isPrepDay())
                 .addedInDiary(entry.isAddedInDiary())

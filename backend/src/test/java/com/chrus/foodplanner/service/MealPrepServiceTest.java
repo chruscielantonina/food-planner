@@ -148,6 +148,108 @@ class MealPrepServiceTest {
     }
 
     /**
+     * Verifies that servings for other people are stored on the scheduled meal and taken from the batch,
+     * while the user's own servings stay separate.
+     */
+    @Test
+    void shouldStoreOthersServingsAndDeductThemFromBatch() {
+        User user = createUser();
+        Meal meal = createMealWithMacros();
+
+        MealPrepRequest.BatchScheduleSlot familyDinner = new MealPrepRequest.BatchScheduleSlot();
+        familyDinner.setScheduledDate(LocalDate.of(2026, 12, 18));
+        familyDinner.setMealType(MealTypeEnum.LUNCH);
+        familyDinner.setServings(1.0);
+        familyDinner.setOthersServings(3.0);
+
+        MealPrepRequest.BatchScheduleSlot leftovers = new MealPrepRequest.BatchScheduleSlot();
+        leftovers.setScheduledDate(LocalDate.of(2026, 12, 19));
+        leftovers.setMealType(MealTypeEnum.LUNCH);
+        leftovers.setServings(1.0);
+
+        MealPrepRequest request = new MealPrepRequest();
+        request.setMealId(meal.getId());
+        request.setCookedDate(LocalDate.of(2026, 12, 18));
+        request.setTotalServings(6.0);
+        request.setScheduleSlots(List.of(familyDinner, leftovers));
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(meal));
+        when(mealPrepBatchRepository.save(any(MealPrepBatch.class))).thenAnswer(invocation -> {
+            MealPrepBatch batch = invocation.getArgument(0);
+            batch.setId(UUID.randomUUID());
+            return batch;
+        });
+        when(scheduledMealRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(scheduledMealService.mapToResponse(any(ScheduledMeal.class)))
+                .thenReturn(ScheduledMealResponse.builder().build());
+
+        MealPrepBatchResponse response = mealPrepService.createBatch(request, user);
+
+        assertThat(response.getRemainingServings()).isEqualTo(1.0);
+        assertThat(response.getOthersServings()).isEqualTo(3.0);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ScheduledMeal>> entriesCaptor = ArgumentCaptor.forClass(List.class);
+        verify(scheduledMealRepository).saveAll(entriesCaptor.capture());
+
+        List<ScheduledMeal> savedEntries = entriesCaptor.getValue();
+        assertThat(savedEntries.get(0).getServings()).isEqualTo(1.0);
+        assertThat(savedEntries.get(0).getOthersServings()).isEqualTo(3.0);
+        assertThat(savedEntries.get(1).getOthersServings()).isEqualTo(0.0);
+    }
+
+    /**
+     * Verifies that servings for other people count towards the batch total.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenOwnAndOthersServingsExceedTotal() {
+        User user = createUser();
+        Meal meal = createMealWithMacros();
+
+        MealPrepRequest.BatchScheduleSlot slot = new MealPrepRequest.BatchScheduleSlot();
+        slot.setServings(1.0);
+        slot.setOthersServings(4.0);
+
+        MealPrepRequest request = new MealPrepRequest();
+        request.setMealId(meal.getId());
+        request.setTotalServings(4.0);
+        request.setScheduleSlots(List.of(slot));
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(meal));
+
+        assertThatThrownBy(() -> mealPrepService.createBatch(request, user))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Assigned servings exceed total cooked servings.");
+
+        verify(mealPrepBatchRepository, never()).save(any());
+    }
+
+    /**
+     * Verifies that a scheduled meal without any servings is rejected.
+     */
+    @Test
+    void shouldThrowIllegalArgumentException_whenSlotHasNoServings() {
+        User user = createUser();
+        Meal meal = createMealWithMacros();
+
+        MealPrepRequest.BatchScheduleSlot slot = new MealPrepRequest.BatchScheduleSlot();
+        slot.setServings(0.0);
+
+        MealPrepRequest request = new MealPrepRequest();
+        request.setMealId(meal.getId());
+        request.setTotalServings(4.0);
+        request.setScheduleSlots(List.of(slot));
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(meal));
+
+        assertThatThrownBy(() -> mealPrepService.createBatch(request, user))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Each scheduled meal needs at least one serving.");
+
+        verify(mealPrepBatchRepository, never()).save(any());
+    }
+
+    /**
      * Verifies that assigning servings from an existing batch deducts remainingServings and creates a scheduled meal.
      */
     @Test

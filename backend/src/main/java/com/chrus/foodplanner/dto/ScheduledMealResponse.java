@@ -25,6 +25,7 @@ public class ScheduledMealResponse {
     private MealTypeEnum mealType;
 
     private double servings;
+    private double othersServings;
     private boolean isEaten;
     private boolean isPrepDay;
     private boolean addedInDiary;

@@ -17,6 +17,7 @@ import ScheduleSlotModal, { type SlotModalMode } from './ScheduleSlotModal';
 import MealPrepModal from './MealPrepModal';
 import { translatePlanWarning } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
+import { loadCalendarDraft, saveCalendarDraft } from '../utils/calendarDraft';
 import { isOverTarget, progressPercent } from '../utils/nutrition';
 import { DiceIcon, PotIcon } from './Icons';
 
@@ -91,9 +92,15 @@ export default function Calendar() {
     const [successMsg, setSuccessMsg] = useState('');
 
     // Generated plan preview (approved day by day or all at once)
-    const [draftDays, setDraftDays] = useState<Record<string, GeneratedDayPlanResponse>>({});
-    const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
-    const [lastGenOptions, setLastGenOptions] = useState<GenerationOptionsSnapshot | null>(null);
+    // Restored from sessionStorage, so the preview survives leaving the Calendar page
+    const [storedDraft] = useState(() => loadCalendarDraft());
+    const [draftDays, setDraftDays] = useState<Record<string, GeneratedDayPlanResponse>>(
+        () => storedDraft?.draftDays ?? {}
+    );
+    const [draftWarnings, setDraftWarnings] = useState<string[]>(() => storedDraft?.draftWarnings ?? []);
+    const [lastGenOptions, setLastGenOptions] = useState<GenerationOptionsSnapshot | null>(
+        () => storedDraft?.lastGenOptions ?? null
+    );
     const [approvingDate, setApprovingDate] = useState<string | null>(null);
     // Preview days that are being regenerated right now (one request per day at a time)
     const [rerollingDates, setRerollingDates] = useState<string[]>([]);
@@ -101,7 +108,11 @@ export default function Calendar() {
     // Bumped on every new plan, so late regeneration responses for an old plan are ignored
     const planVersion = useRef(0);
     // Meal ids already shown for each preview day, skipped when that day is regenerated again
-    const [rerollSeen, setRerollSeen] = useState<Record<string, string[]>>({});
+    const [rerollSeen, setRerollSeen] = useState<Record<string, string[]>>(() => storedDraft?.rerollSeen ?? {});
+
+    useEffect(() => {
+        saveCalendarDraft({ draftDays, draftWarnings, lastGenOptions, rerollSeen });
+    }, [draftDays, draftWarnings, lastGenOptions, rerollSeen]);
     const [showAllWarnings, setShowAllWarnings] = useState(false);
 
     // Modals
@@ -978,6 +989,17 @@ export default function Calendar() {
                                                                     {item.mealId
                                                                         ? t('units.portion')
                                                                         : item.unit || 'g'}
+                                                                    {(item.othersServings ?? 0) > 0 && (
+                                                                        <span>
+                                                                            {' '}
+                                                                            ·{' '}
+                                                                            {t('calendar.prep.othersOnCard', {
+                                                                                count: round1(
+                                                                                    item.othersServings ?? 0
+                                                                                ),
+                                                                            })}
+                                                                        </span>
+                                                                    )}
                                                                     {viewMode === 'day' && (
                                                                         <span>
                                                                             {' '}

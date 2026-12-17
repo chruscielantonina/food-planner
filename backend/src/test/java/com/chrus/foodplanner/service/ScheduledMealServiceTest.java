@@ -313,6 +313,34 @@ class ScheduledMealServiceTest {
     }
 
     /**
+     * Verifies that deleting a batch-linked scheduled meal also restores the servings planned for other people.
+     */
+    @Test
+    void shouldRestoreOthersServings_whenDeletingBatchLinkedScheduledMeal() {
+        User user = createUser();
+        MealPrepBatch batch = new MealPrepBatch();
+        batch.setId(UUID.randomUUID());
+        batch.setTotalServings(6.0);
+        batch.setRemainingServings(0.0);
+
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setId(UUID.randomUUID());
+        entry.setUser(user);
+        entry.setBatch(batch);
+        entry.setServings(1.0);
+        entry.setOthersServings(3.0);
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId()))
+                .thenReturn(Optional.of(entry));
+
+        scheduledMealService.deleteScheduledMeal(entry.getId(), user);
+
+        assertThat(batch.getRemainingServings()).isEqualTo(4.0);
+        verify(mealPrepBatchRepository).save(batch);
+        verify(scheduledMealRepository).delete(entry);
+    }
+
+    /**
      * Verifies that deleting a non-existent scheduled meal throws {@link ResourceNotFoundException}.
      */
     @Test

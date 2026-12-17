@@ -55,6 +55,13 @@ public class ScheduledMeal {
     @Column(nullable = false)
     private double servings = 1;
 
+    /**
+     * Servings of a meal prep batch eaten by other people at this meal.
+     * They are bought and cooked with the batch, but do not count in the user's balance.
+     */
+    @Column(name = "others_servings", nullable = false)
+    private double othersServings = 0;
+
     @Column(name = "is_eaten", nullable = false)
     private boolean isEaten = false;
 

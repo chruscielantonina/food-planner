@@ -4,6 +4,7 @@ import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -35,7 +36,10 @@ public class MealPrepRequest {
         @NotNull(message = "Meal type is required")
         private MealTypeEnum mealType;
 
-        @Positive(message = "Servings must be positive")
+        @PositiveOrZero(message = "Servings cannot be negative")
         private double servings = 1.0;
+
+        @PositiveOrZero(message = "Servings for other people cannot be negative")
+        private double othersServings = 0.0;
     }
 }

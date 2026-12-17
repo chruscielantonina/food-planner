@@ -18,6 +18,7 @@ public class MealPrepBatchResponse {
     private LocalDate cookedDate;
     private double totalServings;
     private double remainingServings;
+    private double othersServings;
 
     private double caloriesPerServing;
     private double proteinPerServing;

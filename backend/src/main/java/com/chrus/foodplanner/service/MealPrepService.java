@@ -37,8 +37,15 @@ public class MealPrepService {
         List<MealPrepRequest.BatchScheduleSlot> slots =
                 request.getScheduleSlots() != null ? request.getScheduleSlots() : List.of();
 
+        for (MealPrepRequest.BatchScheduleSlot slot : slots) {
+            if (slot.getServings() + slot.getOthersServings() <= 0) {
+                throw new IllegalArgumentException("Each scheduled meal needs at least one serving.");
+            }
+        }
+
+        // Servings for other people are taken from the batch just like the user's own servings
         double assignedServings = slots.stream()
-                .mapToDouble(MealPrepRequest.BatchScheduleSlot::getServings)
+                .mapToDouble(slot -> slot.getServings() + slot.getOthersServings())
                 .sum();
 
         if (assignedServings > request.getTotalServings()) {
@@ -65,6 +72,7 @@ public class MealPrepService {
             entry.setScheduledTime(slot.getScheduledTime());
             entry.setMealType(slot.getMealType());
             entry.setServings(slot.getServings());
+            entry.setOthersServings(slot.getOthersServings());
             entry.setEaten(false);
             entry.setPrepDay(i == 0);
             createdEntries.add(entry);
@@ -164,6 +172,10 @@ public class MealPrepService {
                 .map(scheduledMealService::mapToResponse)
                 .collect(Collectors.toList());
 
+        double othersServings = entries.stream()
+                .mapToDouble(ScheduledMeal::getOthersServings)
+                .sum();
+
         return MealPrepBatchResponse.builder()
                 .id(batch.getId())
                 .mealId(meal.getId())
@@ -172,6 +184,7 @@ public class MealPrepService {
                 .cookedDate(batch.getCookedDate())
                 .totalServings(batch.getTotalServings())
                 .remainingServings(batch.getRemainingServings())
+                .othersServings(round1(othersServings))
                 .caloriesPerServing(Math.round(calories))
                 .proteinPerServing(round1(protein))
                 .fatsPerServing(round1(fats))

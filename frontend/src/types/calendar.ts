@@ -14,6 +14,8 @@ export interface ScheduledMealResponse {
     scheduledTime: string | null;
     mealType: MealType;
     servings: number;
+    /** Servings of a meal prep batch eaten by other people; not counted in the user's balance */
+    othersServings?: number;
     isEaten?: boolean;
     eaten?: boolean;
     isPrepDay?: boolean;
@@ -155,6 +157,7 @@ export interface MealPrepBatchResponse {
     cookedDate: string;
     totalServings: number;
     remainingServings: number;
+    othersServings?: number;
     caloriesPerServing: number;
     proteinPerServing: number;
     fatsPerServing: number;
@@ -171,6 +174,7 @@ export interface MealPrepRequest {
         scheduledTime?: string | null;
         mealType: MealType;
         servings: number;
+        othersServings?: number;
     }[];
 }
 

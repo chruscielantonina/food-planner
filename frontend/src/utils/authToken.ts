@@ -1,3 +1,5 @@
+import { clearCalendarDraft } from './calendarDraft';
+
 /** localStorage keys that hold the current session. */
 export const TOKEN_KEY = 'jwt_token';
 export const ROLE_KEY = 'user_role';
@@ -38,7 +40,9 @@ export function getValidStoredToken(): string | null {
     return token;
 }
 
+/** Removes the session and data tied to it, such as an unsaved calendar preview. */
 export function clearStoredAuth(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(ROLE_KEY);
+    clearCalendarDraft();
 }

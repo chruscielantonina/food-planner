@@ -6,7 +6,6 @@ import type { MealType } from '../types/diary';
 import type { Meal } from '../types/meal';
 import type { MealPrepBatchResponse, MealPrepRequest } from '../types/calendar';
 import { localizedName } from '../utils/localizedName';
-import { PotIcon } from './Icons';
 
 interface MealPrepModalProps {
     initialDate: string;
@@ -23,10 +22,14 @@ const ALL_MEAL_TYPES: MealType[] = [
     'DINNER',
 ];
 
+// Date, meal type, own servings, servings for others, remove button (date gets its own line on phones)
+const SLOT_GRID = 'grid-cols-[1fr_64px_64px_auto] sm:grid-cols-[1fr_1fr_64px_64px_auto]';
+
 interface DraftPrepSlot {
     scheduledDate: string;
     mealType: MealType;
     servings: string;
+    othersServings: string;
 }
 
 function addDaysToKey(dateKey: string, delta: number): string {
@@ -62,8 +65,13 @@ export default function MealPrepModal({
     const [totalServings, setTotalServings] = useState('4');
     const [defaultMealType, setDefaultMealType] = useState<MealType>('LUNCH');
     const [slots, setSlots] = useState<DraftPrepSlot[]>([
-        { scheduledDate: initialDate, mealType: 'LUNCH', servings: '1' },
-        { scheduledDate: addDaysToKey(initialDate, 1), mealType: 'LUNCH', servings: '1' },
+        { scheduledDate: initialDate, mealType: 'LUNCH', servings: '1', othersServings: '0' },
+        {
+            scheduledDate: addDaysToKey(initialDate, 1),
+            mealType: 'LUNCH',
+            servings: '1',
+            othersServings: '0',
+        },
     ]);
 
     const [saving, setSaving] = useState(false);
@@ -93,6 +101,7 @@ export default function MealPrepModal({
                 scheduledDate: addDaysToKey(cookedDate, i),
                 mealType: defaultMealType,
                 servings: String(servingsPerSlot),
+                othersServings: '0',
             });
         }
         setSlots(next);
@@ -106,6 +115,7 @@ export default function MealPrepModal({
                 scheduledDate: addDaysToKey(lastDate, 1),
                 mealType: defaultMealType,
                 servings: '1',
+                othersServings: '0',
             },
         ]);
     };
@@ -120,10 +130,15 @@ export default function MealPrepModal({
         setSlots((prev) => prev.filter((_, idx) => idx !== index));
     };
 
-    const assignedSum = slots.reduce((sum, s) => {
-        const v = parseFloat(s.servings);
-        return sum + (Number.isFinite(v) && v > 0 ? v : 0);
-    }, 0);
+    // Empty or invalid fields count as zero servings
+    const toServings = (value: string): number => {
+        const v = parseFloat(value);
+        return Number.isFinite(v) && v > 0 ? v : 0;
+    };
+
+    const mineSum = slots.reduce((sum, s) => sum + toServings(s.servings), 0);
+    const othersSum = slots.reduce((sum, s) => sum + toServings(s.othersServings), 0);
+    const assignedSum = mineSum + othersSum;
 
     const parsedTotal = parseFloat(totalServings) || 0;
 
@@ -143,18 +158,21 @@ export default function MealPrepModal({
             setError(t('calendar.prep.exceedsTotal'));
             return;
         }
+        if (slots.some((s) => toServings(s.servings) + toServings(s.othersServings) <= 0)) {
+            setError(t('calendar.prep.slotEmpty'));
+            return;
+        }
 
         const payload: MealPrepRequest = {
             mealId: selectedMealId,
             cookedDate,
             totalServings: parsedTotal,
-            scheduleSlots: slots
-                .filter((s) => parseFloat(s.servings) > 0)
-                .map((s) => ({
-                    scheduledDate: s.scheduledDate,
-                    mealType: s.mealType,
-                    servings: parseFloat(s.servings),
-                })),
+            scheduleSlots: slots.map((s) => ({
+                scheduledDate: s.scheduledDate,
+                mealType: s.mealType,
+                servings: toServings(s.servings),
+                othersServings: toServings(s.othersServings),
+            })),
         };
 
         setSaving(true);
@@ -196,8 +214,7 @@ export default function MealPrepModal({
                 className="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden"
             >
                 <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-                    <h3 className="text-xl font-bold text-emerald-600 flex items-center gap-2">
-                        <PotIcon className="w-5 h-5" />
+                    <h3 className="text-xl font-bold text-emerald-600">
                         {t('calendar.prep.title')}
                     </h3>
                     <button
@@ -356,10 +373,25 @@ export default function MealPrepModal({
                                     </p>
                                 ) : (
                                     <div className="flex flex-col gap-2">
+                                        <div
+                                            className={`grid ${SLOT_GRID} gap-2 text-[11px] font-semibold text-gray-500`}
+                                        >
+                                            <span className="hidden sm:block">
+                                                {t('calendar.prep.colDate')}
+                                            </span>
+                                            <span>{t('calendar.prep.colMealType')}</span>
+                                            <span className="text-right">
+                                                {t('calendar.prep.colMine')}
+                                            </span>
+                                            <span className="text-right">
+                                                {t('calendar.prep.colOthers')}
+                                            </span>
+                                            <span className="w-4" />
+                                        </div>
                                         {slots.map((slot, idx) => (
                                             <div
                                                 key={idx}
-                                                className="grid grid-cols-[1fr_72px_auto] sm:grid-cols-[1fr_1fr_72px_auto] gap-2 items-center pb-2 sm:pb-0 border-b border-gray-100 sm:border-0 last:border-0 last:pb-0"
+                                                className={`grid ${SLOT_GRID} gap-2 items-center pb-2 sm:pb-0 border-b border-gray-100 sm:border-0 last:border-0 last:pb-0`}
                                             >
                                                 <input
                                                     type="date"
@@ -369,7 +401,7 @@ export default function MealPrepModal({
                                                             scheduledDate: e.target.value,
                                                         })
                                                     }
-                                                    className="col-span-3 sm:col-span-1 border border-gray-300 p-1.5 rounded text-xs"
+                                                    className="col-span-4 sm:col-span-1 border border-gray-300 p-1.5 rounded text-xs"
                                                     required
                                                 />
                                                 <select
@@ -390,13 +422,30 @@ export default function MealPrepModal({
                                                 <input
                                                     type="number"
                                                     step="any"
-                                                    min="0.1"
+                                                    min="0"
                                                     value={slot.servings}
                                                     onChange={(e) =>
                                                         updateSlot(idx, { servings: e.target.value })
                                                     }
+                                                    aria-label={t('calendar.prep.colMine')}
                                                     className="border border-gray-300 p-1.5 rounded text-xs text-right"
-                                                    required
+                                                />
+                                                <input
+                                                    type="number"
+                                                    step="any"
+                                                    min="0"
+                                                    value={slot.othersServings}
+                                                    onChange={(e) =>
+                                                        updateSlot(idx, {
+                                                            othersServings: e.target.value,
+                                                        })
+                                                    }
+                                                    aria-label={t('calendar.prep.colOthers')}
+                                                    className={`border border-gray-300 p-1.5 rounded text-xs text-right ${
+                                                        toServings(slot.othersServings) > 0
+                                                            ? ''
+                                                            : 'text-gray-400'
+                                                    }`}
                                                 />
                                                 <button
                                                     type="button"
@@ -411,6 +460,51 @@ export default function MealPrepModal({
                                     </div>
                                 )}
                             </div>
+
+                            {/* Split between the user's own servings and servings for other people */}
+                            {parsedTotal > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <div className="flex h-2 rounded-full overflow-hidden bg-gray-200">
+                                        <div
+                                            className="bg-emerald-600"
+                                            style={{
+                                                width: `${Math.min(100, (mineSum / parsedTotal) * 100)}%`,
+                                            }}
+                                        />
+                                        <div
+                                            className="bg-emerald-300"
+                                            style={{
+                                                width: `${Math.min(
+                                                    100 - Math.min(100, (mineSum / parsedTotal) * 100),
+                                                    (othersSum / parsedTotal) * 100
+                                                )}%`,
+                                            }}
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+                                        <span className="flex items-center gap-1.5">
+                                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" />
+                                            {t('calendar.prep.mine')}:{' '}
+                                            <strong className="text-gray-800">{round1(mineSum)}</strong>
+                                        </span>
+                                        <span className="flex items-center gap-1.5">
+                                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-300" />
+                                            {t('calendar.prep.others')}:{' '}
+                                            <strong className="text-gray-800">{round1(othersSum)}</strong>
+                                        </span>
+                                        <span
+                                            className={`ml-auto ${
+                                                assignedSum > parsedTotal + 0.001 ? 'text-red-600 font-semibold' : ''
+                                            }`}
+                                        >
+                                            {t('calendar.prep.sumTotal', {
+                                                assigned: round1(assignedSum),
+                                                total: round1(parsedTotal),
+                                            })}
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
                                 <button
@@ -449,6 +543,13 @@ export default function MealPrepModal({
                                                 {t('calendar.prep.cookedOn')}: {batch.cookedDate} ·{' '}
                                                 {Math.round(batch.caloriesPerServing)} kcal /{' '}
                                                 {t('units.portion')}
+                                                {(batch.othersServings ?? 0) > 0 && (
+                                                    <>
+                                                        {' '}
+                                                        · {t('calendar.prep.others')}:{' '}
+                                                        {round1(batch.othersServings ?? 0)}
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
                                         <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
