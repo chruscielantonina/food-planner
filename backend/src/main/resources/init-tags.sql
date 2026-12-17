@@ -1,25 +1,54 @@
--- 1. Meal category tag
+-- Seed data for the tag table.
+-- Meal time tags are used by the plan generator to match meals to slots;
+-- diet tags describe meals; exclusion tags can be chosen as hard exclusions in the dietetic profile.
+-- The script is idempotent: tags that already exist (in either language) are skipped.
 INSERT INTO tag (id, name, name_en)
-SELECT gen_random_uuid(), 'Śniadanie', 'breakfast'
-    WHERE NOT EXISTS (
-    SELECT 1 FROM tag WHERE LOWER(name) = LOWER('Śniadanie')
+SELECT gen_random_uuid(), v.name, v.name_en
+FROM (VALUES
+          -- Meal time
+          ('Śniadanie', 'breakfast'),
+          ('Drugie śniadanie', 'second breakfast'),
+          ('Obiad', 'lunch'),
+          ('Przekąska', 'snack'),
+          ('Kolacja', 'dinner'),
+          -- Diet
+          ('Wegetariańskie', 'vegetarian'),
+          ('Wegańskie', 'vegan'),
+          ('Wysokobiałkowe', 'high-protein'),
+          ('Lekkostrawne', 'easily digestible'),
+          -- Exclusion
+          ('Mięso', 'meat'),
+          ('Ryby', 'fish'),
+          ('Nabiał', 'dairy'),
+          ('Jaja', 'eggs'),
+          ('Gluten', 'gluten'),
+          ('Orzechy', 'nuts'),
+          ('Soja', 'soy')
+     ) AS v(name, name_en)
+WHERE NOT EXISTS (
+    SELECT 1 FROM tag t
+    WHERE LOWER(t.name) = LOWER(v.name)
+       OR LOWER(t.name_en) = LOWER(v.name_en)
 );
 
--- 2. Nutrition feature tag
-INSERT INTO tag (id, name, name_en)
-SELECT gen_random_uuid(), 'Wysokobiałkowe', 'high-protein'
-    WHERE NOT EXISTS (
-    SELECT 1 FROM tag WHERE LOWER(name) = LOWER('Wysokobiałkowe')
-);
-
--- 3. Allergen / exclusion tag
-INSERT INTO tag (id, name, name_en)
-SELECT gen_random_uuid(), 'Nabiał', 'dairy'
-    WHERE NOT EXISTS (
-    SELECT 1 FROM tag WHERE LOWER(name) = LOWER('Nabiał')
-);
-
--- Fill in English names for seed tags created before the name_en column existed
-UPDATE tag SET name_en = 'breakfast' WHERE LOWER(name) = LOWER('Śniadanie') AND name_en IS NULL;
-UPDATE tag SET name_en = 'high-protein' WHERE LOWER(name) = LOWER('Wysokobiałkowe') AND name_en IS NULL;
-UPDATE tag SET name_en = 'dairy' WHERE LOWER(name) = LOWER('Nabiał') AND name_en IS NULL;
+-- Fill in English names for tags created before the name_en column existed
+UPDATE tag t SET name_en = v.name_en
+    FROM (VALUES
+    ('Śniadanie', 'breakfast'),
+    ('Drugie śniadanie', 'second breakfast'),
+    ('Obiad', 'lunch'),
+    ('Przekąska', 'snack'),
+    ('Kolacja', 'dinner'),
+    ('Wegetariańskie', 'vegetarian'),
+    ('Wegańskie', 'vegan'),
+    ('Wysokobiałkowe', 'high-protein'),
+    ('Lekkostrawne', 'easily digestible'),
+    ('Mięso', 'meat'),
+    ('Ryby', 'fish'),
+    ('Nabiał', 'dairy'),
+    ('Jaja', 'eggs'),
+    ('Gluten', 'gluten'),
+    ('Orzechy', 'nuts'),
+    ('Soja', 'soy')
+    ) AS v(name, name_en)
+WHERE LOWER(t.name) = LOWER(v.name) AND t.name_en IS NULL;

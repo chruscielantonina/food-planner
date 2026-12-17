@@ -1,6 +1,9 @@
--- =========================================================
--- 1. Full meal (1 serving, leading ingredient, 2 ingredients, 2 tags)
--- =========================================================
+-- Seed data for public example meals owned by the admin account.
+-- Ingredient weights are given for the whole recipe (default_servings portions).
+-- Meals, ingredients, tags and recipe steps are matched by name, so the script is idempotent
+-- and skips rows whose ingredient or tag does not exist.
+
+-- 1. Meals
 INSERT INTO meal (
     id, user_id, name, name_en, default_servings, is_public,
     parent_meal_id, leading_ingredient_id, created_at
@@ -8,302 +11,2053 @@ INSERT INTO meal (
 SELECT
     gen_random_uuid(),
     (SELECT id FROM users WHERE role = 'ADMIN' ORDER BY created_at ASC LIMIT 1),
-    'Owsianka białkowa ze skyrem',
-    'Protein oatmeal with skyr',
-    1,
-    true,
+    v.name, v.name_en, v.default_servings, true,
     NULL,
-    (SELECT id FROM ingredient WHERE name = 'Płatki owsiane górskie' LIMIT 1),
+    (SELECT i.id FROM ingredient i WHERE i.name = v.leading_ingredient AND i.verified = true ORDER BY i.created_at LIMIT 1),
     NOW()
+FROM (VALUES
+    -- name, name_en, default servings, leading ingredient
+    ('Owsianka z bananem i orzechami', 'Oatmeal with banana and walnuts', 1, 'Płatki owsiane'),
+    ('Jajecznica ze szczypiorkiem', 'Scrambled eggs with chives', 1, 'Jajko kurze'),
+    ('Kanapki z serkiem wiejskim i rzodkiewką', 'Cottage cheese and radish sandwiches', 1, 'Serek wiejski'),
+    ('Jogurt grecki z granolą i borówkami', 'Greek yogurt with granola and blueberries', 1, 'Jogurt grecki naturalny 0%'),
+    ('Omlet ze szpinakiem i fetą', 'Spinach and feta omelette', 1, 'Jajko kurze'),
+    ('Placuszki owsiane z jabłkiem', 'Oat pancakes with apple', 1, 'Płatki owsiane'),
+    ('Tosty z awokado i jajkiem', 'Avocado toast with egg', 1, 'Awokado'),
+    ('Pudding chia z malinami', 'Chia pudding with raspberries', 1, 'Nasiona chia'),
+    ('Tofucznica z warzywami', 'Tofu scramble with vegetables', 1, 'Tofu naturalne'),
+    ('Koktajl bananowo-truskawkowy', 'Banana and strawberry smoothie', 1, 'Kefir'),
+    ('Hummus z warzywami', 'Hummus with vegetable sticks', 1, 'Hummus'),
+    ('Wafle ryżowe z masłem orzechowym i bananem', 'Rice cakes with peanut butter and banana', 1, 'Wafle ryżowe'),
+    ('Jabłko z migdałami', 'Apple with almonds', 1, 'Jabłko'),
+    ('Serek wiejski z warzywami', 'Cottage cheese with vegetables', 1, 'Serek wiejski'),
+    ('Kanapka z szynką i warzywami', 'Ham and vegetable sandwich', 1, 'Szynka gotowana w plastrach'),
+    ('Jogurt naturalny z kiwi i orzechami', 'Plain yogurt with kiwi and walnuts', 1, 'Jogurt naturalny'),
+    ('Kurczak z kaszą gryczaną i brokułem', 'Chicken with buckwheat and broccoli', 1, 'Pierś z kurczaka'),
+    ('Spaghetti bolognese', 'Spaghetti bolognese', 4, 'Wołowina mielona 10% tł.'),
+    ('Pieczony łosoś z ziemniakami i fasolką', 'Baked salmon with potatoes and green beans', 1, 'Łosoś atlantycki'),
+    ('Schab duszony z pęczakiem i surówką z kapusty', 'Braised pork loin with pearl barley and coleslaw', 2, 'Schab wieprzowy'),
+    ('Leczo z kiełbasą', 'Lecso with sausage', 3, 'Kiełbasa wędzona'),
+    ('Curry z ciecierzycą i szpinakiem', 'Chickpea and spinach curry', 3, 'Ciecierzyca z puszki'),
+    ('Zupa krem z dyni', 'Pumpkin cream soup', 4, 'Dynia'),
+    ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Turkey meatballs in tomato sauce with rice', 3, 'Pierś z indyka'),
+    ('Dorsz z warzywami na parze', 'Steamed cod with vegetables', 1, 'Dorsz'),
+    ('Udka z kurczaka pieczone z batatami', 'Roasted chicken thighs with sweet potatoes', 2, 'Udo z kurczaka bez skóry'),
+    ('Zupa z czerwonej soczewicy', 'Red lentil soup', 4, 'Soczewica czerwona'),
+    ('Makaron z kurczakiem i szpinakiem', 'Pasta with chicken and spinach', 2, 'Pierś z kurczaka'),
+    ('Śledź w śmietanie z ziemniakami', 'Herring in sour cream with potatoes', 1, 'Śledź'),
+    ('Sałatka grecka', 'Greek salad', 1, 'Ser feta'),
+    ('Sałatka z tuńczykiem i jajkiem', 'Tuna and egg salad', 1, 'Tuńczyk w sosie własnym'),
+    ('Tortilla z kurczakiem i warzywami', 'Chicken and vegetable wrap', 1, 'Pierś z kurczaka'),
+    ('Kanapki z pastą z makreli', 'Mackerel spread sandwiches', 1, 'Makrela'),
+    ('Caprese z pieczywem', 'Caprese salad with bread', 1, 'Mozzarella light'),
+    ('Szakszuka', 'Shakshuka', 2, 'Jajko kurze'),
+    ('Kasza jaglana z pieczonymi warzywami', 'Millet with roasted vegetables', 1, 'Kasza jaglana'),
+    ('Komosa ryżowa z burakiem i fetą', 'Quinoa with beetroot and feta', 1, 'Komosa ryżowa'),
+    ('Kasza jaglana na mleku z jabłkiem', 'Millet porridge with apple', 1, 'Kasza jaglana'),
+    ('Pasta jajeczna ze szczypiorkiem', 'Egg spread with chives', 1, 'Jajko kurze'),
+    ('Owsianka proteinowa z borówkami', 'Protein oatmeal with blueberries', 1, 'Płatki owsiane'),
+    ('Naleśniki z ricottą i truskawkami', 'Crepes with ricotta and strawberries', 2, 'Mąka pszenna'),
+    ('Kanapki z łososiem wędzonym', 'Smoked salmon sandwiches', 1, 'Łosoś wędzony'),
+    ('Musli z jogurtem i jabłkiem', 'Muesli with yogurt and apple', 1, 'Płatki owsiane'),
+    ('Płatki kukurydziane z mlekiem i bananem', 'Corn flakes with milk and banana', 1, 'Płatki kukurydziane'),
+    ('Kanapki z hummusem i warzywami', 'Hummus and vegetable sandwiches', 1, 'Hummus'),
+    ('Omlet biszkoptowy z malinami', 'Fluffy omelette with raspberries', 1, 'Jajko kurze'),
+    ('Pancakes bananowe z borówkami', 'Banana pancakes with blueberries', 1, 'Banan'),
+    ('Kasza manna z musem truskawkowym', 'Semolina porridge with strawberry sauce', 1, 'Kasza manna'),
+    ('Tost francuski z truskawkami', 'French toast with strawberries', 1, 'Chleb pszenny'),
+    ('Jajka na miękko z pieczywem', 'Soft-boiled eggs with bread', 1, 'Jajko kurze'),
+    ('Miska jogurtowa z mango', 'Mango yogurt bowl', 1, 'Jogurt grecki naturalny 0%'),
+    ('Koktajl szpinakowy z kiwi', 'Spinach and kiwi smoothie', 1, 'Kefir'),
+    ('Sałatka owocowa z jogurtem', 'Fruit salad with yogurt', 1, 'Jogurt naturalny'),
+    ('Pieczywo chrupkie z serkiem i pomidorem', 'Crispbread with cottage cheese and tomato', 1, 'Serek wiejski'),
+    ('Edamame z sezamem', 'Edamame with sesame', 1, 'Edamame'),
+    ('Mieszanka orzechów i suszonych owoców', 'Nut and dried fruit mix', 1, 'Migdały'),
+    ('Jogurt grecki z pistacjami i granatem', 'Greek yogurt with pistachios and pomegranate', 1, 'Jogurt grecki naturalny 0%'),
+    ('Pieczona ciecierzyca', 'Roasted chickpeas', 1, 'Ciecierzyca z puszki'),
+    ('Koktajl jagodowy z owsianką', 'Blueberry oat smoothie', 1, 'Borówki mrożone'),
+    ('Warzywa z dipem jogurtowym', 'Vegetable sticks with yogurt dip', 1, 'Jogurt grecki naturalny 0%'),
+    ('Sałatka owocowa z ananasem i mango', 'Pineapple and mango salad', 1, 'Ananas'),
+    ('Serek wiejski z brzoskwinią', 'Cottage cheese with peach', 1, 'Serek wiejski'),
+    ('Zupa pomidorowa z ryżem', 'Tomato soup with rice', 4, 'Passata pomidorowa'),
+    ('Rosół z makaronem', 'Chicken broth with noodles', 4, 'Udo z kurczaka bez skóry'),
+    ('Krupnik', 'Barley soup', 4, 'Kasza jęczmienna pęczak'),
+    ('Zupa ogórkowa', 'Pickled cucumber soup', 4, 'Ogórek kiszony'),
+    ('Barszcz czerwony z ziemniakami', 'Beetroot soup with potatoes', 4, 'Burak'),
+    ('Grochówka', 'Split pea soup', 4, 'Groch łuskany'),
+    ('Gulasz wołowy z kaszą gryczaną', 'Beef goulash with buckwheat', 4, 'Wołowina, udziec'),
+    ('Kotlety mielone z ziemniakami i mizerią', 'Meat patties with potatoes and cucumber salad', 4, 'Mięso mielone wieprzowe'),
+    ('Indyk w sosie curry z ryżem', 'Turkey curry with rice', 3, 'Pierś z indyka'),
+    ('Kurczak teriyaki z ryżem i brokułem', 'Teriyaki chicken with rice and broccoli', 2, 'Pierś z kurczaka'),
+    ('Pstrąg pieczony z pęczakiem i surówką', 'Baked trout with pearl barley and salad', 1, 'Pstrąg'),
+    ('Makaron z tuńczykiem w sosie pomidorowym', 'Pasta with tuna in tomato sauce', 2, 'Tuńczyk w sosie własnym'),
+    ('Risotto z grzybami', 'Mushroom risotto', 3, 'Pieczarki'),
+    ('Chili con carne z ryżem', 'Chili con carne with rice', 4, 'Wołowina mielona 10% tł.'),
+    ('Gołąbki w sosie pomidorowym', 'Cabbage rolls in tomato sauce', 4, 'Mięso mielone z indyka'),
+    ('Bigos', 'Hunter''s stew', 6, 'Kapusta kiszona'),
+    ('Schab pieczony z ziemniakami i buraczkami', 'Roast pork loin with potatoes and beetroot', 4, 'Schab wieprzowy'),
+    ('Wątróbka z cebulą i jabłkiem', 'Chicken liver with onion and apple', 2, 'Wątróbka drobiowa'),
+    ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Breaded cod with potatoes and sauerkraut salad', 1, 'Dorsz'),
+    ('Bulgur z kurczakiem i warzywami', 'Bulgur with chicken and vegetables', 2, 'Udo z kurczaka bez skóry'),
+    ('Fasolka po bretońsku', 'Polish baked beans with sausage', 4, 'Fasola biała z puszki'),
+    ('Kurczak pieczony z warzywami korzeniowymi', 'Roast chicken with root vegetables', 2, 'Pierś z kurczaka'),
+    ('Smażony ryż z jajkiem i warzywami', 'Egg fried rice with vegetables', 2, 'Ryż biały'),
+    ('Tofu z makaronem ryżowym i warzywami', 'Tofu stir-fry with rice noodles', 2, 'Tofu naturalne'),
+    ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Lentil patties with red cabbage salad', 3, 'Soczewica zielona'),
+    ('Ryba po grecku', 'Greek-style fish', 3, 'Mintaj'),
+    ('Zapiekanka makaronowa z brokułem', 'Pasta bake with broccoli', 3, 'Makaron pełnoziarnisty'),
+    ('Łosoś z kaszą jaglaną i szparagami', 'Salmon with millet and asparagus', 1, 'Łosoś atlantycki'),
+    ('Indyk z kurkami i pęczakiem', 'Turkey with chanterelles and pearl barley', 2, 'Pierś z indyka'),
+    ('Miska z tempehem i komosą', 'Tempeh and quinoa bowl', 1, 'Tempeh'),
+    ('Sałatka z kurczakiem i awokado', 'Chicken and avocado salad', 1, 'Pierś z kurczaka'),
+    ('Tabbouleh', 'Tabbouleh', 1, 'Kasza bulgur'),
+    ('Wrap z hummusem i ciecierzycą', 'Hummus and chickpea wrap', 1, 'Ciecierzyca z puszki'),
+    ('Pita z kurczakiem i sosem czosnkowym', 'Chicken pita with garlic sauce', 1, 'Pierś z kurczaka'),
+    ('Zupa krem z brokułów', 'Broccoli cream soup', 3, 'Brokuł'),
+    ('Placki z cukinii z jogurtem', 'Zucchini fritters with yogurt', 2, 'Cukinia'),
+    ('Sałatka z łososiem wędzonym i jajkiem', 'Smoked salmon and egg salad', 1, 'Łosoś wędzony'),
+    ('Sałatka z ciecierzycą i fetą', 'Chickpea and feta salad', 1, 'Ciecierzyca z puszki'),
+    ('Bruschetta z pomidorami i mozzarellą', 'Tomato and mozzarella bruschetta', 1, 'Bagietka'),
+    ('Pieczony batat z fasolą i jogurtem', 'Baked sweet potato with beans and yogurt', 1, 'Batat'),
+    ('Omlet z warzywami i szynką', 'Vegetable and ham omelette', 1, 'Jajko kurze'),
+    ('Sałatka makaronowa z tuńczykiem', 'Pasta salad with tuna', 1, 'Tuńczyk w sosie własnym'),
+    ('Szparagi z jajkiem i szynką', 'Asparagus with egg and ham', 1, 'Szparagi'),
+    ('Zupa krem z kalafiora', 'Cauliflower cream soup', 3, 'Kalafior'),
+    ('Kasza gryczana z jajkiem i kefirem', 'Buckwheat with egg and kefir', 1, 'Kasza gryczana'),
+    ('Sałatka z burakiem i kozim serem', 'Beetroot and goat cheese salad', 1, 'Burak'),
+    ('Kanapki z serem i pomidorem', 'Cheese and tomato sandwiches', 1, 'Ser edamski')
+    ) AS v(name, name_en, default_servings, leading_ingredient)
 WHERE NOT EXISTS (
-    SELECT 1 FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true
+    SELECT 1 FROM meal m WHERE m.name = v.name AND m.is_public = true
     );
 
--- Ingredient 1
+-- 2. Ingredients of each meal (grams for the whole recipe)
 INSERT INTO meal_ingredient (id, meal_id, ingredient_id, weight_g)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    (SELECT id FROM ingredient WHERE name = 'Płatki owsiane górskie' LIMIT 1),
-    60.0
+SELECT gen_random_uuid(), m.id, i.id, v.weight_g
+FROM (VALUES
+          -- meal name, ingredient name, grams
+          -- Oatmeal with banana and walnuts
+          ('Owsianka z bananem i orzechami', 'Płatki owsiane', 50.0),
+          ('Owsianka z bananem i orzechami', 'Mleko 3,2%', 200.0),
+          ('Owsianka z bananem i orzechami', 'Banan', 100.0),
+          ('Owsianka z bananem i orzechami', 'Orzechy włoskie', 15.0),
+          ('Owsianka z bananem i orzechami', 'Miód', 10.0),
+          -- Scrambled eggs with chives
+          ('Jajecznica ze szczypiorkiem', 'Jajko kurze', 150.0),
+          ('Jajecznica ze szczypiorkiem', 'Masło', 3.0),
+          ('Jajecznica ze szczypiorkiem', 'Szczypiorek', 5.0),
+          ('Jajecznica ze szczypiorkiem', 'Chleb żytni', 100.0),
+          ('Jajecznica ze szczypiorkiem', 'Pomidor', 120.0),
+          -- Cottage cheese and radish sandwiches
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Chleb pełnoziarnisty', 70.0),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Serek wiejski', 150.0),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Rzodkiewka', 50.0),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Ogórek', 80.0),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Szczypiorek', 5.0),
+          -- Greek yogurt with granola and blueberries
+          ('Jogurt grecki z granolą i borówkami', 'Jogurt grecki naturalny 0%', 200.0),
+          ('Jogurt grecki z granolą i borówkami', 'Granola', 40.0),
+          ('Jogurt grecki z granolą i borówkami', 'Borówki amerykańskie', 80.0),
+          ('Jogurt grecki z granolą i borówkami', 'Miód', 10.0),
+          -- Spinach and feta omelette
+          ('Omlet ze szpinakiem i fetą', 'Jajko kurze', 100.0),
+          ('Omlet ze szpinakiem i fetą', 'Szpinak', 50.0),
+          ('Omlet ze szpinakiem i fetą', 'Ser feta', 25.0),
+          ('Omlet ze szpinakiem i fetą', 'Oliwa z oliwek', 5.0),
+          ('Omlet ze szpinakiem i fetą', 'Chleb pszenny', 70.0),
+          -- Oat pancakes with apple
+          ('Placuszki owsiane z jabłkiem', 'Płatki owsiane', 60.0),
+          ('Placuszki owsiane z jabłkiem', 'Jajko kurze', 50.0),
+          ('Placuszki owsiane z jabłkiem', 'Jogurt naturalny', 100.0),
+          ('Placuszki owsiane z jabłkiem', 'Jabłko', 150.0),
+          ('Placuszki owsiane z jabłkiem', 'Cynamon', 2.0),
+          ('Placuszki owsiane z jabłkiem', 'Olej rzepakowy', 5.0),
+          -- Avocado toast with egg
+          ('Tosty z awokado i jajkiem', 'Chleb pełnoziarnisty', 90.0),
+          ('Tosty z awokado i jajkiem', 'Awokado', 50.0),
+          ('Tosty z awokado i jajkiem', 'Jajko kurze', 50.0),
+          ('Tosty z awokado i jajkiem', 'Pomidor', 60.0),
+          ('Tosty z awokado i jajkiem', 'Pieprz czarny', 0.5),
+          -- Chia pudding with raspberries
+          ('Pudding chia z malinami', 'Nasiona chia', 20.0),
+          ('Pudding chia z malinami', 'Napój migdałowy niesłodzony', 200.0),
+          ('Pudding chia z malinami', 'Maliny', 150.0),
+          ('Pudding chia z malinami', 'Banan', 60.0),
+          ('Pudding chia z malinami', 'Migdały', 5.0),
+          -- Tofu scramble with vegetables
+          ('Tofucznica z warzywami', 'Tofu naturalne', 150.0),
+          ('Tofucznica z warzywami', 'Papryka czerwona', 60.0),
+          ('Tofucznica z warzywami', 'Cebula', 30.0),
+          ('Tofucznica z warzywami', 'Szpinak', 30.0),
+          ('Tofucznica z warzywami', 'Olej rzepakowy', 5.0),
+          ('Tofucznica z warzywami', 'Chleb żytni', 70.0),
+          -- Banana and strawberry smoothie
+          ('Koktajl bananowo-truskawkowy', 'Kefir', 250.0),
+          ('Koktajl bananowo-truskawkowy', 'Banan', 100.0),
+          ('Koktajl bananowo-truskawkowy', 'Truskawki', 100.0),
+          -- Hummus with vegetable sticks
+          ('Hummus z warzywami', 'Hummus', 40.0),
+          ('Hummus z warzywami', 'Marchew', 80.0),
+          ('Hummus z warzywami', 'Ogórek', 80.0),
+          ('Hummus z warzywami', 'Papryka czerwona', 80.0),
+          ('Hummus z warzywami', 'Pieczywo chrupkie żytnie', 20.0),
+          -- Rice cakes with peanut butter and banana
+          ('Wafle ryżowe z masłem orzechowym i bananem', 'Wafle ryżowe', 30.0),
+          ('Wafle ryżowe z masłem orzechowym i bananem', 'Masło orzechowe', 20.0),
+          ('Wafle ryżowe z masłem orzechowym i bananem', 'Banan', 60.0),
+          -- Apple with almonds
+          ('Jabłko z migdałami', 'Jabłko', 180.0),
+          ('Jabłko z migdałami', 'Migdały', 15.0),
+          -- Cottage cheese with vegetables
+          ('Serek wiejski z warzywami', 'Serek wiejski', 200.0),
+          ('Serek wiejski z warzywami', 'Rzodkiewka', 50.0),
+          ('Serek wiejski z warzywami', 'Ogórek', 60.0),
+          ('Serek wiejski z warzywami', 'Szczypiorek', 5.0),
+          -- Ham and vegetable sandwich
+          ('Kanapka z szynką i warzywami', 'Chleb żytni', 70.0),
+          ('Kanapka z szynką i warzywami', 'Szynka gotowana w plastrach', 40.0),
+          ('Kanapka z szynką i warzywami', 'Masło', 5.0),
+          ('Kanapka z szynką i warzywami', 'Sałata rzymska', 20.0),
+          ('Kanapka z szynką i warzywami', 'Pomidor', 60.0),
+          -- Plain yogurt with kiwi and walnuts
+          ('Jogurt naturalny z kiwi i orzechami', 'Jogurt naturalny', 150.0),
+          ('Jogurt naturalny z kiwi i orzechami', 'Kiwi', 150.0),
+          ('Jogurt naturalny z kiwi i orzechami', 'Orzechy włoskie', 8.0),
+          ('Jogurt naturalny z kiwi i orzechami', 'Miód', 10.0),
+          -- Chicken with buckwheat and broccoli
+          ('Kurczak z kaszą gryczaną i brokułem', 'Pierś z kurczaka', 150.0),
+          ('Kurczak z kaszą gryczaną i brokułem', 'Kasza gryczana', 70.0),
+          ('Kurczak z kaszą gryczaną i brokułem', 'Brokuł', 150.0),
+          ('Kurczak z kaszą gryczaną i brokułem', 'Olej rzepakowy', 5.0),
+          ('Kurczak z kaszą gryczaną i brokułem', 'Papryka słodka mielona', 2.0),
+          ('Kurczak z kaszą gryczaną i brokułem', 'Sól', 1.0),
+          -- Spaghetti bolognese
+          ('Spaghetti bolognese', 'Makaron pszenny', 320.0),
+          ('Spaghetti bolognese', 'Wołowina mielona 10% tł.', 500.0),
+          ('Spaghetti bolognese', 'Pomidory z puszki', 800.0),
+          ('Spaghetti bolognese', 'Cebula', 100.0),
+          ('Spaghetti bolognese', 'Marchew', 100.0),
+          ('Spaghetti bolognese', 'Czosnek', 10.0),
+          ('Spaghetti bolognese', 'Oliwa z oliwek', 10.0),
+          ('Spaghetti bolognese', 'Parmezan', 40.0),
+          -- Baked salmon with potatoes and green beans
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Łosoś atlantycki', 125.0),
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Ziemniaki', 250.0),
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Fasolka szparagowa', 150.0),
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Oliwa z oliwek', 5.0),
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Cytryna', 20.0),
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Koperek', 5.0),
+          -- Braised pork loin with pearl barley and coleslaw
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Schab wieprzowy', 300.0),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Kasza jęczmienna pęczak', 140.0),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Kapusta biała', 200.0),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Marchew', 80.0),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Cebula', 50.0),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Olej rzepakowy', 15.0),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Sól', 2.0),
+          -- Lecso with sausage
+          ('Leczo z kiełbasą', 'Kiełbasa wędzona', 120.0),
+          ('Leczo z kiełbasą', 'Cukinia', 300.0),
+          ('Leczo z kiełbasą', 'Papryka czerwona', 300.0),
+          ('Leczo z kiełbasą', 'Cebula', 100.0),
+          ('Leczo z kiełbasą', 'Pomidory z puszki', 400.0),
+          ('Leczo z kiełbasą', 'Olej rzepakowy', 10.0),
+          ('Leczo z kiełbasą', 'Papryka słodka mielona', 5.0),
+          ('Leczo z kiełbasą', 'Chleb pszenny', 180.0),
+          -- Chickpea and spinach curry
+          ('Curry z ciecierzycą i szpinakiem', 'Ciecierzyca z puszki', 480.0),
+          ('Curry z ciecierzycą i szpinakiem', 'Mleczko kokosowe', 200.0),
+          ('Curry z ciecierzycą i szpinakiem', 'Szpinak', 150.0),
+          ('Curry z ciecierzycą i szpinakiem', 'Cebula', 100.0),
+          ('Curry z ciecierzycą i szpinakiem', 'Czosnek', 10.0),
+          ('Curry z ciecierzycą i szpinakiem', 'Pomidory z puszki', 400.0),
+          ('Curry z ciecierzycą i szpinakiem', 'Ryż biały', 180.0),
+          ('Curry z ciecierzycą i szpinakiem', 'Olej rzepakowy', 10.0),
+          -- Pumpkin cream soup
+          ('Zupa krem z dyni', 'Dynia', 1000.0),
+          ('Zupa krem z dyni', 'Ziemniaki', 300.0),
+          ('Zupa krem z dyni', 'Marchew', 200.0),
+          ('Zupa krem z dyni', 'Cebula', 100.0),
+          ('Zupa krem z dyni', 'Olej rzepakowy', 10.0),
+          ('Zupa krem z dyni', 'Śmietanka 18%', 100.0),
+          ('Zupa krem z dyni', 'Pestki dyni', 20.0),
+          ('Zupa krem z dyni', 'Sól', 3.0),
+          -- Turkey meatballs in tomato sauce with rice
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Pierś z indyka', 450.0),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Jajko kurze', 50.0),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Cebula', 50.0),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Natka pietruszki', 10.0),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Pomidory z puszki', 400.0),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Ryż biały', 210.0),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Oliwa z oliwek', 10.0),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Sól', 2.0),
+          -- Steamed cod with vegetables
+          ('Dorsz z warzywami na parze', 'Dorsz', 150.0),
+          ('Dorsz z warzywami na parze', 'Ryż biały', 70.0),
+          ('Dorsz z warzywami na parze', 'Marchew', 80.0),
+          ('Dorsz z warzywami na parze', 'Brokuł', 100.0),
+          ('Dorsz z warzywami na parze', 'Masło', 5.0),
+          ('Dorsz z warzywami na parze', 'Koperek', 5.0),
+          -- Roasted chicken thighs with sweet potatoes
+          ('Udka z kurczaka pieczone z batatami', 'Udo z kurczaka bez skóry', 300.0),
+          ('Udka z kurczaka pieczone z batatami', 'Batat', 400.0),
+          ('Udka z kurczaka pieczone z batatami', 'Papryka czerwona', 150.0),
+          ('Udka z kurczaka pieczone z batatami', 'Oliwa z oliwek', 15.0),
+          ('Udka z kurczaka pieczone z batatami', 'Czosnek', 6.0),
+          ('Udka z kurczaka pieczone z batatami', 'Papryka słodka mielona', 4.0),
+          ('Udka z kurczaka pieczone z batatami', 'Sól', 2.0),
+          -- Red lentil soup
+          ('Zupa z czerwonej soczewicy', 'Soczewica czerwona', 240.0),
+          ('Zupa z czerwonej soczewicy', 'Marchew', 150.0),
+          ('Zupa z czerwonej soczewicy', 'Cebula', 100.0),
+          ('Zupa z czerwonej soczewicy', 'Pomidory z puszki', 400.0),
+          ('Zupa z czerwonej soczewicy', 'Koncentrat pomidorowy', 40.0),
+          ('Zupa z czerwonej soczewicy', 'Oliwa z oliwek', 20.0),
+          ('Zupa z czerwonej soczewicy', 'Czosnek', 10.0),
+          ('Zupa z czerwonej soczewicy', 'Sól', 3.0),
+          -- Pasta with chicken and spinach
+          ('Makaron z kurczakiem i szpinakiem', 'Makaron pełnoziarnisty', 160.0),
+          ('Makaron z kurczakiem i szpinakiem', 'Pierś z kurczaka', 250.0),
+          ('Makaron z kurczakiem i szpinakiem', 'Szpinak', 100.0),
+          ('Makaron z kurczakiem i szpinakiem', 'Śmietanka 18%', 100.0),
+          ('Makaron z kurczakiem i szpinakiem', 'Czosnek', 6.0),
+          ('Makaron z kurczakiem i szpinakiem', 'Parmezan', 20.0),
+          ('Makaron z kurczakiem i szpinakiem', 'Oliwa z oliwek', 10.0),
+          -- Herring in sour cream with potatoes
+          ('Śledź w śmietanie z ziemniakami', 'Śledź', 100.0),
+          ('Śledź w śmietanie z ziemniakami', 'Śmietana kwaśna 18%', 40.0),
+          ('Śledź w śmietanie z ziemniakami', 'Cebula', 30.0),
+          ('Śledź w śmietanie z ziemniakami', 'Jabłko', 50.0),
+          ('Śledź w śmietanie z ziemniakami', 'Ziemniaki', 200.0),
+          ('Śledź w śmietanie z ziemniakami', 'Koperek', 5.0),
+          -- Greek salad
+          ('Sałatka grecka', 'Sałata rzymska', 80.0),
+          ('Sałatka grecka', 'Pomidor', 150.0),
+          ('Sałatka grecka', 'Ogórek', 100.0),
+          ('Sałatka grecka', 'Papryka zielona', 80.0),
+          ('Sałatka grecka', 'Cebula', 20.0),
+          ('Sałatka grecka', 'Ser feta', 40.0),
+          ('Sałatka grecka', 'Oliwa z oliwek', 5.0),
+          ('Sałatka grecka', 'Chleb pełnoziarnisty', 70.0),
+          -- Tuna and egg salad
+          ('Sałatka z tuńczykiem i jajkiem', 'Sałata lodowa', 80.0),
+          ('Sałatka z tuńczykiem i jajkiem', 'Tuńczyk w sosie własnym', 120.0),
+          ('Sałatka z tuńczykiem i jajkiem', 'Jajko kurze', 50.0),
+          ('Sałatka z tuńczykiem i jajkiem', 'Kukurydza konserwowa', 60.0),
+          ('Sałatka z tuńczykiem i jajkiem', 'Pomidor', 100.0),
+          ('Sałatka z tuńczykiem i jajkiem', 'Oliwa z oliwek', 5.0),
+          ('Sałatka z tuńczykiem i jajkiem', 'Pieczywo chrupkie żytnie', 20.0),
+          -- Chicken and vegetable wrap
+          ('Tortilla z kurczakiem i warzywami', 'Tortilla pszenna', 60.0),
+          ('Tortilla z kurczakiem i warzywami', 'Pierś z kurczaka', 100.0),
+          ('Tortilla z kurczakiem i warzywami', 'Papryka czerwona', 60.0),
+          ('Tortilla z kurczakiem i warzywami', 'Sałata lodowa', 30.0),
+          ('Tortilla z kurczakiem i warzywami', 'Jogurt naturalny', 40.0),
+          ('Tortilla z kurczakiem i warzywami', 'Kukurydza konserwowa', 30.0),
+          -- Mackerel spread sandwiches
+          ('Kanapki z pastą z makreli', 'Makrela', 100.0),
+          ('Kanapki z pastą z makreli', 'Jogurt naturalny', 30.0),
+          ('Kanapki z pastą z makreli', 'Szczypiorek', 5.0),
+          ('Kanapki z pastą z makreli', 'Chleb żytni', 70.0),
+          ('Kanapki z pastą z makreli', 'Ogórek kiszony', 60.0),
+          -- Caprese salad with bread
+          ('Caprese z pieczywem', 'Mozzarella light', 80.0),
+          ('Caprese z pieczywem', 'Pomidor', 200.0),
+          ('Caprese z pieczywem', 'Bazylia świeża', 5.0),
+          ('Caprese z pieczywem', 'Oliwa z oliwek', 5.0),
+          ('Caprese z pieczywem', 'Chleb pszenny', 90.0),
+          -- Shakshuka
+          ('Szakszuka', 'Jajko kurze', 200.0),
+          ('Szakszuka', 'Pomidory z puszki', 400.0),
+          ('Szakszuka', 'Papryka czerwona', 150.0),
+          ('Szakszuka', 'Cebula', 80.0),
+          ('Szakszuka', 'Czosnek', 6.0),
+          ('Szakszuka', 'Oliwa z oliwek', 10.0),
+          ('Szakszuka', 'Chleb pszenny', 120.0),
+          -- Millet with roasted vegetables
+          ('Kasza jaglana z pieczonymi warzywami', 'Kasza jaglana', 70.0),
+          ('Kasza jaglana z pieczonymi warzywami', 'Cukinia', 150.0),
+          ('Kasza jaglana z pieczonymi warzywami', 'Papryka czerwona', 100.0),
+          ('Kasza jaglana z pieczonymi warzywami', 'Bakłażan', 100.0),
+          ('Kasza jaglana z pieczonymi warzywami', 'Oliwa z oliwek', 10.0),
+          ('Kasza jaglana z pieczonymi warzywami', 'Pestki dyni', 15.0),
+          -- Quinoa with beetroot and feta
+          ('Komosa ryżowa z burakiem i fetą', 'Komosa ryżowa', 60.0),
+          ('Komosa ryżowa z burakiem i fetą', 'Burak', 200.0),
+          ('Komosa ryżowa z burakiem i fetą', 'Ser feta', 25.0),
+          ('Komosa ryżowa z burakiem i fetą', 'Rukola', 30.0),
+          ('Komosa ryżowa z burakiem i fetą', 'Orzechy włoskie', 10.0),
+          ('Komosa ryżowa z burakiem i fetą', 'Oliwa z oliwek', 5.0),
+          ('Komosa ryżowa z burakiem i fetą', 'Miód', 5.0),
+          -- Millet porridge with apple
+          ('Kasza jaglana na mleku z jabłkiem', 'Kasza jaglana', 50.0),
+          ('Kasza jaglana na mleku z jabłkiem', 'Mleko 2%', 250.0),
+          ('Kasza jaglana na mleku z jabłkiem', 'Jabłko', 120.0),
+          ('Kasza jaglana na mleku z jabłkiem', 'Cynamon', 1.0),
+          ('Kasza jaglana na mleku z jabłkiem', 'Miód', 10.0),
+          -- Egg spread with chives
+          ('Pasta jajeczna ze szczypiorkiem', 'Jajko kurze', 100.0),
+          ('Pasta jajeczna ze szczypiorkiem', 'Majonez light', 15.0),
+          ('Pasta jajeczna ze szczypiorkiem', 'Szczypiorek', 5.0),
+          ('Pasta jajeczna ze szczypiorkiem', 'Chleb żytni', 70.0),
+          ('Pasta jajeczna ze szczypiorkiem', 'Rzodkiewka', 50.0),
+          -- Protein oatmeal with blueberries
+          ('Owsianka proteinowa z borówkami', 'Płatki owsiane', 50.0),
+          ('Owsianka proteinowa z borówkami', 'Mleko 2%', 200.0),
+          ('Owsianka proteinowa z borówkami', 'Jogurt grecki naturalny 0%', 100.0),
+          ('Owsianka proteinowa z borówkami', 'Borówki mrożone', 80.0),
+          -- Crepes with ricotta and strawberries
+          ('Naleśniki z ricottą i truskawkami', 'Mąka pszenna', 100.0),
+          ('Naleśniki z ricottą i truskawkami', 'Mleko 2%', 250.0),
+          ('Naleśniki z ricottą i truskawkami', 'Jajko kurze', 100.0),
+          ('Naleśniki z ricottą i truskawkami', 'Ricotta', 150.0),
+          ('Naleśniki z ricottą i truskawkami', 'Truskawki', 200.0),
+          ('Naleśniki z ricottą i truskawkami', 'Olej rzepakowy', 10.0),
+          -- Smoked salmon sandwiches
+          ('Kanapki z łososiem wędzonym', 'Chleb pełnoziarnisty', 70.0),
+          ('Kanapki z łososiem wędzonym', 'Łosoś wędzony', 50.0),
+          ('Kanapki z łososiem wędzonym', 'Serek śmietankowy', 20.0),
+          ('Kanapki z łososiem wędzonym', 'Ogórek', 60.0),
+          ('Kanapki z łososiem wędzonym', 'Koperek', 2.0),
+          -- Muesli with yogurt and apple
+          ('Musli z jogurtem i jabłkiem', 'Płatki owsiane', 40.0),
+          ('Musli z jogurtem i jabłkiem', 'Jogurt naturalny', 200.0),
+          ('Musli z jogurtem i jabłkiem', 'Rodzynki', 15.0),
+          ('Musli z jogurtem i jabłkiem', 'Orzechy laskowe', 10.0),
+          ('Musli z jogurtem i jabłkiem', 'Jabłko', 100.0),
+          -- Corn flakes with milk and banana
+          ('Płatki kukurydziane z mlekiem i bananem', 'Płatki kukurydziane', 40.0),
+          ('Płatki kukurydziane z mlekiem i bananem', 'Mleko 2%', 250.0),
+          ('Płatki kukurydziane z mlekiem i bananem', 'Banan', 100.0),
+          -- Hummus and vegetable sandwiches
+          ('Kanapki z hummusem i warzywami', 'Chleb wieloziarnisty', 70.0),
+          ('Kanapki z hummusem i warzywami', 'Hummus', 40.0),
+          ('Kanapki z hummusem i warzywami', 'Pomidor', 80.0),
+          ('Kanapki z hummusem i warzywami', 'Ogórek', 60.0),
+          ('Kanapki z hummusem i warzywami', 'Rukola', 15.0),
+          -- Fluffy omelette with raspberries
+          ('Omlet biszkoptowy z malinami', 'Jajko kurze', 100.0),
+          ('Omlet biszkoptowy z malinami', 'Mąka pszenna', 20.0),
+          ('Omlet biszkoptowy z malinami', 'Mleko 2%', 50.0),
+          ('Omlet biszkoptowy z malinami', 'Maliny', 150.0),
+          ('Omlet biszkoptowy z malinami', 'Jogurt grecki naturalny 0%', 80.0),
+          ('Omlet biszkoptowy z malinami', 'Masło', 3.0),
+          -- Banana pancakes with blueberries
+          ('Pancakes bananowe z borówkami', 'Banan', 100.0),
+          ('Pancakes bananowe z borówkami', 'Jajko kurze', 100.0),
+          ('Pancakes bananowe z borówkami', 'Płatki owsiane', 40.0),
+          ('Pancakes bananowe z borówkami', 'Jogurt grecki naturalny 0%', 100.0),
+          ('Pancakes bananowe z borówkami', 'Borówki amerykańskie', 50.0),
+          ('Pancakes bananowe z borówkami', 'Olej rzepakowy', 5.0),
+          -- Semolina porridge with strawberry sauce
+          ('Kasza manna z musem truskawkowym', 'Kasza manna', 40.0),
+          ('Kasza manna z musem truskawkowym', 'Mleko 2%', 250.0),
+          ('Kasza manna z musem truskawkowym', 'Truskawki mrożone', 100.0),
+          ('Kasza manna z musem truskawkowym', 'Miód', 10.0),
+          -- French toast with strawberries
+          ('Tost francuski z truskawkami', 'Chleb pszenny', 90.0),
+          ('Tost francuski z truskawkami', 'Jajko kurze', 50.0),
+          ('Tost francuski z truskawkami', 'Mleko 2%', 50.0),
+          ('Tost francuski z truskawkami', 'Masło', 5.0),
+          ('Tost francuski z truskawkami', 'Truskawki', 100.0),
+          ('Tost francuski z truskawkami', 'Syrop klonowy', 10.0),
+          -- Soft-boiled eggs with bread
+          ('Jajka na miękko z pieczywem', 'Jajko kurze', 100.0),
+          ('Jajka na miękko z pieczywem', 'Chleb pełnoziarnisty', 70.0),
+          ('Jajka na miękko z pieczywem', 'Masło', 5.0),
+          ('Jajka na miękko z pieczywem', 'Papryka czerwona', 80.0),
+          ('Jajka na miękko z pieczywem', 'Szczypiorek', 3.0),
+          -- Mango yogurt bowl
+          ('Miska jogurtowa z mango', 'Jogurt grecki naturalny 0%', 150.0),
+          ('Miska jogurtowa z mango', 'Mango', 150.0),
+          ('Miska jogurtowa z mango', 'Banan', 50.0),
+          ('Miska jogurtowa z mango', 'Granola', 30.0),
+          ('Miska jogurtowa z mango', 'Wiórki kokosowe', 5.0),
+          -- Spinach and kiwi smoothie
+          ('Koktajl szpinakowy z kiwi', 'Kefir', 250.0),
+          ('Koktajl szpinakowy z kiwi', 'Szpinak', 30.0),
+          ('Koktajl szpinakowy z kiwi', 'Kiwi', 75.0),
+          ('Koktajl szpinakowy z kiwi', 'Banan', 80.0),
+          -- Fruit salad with yogurt
+          ('Sałatka owocowa z jogurtem', 'Jabłko', 100.0),
+          ('Sałatka owocowa z jogurtem', 'Mandarynka', 80.0),
+          ('Sałatka owocowa z jogurtem', 'Winogrona', 80.0),
+          ('Sałatka owocowa z jogurtem', 'Jogurt naturalny', 100.0),
+          -- Crispbread with cottage cheese and tomato
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Pieczywo chrupkie żytnie', 20.0),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Serek wiejski', 150.0),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Pomidor', 100.0),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Bazylia świeża', 2.0),
+          -- Edamame with sesame
+          ('Edamame z sezamem', 'Edamame', 150.0),
+          ('Edamame z sezamem', 'Sezam', 2.0),
+          ('Edamame z sezamem', 'Sos sojowy', 5.0),
+          -- Nut and dried fruit mix
+          ('Mieszanka orzechów i suszonych owoców', 'Migdały', 10.0),
+          ('Mieszanka orzechów i suszonych owoców', 'Orzechy nerkowca', 10.0),
+          ('Mieszanka orzechów i suszonych owoców', 'Rodzynki', 20.0),
+          ('Mieszanka orzechów i suszonych owoców', 'Morele suszone', 25.0),
+          -- Greek yogurt with pistachios and pomegranate
+          ('Jogurt grecki z pistacjami i granatem', 'Jogurt grecki naturalny 0%', 150.0),
+          ('Jogurt grecki z pistacjami i granatem', 'Pistacje', 15.0),
+          ('Jogurt grecki z pistacjami i granatem', 'Miód', 10.0),
+          ('Jogurt grecki z pistacjami i granatem', 'Granat', 40.0),
+          -- Roasted chickpeas
+          ('Pieczona ciecierzyca', 'Ciecierzyca z puszki', 120.0),
+          ('Pieczona ciecierzyca', 'Oliwa z oliwek', 5.0),
+          ('Pieczona ciecierzyca', 'Papryka słodka mielona', 2.0),
+          ('Pieczona ciecierzyca', 'Kmin rzymski', 1.0),
+          -- Blueberry oat smoothie
+          ('Koktajl jagodowy z owsianką', 'Mleko 2%', 250.0),
+          ('Koktajl jagodowy z owsianką', 'Borówki mrożone', 100.0),
+          ('Koktajl jagodowy z owsianką', 'Płatki owsiane', 30.0),
+          ('Koktajl jagodowy z owsianką', 'Miód', 5.0),
+          -- Vegetable sticks with yogurt dip
+          ('Warzywa z dipem jogurtowym', 'Jogurt grecki naturalny 0%', 100.0),
+          ('Warzywa z dipem jogurtowym', 'Czosnek', 2.0),
+          ('Warzywa z dipem jogurtowym', 'Koperek', 3.0),
+          ('Warzywa z dipem jogurtowym', 'Ogórek', 100.0),
+          ('Warzywa z dipem jogurtowym', 'Marchew', 80.0),
+          ('Warzywa z dipem jogurtowym', 'Kalarepa', 80.0),
+          -- Pineapple and mango salad
+          ('Sałatka owocowa z ananasem i mango', 'Ananas', 100.0),
+          ('Sałatka owocowa z ananasem i mango', 'Mango', 80.0),
+          ('Sałatka owocowa z ananasem i mango', 'Kiwi', 75.0),
+          ('Sałatka owocowa z ananasem i mango', 'Limonka', 10.0),
+          -- Cottage cheese with peach
+          ('Serek wiejski z brzoskwinią', 'Serek wiejski', 150.0),
+          ('Serek wiejski z brzoskwinią', 'Brzoskwinia', 150.0),
+          ('Serek wiejski z brzoskwinią', 'Migdały', 10.0),
+          -- Tomato soup with rice
+          ('Zupa pomidorowa z ryżem', 'Pierś z kurczaka', 300.0),
+          ('Zupa pomidorowa z ryżem', 'Passata pomidorowa', 700.0),
+          ('Zupa pomidorowa z ryżem', 'Marchew', 150.0),
+          ('Zupa pomidorowa z ryżem', 'Seler korzeniowy', 100.0),
+          ('Zupa pomidorowa z ryżem', 'Ryż biały', 120.0),
+          ('Zupa pomidorowa z ryżem', 'Śmietana kwaśna 18%', 80.0),
+          ('Zupa pomidorowa z ryżem', 'Sól', 4.0),
+          -- Chicken broth with noodles
+          ('Rosół z makaronem', 'Udo z kurczaka bez skóry', 500.0),
+          ('Rosół z makaronem', 'Marchew', 200.0),
+          ('Rosół z makaronem', 'Pasternak', 100.0),
+          ('Rosół z makaronem', 'Seler korzeniowy', 100.0),
+          ('Rosół z makaronem', 'Por', 100.0),
+          ('Rosół z makaronem', 'Makaron jajeczny', 160.0),
+          ('Rosół z makaronem', 'Natka pietruszki', 10.0),
+          ('Rosół z makaronem', 'Liść laurowy', 1.0),
+          ('Rosół z makaronem', 'Ziele angielskie', 1.0),
+          ('Rosół z makaronem', 'Sól', 4.0),
+          -- Barley soup
+          ('Krupnik', 'Kasza jęczmienna pęczak', 120.0),
+          ('Krupnik', 'Ziemniaki', 300.0),
+          ('Krupnik', 'Marchew', 150.0),
+          ('Krupnik', 'Seler korzeniowy', 80.0),
+          ('Krupnik', 'Pierś z kurczaka', 300.0),
+          ('Krupnik', 'Masło', 10.0),
+          ('Krupnik', 'Natka pietruszki', 10.0),
+          ('Krupnik', 'Sól', 4.0),
+          -- Pickled cucumber soup
+          ('Zupa ogórkowa', 'Udo z kurczaka bez skóry', 300.0),
+          ('Zupa ogórkowa', 'Ziemniaki', 400.0),
+          ('Zupa ogórkowa', 'Marchew', 150.0),
+          ('Zupa ogórkowa', 'Seler korzeniowy', 80.0),
+          ('Zupa ogórkowa', 'Ogórek kiszony', 300.0),
+          ('Zupa ogórkowa', 'Śmietana kwaśna 18%', 80.0),
+          ('Zupa ogórkowa', 'Koperek', 10.0),
+          ('Zupa ogórkowa', 'Sól', 3.0),
+          -- Beetroot soup with potatoes
+          ('Barszcz czerwony z ziemniakami', 'Burak', 600.0),
+          ('Barszcz czerwony z ziemniakami', 'Marchew', 100.0),
+          ('Barszcz czerwony z ziemniakami', 'Seler korzeniowy', 80.0),
+          ('Barszcz czerwony z ziemniakami', 'Czosnek', 10.0),
+          ('Barszcz czerwony z ziemniakami', 'Ocet jabłkowy', 15.0),
+          ('Barszcz czerwony z ziemniakami', 'Cukier', 5.0),
+          ('Barszcz czerwony z ziemniakami', 'Ziemniaki', 400.0),
+          ('Barszcz czerwony z ziemniakami', 'Majeranek', 1.0),
+          ('Barszcz czerwony z ziemniakami', 'Sól', 4.0),
+          -- Split pea soup
+          ('Grochówka', 'Groch łuskany', 250.0),
+          ('Grochówka', 'Ziemniaki', 300.0),
+          ('Grochówka', 'Marchew', 150.0),
+          ('Grochówka', 'Kiełbasa wędzona', 150.0),
+          ('Grochówka', 'Cebula', 80.0),
+          ('Grochówka', 'Majeranek', 2.0),
+          ('Grochówka', 'Sól', 4.0),
+          -- Beef goulash with buckwheat
+          ('Gulasz wołowy z kaszą gryczaną', 'Wołowina, udziec', 600.0),
+          ('Gulasz wołowy z kaszą gryczaną', 'Cebula', 200.0),
+          ('Gulasz wołowy z kaszą gryczaną', 'Papryka czerwona', 200.0),
+          ('Gulasz wołowy z kaszą gryczaną', 'Koncentrat pomidorowy', 40.0),
+          ('Gulasz wołowy z kaszą gryczaną', 'Mąka pszenna', 20.0),
+          ('Gulasz wołowy z kaszą gryczaną', 'Olej rzepakowy', 20.0),
+          ('Gulasz wołowy z kaszą gryczaną', 'Papryka słodka mielona', 5.0),
+          ('Gulasz wołowy z kaszą gryczaną', 'Kasza gryczana', 280.0),
+          -- Meat patties with potatoes and cucumber salad
+          ('Kotlety mielone z ziemniakami i mizerią', 'Mięso mielone wieprzowe', 250.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Mięso mielone z indyka', 250.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Jajko kurze', 50.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Bułka tarta', 40.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Cebula', 80.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Olej rzepakowy', 15.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Ziemniaki', 800.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Ogórek', 300.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Jogurt naturalny', 150.0),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Koperek', 5.0),
+          -- Turkey curry with rice
+          ('Indyk w sosie curry z ryżem', 'Pierś z indyka', 450.0),
+          ('Indyk w sosie curry z ryżem', 'Mleczko kokosowe', 150.0),
+          ('Indyk w sosie curry z ryżem', 'Curry', 6.0),
+          ('Indyk w sosie curry z ryżem', 'Cebula', 80.0),
+          ('Indyk w sosie curry z ryżem', 'Papryka czerwona', 150.0),
+          ('Indyk w sosie curry z ryżem', 'Ryż biały', 210.0),
+          ('Indyk w sosie curry z ryżem', 'Olej rzepakowy', 10.0),
+          -- Teriyaki chicken with rice and broccoli
+          ('Kurczak teriyaki z ryżem i brokułem', 'Pierś z kurczaka', 300.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Sos sojowy', 30.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Miód', 15.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Imbir', 10.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Czosnek', 6.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Brokuł mrożony', 250.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Ryż biały', 140.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Sezam', 5.0),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Olej rzepakowy', 10.0),
+          -- Baked trout with pearl barley and salad
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Pstrąg', 150.0),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Kasza jęczmienna pęczak', 70.0),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Marchew', 80.0),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Jabłko', 50.0),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Cytryna', 15.0),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Oliwa z oliwek', 5.0),
+          -- Pasta with tuna in tomato sauce
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Makaron pszenny', 160.0),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Tuńczyk w sosie własnym', 120.0),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Passata pomidorowa', 400.0),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Cebula', 60.0),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Czosnek', 6.0),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Oliwa z oliwek', 10.0),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Oregano suszone', 1.0),
+          -- Mushroom risotto
+          ('Risotto z grzybami', 'Ryż do sushi', 240.0),
+          ('Risotto z grzybami', 'Pieczarki', 300.0),
+          ('Risotto z grzybami', 'Boczniaki', 150.0),
+          ('Risotto z grzybami', 'Cebula', 80.0),
+          ('Risotto z grzybami', 'Parmezan', 30.0),
+          ('Risotto z grzybami', 'Masło', 15.0),
+          ('Risotto z grzybami', 'Oliwa z oliwek', 10.0),
+          ('Risotto z grzybami', 'Sól', 3.0),
+          -- Chili con carne with rice
+          ('Chili con carne z ryżem', 'Wołowina mielona 10% tł.', 400.0),
+          ('Chili con carne z ryżem', 'Fasola czerwona z puszki', 400.0),
+          ('Chili con carne z ryżem', 'Kukurydza konserwowa', 140.0),
+          ('Chili con carne z ryżem', 'Passata pomidorowa', 500.0),
+          ('Chili con carne z ryżem', 'Cebula', 100.0),
+          ('Chili con carne z ryżem', 'Papryka czerwona', 150.0),
+          ('Chili con carne z ryżem', 'Chili mielone', 4.0),
+          ('Chili con carne z ryżem', 'Kmin rzymski', 2.0),
+          ('Chili con carne z ryżem', 'Ryż biały', 240.0),
+          ('Chili con carne z ryżem', 'Olej rzepakowy', 10.0),
+          -- Cabbage rolls in tomato sauce
+          ('Gołąbki w sosie pomidorowym', 'Kapusta biała', 1000.0),
+          ('Gołąbki w sosie pomidorowym', 'Mięso mielone z indyka', 400.0),
+          ('Gołąbki w sosie pomidorowym', 'Ryż biały', 120.0),
+          ('Gołąbki w sosie pomidorowym', 'Cebula', 80.0),
+          ('Gołąbki w sosie pomidorowym', 'Passata pomidorowa', 500.0),
+          ('Gołąbki w sosie pomidorowym', 'Sól', 3.0),
+          -- Hunter's stew
+          ('Bigos', 'Kapusta kiszona', 800.0),
+          ('Bigos', 'Kapusta biała', 500.0),
+          ('Bigos', 'Schab wieprzowy', 400.0),
+          ('Bigos', 'Kiełbasa wędzona', 120.0),
+          ('Bigos', 'Pieczarki', 200.0),
+          ('Bigos', 'Śliwki suszone', 60.0),
+          ('Bigos', 'Koncentrat pomidorowy', 60.0),
+          ('Bigos', 'Cebula', 150.0),
+          ('Bigos', 'Olej rzepakowy', 15.0),
+          ('Bigos', 'Ziele angielskie', 1.0),
+          ('Bigos', 'Liść laurowy', 1.0),
+          -- Roast pork loin with potatoes and beetroot
+          ('Schab pieczony z ziemniakami i buraczkami', 'Schab wieprzowy', 600.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Czosnek', 6.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Majeranek', 2.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Olej rzepakowy', 15.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Ziemniaki', 800.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Burak', 600.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Cebula', 50.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Ocet jabłkowy', 10.0),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Sól', 4.0),
+          -- Chicken liver with onion and apple
+          ('Wątróbka z cebulą i jabłkiem', 'Wątróbka drobiowa', 300.0),
+          ('Wątróbka z cebulą i jabłkiem', 'Cebula', 200.0),
+          ('Wątróbka z cebulą i jabłkiem', 'Jabłko', 150.0),
+          ('Wątróbka z cebulą i jabłkiem', 'Mąka pszenna', 15.0),
+          ('Wątróbka z cebulą i jabłkiem', 'Olej rzepakowy', 15.0),
+          ('Wątróbka z cebulą i jabłkiem', 'Ziemniaki', 400.0),
+          ('Wątróbka z cebulą i jabłkiem', 'Majeranek', 1.0),
+          -- Breaded cod with potatoes and sauerkraut salad
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Dorsz', 150.0),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Jajko kurze', 25.0),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Bułka tarta', 20.0),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Olej rzepakowy', 10.0),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Ziemniaki', 250.0),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Kapusta kiszona', 100.0),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Marchew', 50.0),
+          -- Bulgur with chicken and vegetables
+          ('Bulgur z kurczakiem i warzywami', 'Kasza bulgur', 140.0),
+          ('Bulgur z kurczakiem i warzywami', 'Udo z kurczaka bez skóry', 250.0),
+          ('Bulgur z kurczakiem i warzywami', 'Cukinia', 200.0),
+          ('Bulgur z kurczakiem i warzywami', 'Papryka czerwona', 150.0),
+          ('Bulgur z kurczakiem i warzywami', 'Cebula', 60.0),
+          ('Bulgur z kurczakiem i warzywami', 'Oliwa z oliwek', 10.0),
+          ('Bulgur z kurczakiem i warzywami', 'Kurkuma', 2.0),
+          -- Polish baked beans with sausage
+          ('Fasolka po bretońsku', 'Fasola biała z puszki', 720.0),
+          ('Fasolka po bretońsku', 'Kiełbasa wędzona', 150.0),
+          ('Fasolka po bretońsku', 'Passata pomidorowa', 500.0),
+          ('Fasolka po bretońsku', 'Cebula', 100.0),
+          ('Fasolka po bretońsku', 'Koncentrat pomidorowy', 30.0),
+          ('Fasolka po bretońsku', 'Majeranek', 2.0),
+          ('Fasolka po bretońsku', 'Olej rzepakowy', 10.0),
+          ('Fasolka po bretońsku', 'Chleb pszenny', 240.0),
+          -- Roast chicken with root vegetables
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Pierś z kurczaka', 300.0),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Marchew', 200.0),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Pasternak', 150.0),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Seler korzeniowy', 150.0),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Ziemniaki', 300.0),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Oliwa z oliwek', 15.0),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Tymianek suszony', 1.0),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Sól', 2.0),
+          -- Egg fried rice with vegetables
+          ('Smażony ryż z jajkiem i warzywami', 'Ryż biały', 140.0),
+          ('Smażony ryż z jajkiem i warzywami', 'Jajko kurze', 100.0),
+          ('Smażony ryż z jajkiem i warzywami', 'Mieszanka warzyw mrożonych', 300.0),
+          ('Smażony ryż z jajkiem i warzywami', 'Sos sojowy', 20.0),
+          ('Smażony ryż z jajkiem i warzywami', 'Olej rzepakowy', 10.0),
+          ('Smażony ryż z jajkiem i warzywami', 'Szczypiorek', 5.0),
+          -- Tofu stir-fry with rice noodles
+          ('Tofu z makaronem ryżowym i warzywami', 'Tofu naturalne', 200.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Makaron ryżowy', 140.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Papryka czerwona', 150.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Kapusta pekińska', 150.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Marchew', 100.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Sos sojowy', 30.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Imbir', 10.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Olej rzepakowy', 10.0),
+          ('Tofu z makaronem ryżowym i warzywami', 'Orzeszki ziemne', 20.0),
+          -- Lentil patties with red cabbage salad
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Soczewica zielona', 200.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Marchew', 100.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Cebula', 80.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Płatki owsiane', 40.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Bułka tarta', 30.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Kmin rzymski', 2.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Olej rzepakowy', 20.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Kapusta czerwona', 300.0),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Jabłko', 100.0),
+          -- Greek-style fish
+          ('Ryba po grecku', 'Mintaj', 450.0),
+          ('Ryba po grecku', 'Mąka pszenna', 20.0),
+          ('Ryba po grecku', 'Olej rzepakowy', 20.0),
+          ('Ryba po grecku', 'Marchew', 300.0),
+          ('Ryba po grecku', 'Seler korzeniowy', 150.0),
+          ('Ryba po grecku', 'Pasternak', 100.0),
+          ('Ryba po grecku', 'Cebula', 100.0),
+          ('Ryba po grecku', 'Koncentrat pomidorowy', 40.0),
+          ('Ryba po grecku', 'Ziele angielskie', 1.0),
+          ('Ryba po grecku', 'Liść laurowy', 1.0),
+          -- Pasta bake with broccoli
+          ('Zapiekanka makaronowa z brokułem', 'Makaron pełnoziarnisty', 240.0),
+          ('Zapiekanka makaronowa z brokułem', 'Brokuł', 400.0),
+          ('Zapiekanka makaronowa z brokułem', 'Mozzarella light', 125.0),
+          ('Zapiekanka makaronowa z brokułem', 'Mleko 2%', 200.0),
+          ('Zapiekanka makaronowa z brokułem', 'Jajko kurze', 50.0),
+          ('Zapiekanka makaronowa z brokułem', 'Sól', 2.0),
+          -- Salmon with millet and asparagus
+          ('Łosoś z kaszą jaglaną i szparagami', 'Łosoś atlantycki', 125.0),
+          ('Łosoś z kaszą jaglaną i szparagami', 'Kasza jaglana', 60.0),
+          ('Łosoś z kaszą jaglaną i szparagami', 'Szparagi', 150.0),
+          ('Łosoś z kaszą jaglaną i szparagami', 'Cytryna', 10.0),
+          -- Turkey with chanterelles and pearl barley
+          ('Indyk z kurkami i pęczakiem', 'Pierś z indyka', 300.0),
+          ('Indyk z kurkami i pęczakiem', 'Kurki', 250.0),
+          ('Indyk z kurkami i pęczakiem', 'Cebula', 60.0),
+          ('Indyk z kurkami i pęczakiem', 'Śmietana kwaśna 18%', 60.0),
+          ('Indyk z kurkami i pęczakiem', 'Masło', 10.0),
+          ('Indyk z kurkami i pęczakiem', 'Kasza jęczmienna pęczak', 140.0),
+          ('Indyk z kurkami i pęczakiem', 'Natka pietruszki', 5.0),
+          -- Tempeh and quinoa bowl
+          ('Miska z tempehem i komosą', 'Tempeh', 100.0),
+          ('Miska z tempehem i komosą', 'Komosa ryżowa', 60.0),
+          ('Miska z tempehem i komosą', 'Edamame', 60.0),
+          ('Miska z tempehem i komosą', 'Marchew', 60.0),
+          ('Miska z tempehem i komosą', 'Kapusta czerwona', 60.0),
+          ('Miska z tempehem i komosą', 'Sos sojowy', 10.0),
+          ('Miska z tempehem i komosą', 'Sezam', 5.0),
+          -- Chicken and avocado salad
+          ('Sałatka z kurczakiem i awokado', 'Pierś z kurczaka', 120.0),
+          ('Sałatka z kurczakiem i awokado', 'Sałata rzymska', 80.0),
+          ('Sałatka z kurczakiem i awokado', 'Awokado', 50.0),
+          ('Sałatka z kurczakiem i awokado', 'Pomidor', 100.0),
+          ('Sałatka z kurczakiem i awokado', 'Kukurydza konserwowa', 40.0),
+          ('Sałatka z kurczakiem i awokado', 'Oliwa z oliwek', 5.0),
+          ('Sałatka z kurczakiem i awokado', 'Pieczywo chrupkie żytnie', 20.0),
+          -- Tabbouleh
+          ('Tabbouleh', 'Kasza bulgur', 60.0),
+          ('Tabbouleh', 'Natka pietruszki', 30.0),
+          ('Tabbouleh', 'Pomidor', 150.0),
+          ('Tabbouleh', 'Ogórek', 100.0),
+          ('Tabbouleh', 'Szczypiorek', 10.0),
+          ('Tabbouleh', 'Cytryna', 20.0),
+          ('Tabbouleh', 'Oliwa z oliwek', 10.0),
+          -- Hummus and chickpea wrap
+          ('Wrap z hummusem i ciecierzycą', 'Tortilla pszenna', 60.0),
+          ('Wrap z hummusem i ciecierzycą', 'Hummus', 40.0),
+          ('Wrap z hummusem i ciecierzycą', 'Ciecierzyca z puszki', 60.0),
+          ('Wrap z hummusem i ciecierzycą', 'Sałata lodowa', 30.0),
+          ('Wrap z hummusem i ciecierzycą', 'Papryka czerwona', 60.0),
+          ('Wrap z hummusem i ciecierzycą', 'Ogórek', 50.0),
+          -- Chicken pita with garlic sauce
+          ('Pita z kurczakiem i sosem czosnkowym', 'Pita', 60.0),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Pierś z kurczaka', 120.0),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Jogurt naturalny', 50.0),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Czosnek', 2.0),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Oregano suszone', 1.0),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Ogórek', 50.0),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Pomidor', 60.0),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Sałata lodowa', 30.0),
+          -- Broccoli cream soup
+          ('Zupa krem z brokułów', 'Brokuł', 600.0),
+          ('Zupa krem z brokułów', 'Ziemniaki', 300.0),
+          ('Zupa krem z brokułów', 'Cebula', 80.0),
+          ('Zupa krem z brokułów', 'Śmietanka 18%', 60.0),
+          ('Zupa krem z brokułów', 'Olej rzepakowy', 10.0),
+          ('Zupa krem z brokułów', 'Sól', 3.0),
+          -- Zucchini fritters with yogurt
+          ('Placki z cukinii z jogurtem', 'Cukinia', 500.0),
+          ('Placki z cukinii z jogurtem', 'Jajko kurze', 100.0),
+          ('Placki z cukinii z jogurtem', 'Mąka pszenna', 60.0),
+          ('Placki z cukinii z jogurtem', 'Olej rzepakowy', 15.0),
+          ('Placki z cukinii z jogurtem', 'Jogurt grecki naturalny 0%', 150.0),
+          ('Placki z cukinii z jogurtem', 'Czosnek', 4.0),
+          ('Placki z cukinii z jogurtem', 'Koperek', 5.0),
+          -- Smoked salmon and egg salad
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Łosoś wędzony', 60.0),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Rukola', 40.0),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Sałata rzymska', 40.0),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Ogórek', 80.0),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Jajko kurze', 50.0),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Pomidor', 80.0),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Oliwa z oliwek', 5.0),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Pieczywo chrupkie żytnie', 20.0),
+          -- Chickpea and feta salad
+          ('Sałatka z ciecierzycą i fetą', 'Ciecierzyca z puszki', 120.0),
+          ('Sałatka z ciecierzycą i fetą', 'Pomidor', 100.0),
+          ('Sałatka z ciecierzycą i fetą', 'Ogórek', 80.0),
+          ('Sałatka z ciecierzycą i fetą', 'Papryka żółta', 80.0),
+          ('Sałatka z ciecierzycą i fetą', 'Ser feta', 30.0),
+          ('Sałatka z ciecierzycą i fetą', 'Oliwa z oliwek', 5.0),
+          ('Sałatka z ciecierzycą i fetą', 'Natka pietruszki', 5.0),
+          ('Sałatka z ciecierzycą i fetą', 'Pieczywo chrupkie żytnie', 20.0),
+          -- Tomato and mozzarella bruschetta
+          ('Bruschetta z pomidorami i mozzarellą', 'Bagietka', 80.0),
+          ('Bruschetta z pomidorami i mozzarellą', 'Pomidor', 200.0),
+          ('Bruschetta z pomidorami i mozzarellą', 'Czosnek', 3.0),
+          ('Bruschetta z pomidorami i mozzarellą', 'Bazylia świeża', 3.0),
+          ('Bruschetta z pomidorami i mozzarellą', 'Oliwa z oliwek', 5.0),
+          ('Bruschetta z pomidorami i mozzarellą', 'Mozzarella light', 60.0),
+          -- Baked sweet potato with beans and yogurt
+          ('Pieczony batat z fasolą i jogurtem', 'Batat', 250.0),
+          ('Pieczony batat z fasolą i jogurtem', 'Fasola czarna z puszki', 100.0),
+          ('Pieczony batat z fasolą i jogurtem', 'Kukurydza konserwowa', 40.0),
+          ('Pieczony batat z fasolą i jogurtem', 'Jogurt grecki naturalny 0%', 80.0),
+          ('Pieczony batat z fasolą i jogurtem', 'Szczypiorek', 5.0),
+          ('Pieczony batat z fasolą i jogurtem', 'Papryka słodka mielona', 1.0),
+          -- Vegetable and ham omelette
+          ('Omlet z warzywami i szynką', 'Jajko kurze', 100.0),
+          ('Omlet z warzywami i szynką', 'Szynka gotowana w plastrach', 30.0),
+          ('Omlet z warzywami i szynką', 'Papryka czerwona', 60.0),
+          ('Omlet z warzywami i szynką', 'Pieczarki', 60.0),
+          ('Omlet z warzywami i szynką', 'Cebula', 20.0),
+          ('Omlet z warzywami i szynką', 'Olej rzepakowy', 5.0),
+          ('Omlet z warzywami i szynką', 'Chleb żytni', 70.0),
+          -- Pasta salad with tuna
+          ('Sałatka makaronowa z tuńczykiem', 'Makaron pszenny', 60.0),
+          ('Sałatka makaronowa z tuńczykiem', 'Tuńczyk w sosie własnym', 80.0),
+          ('Sałatka makaronowa z tuńczykiem', 'Kukurydza konserwowa', 40.0),
+          ('Sałatka makaronowa z tuńczykiem', 'Groszek zielony mrożony', 40.0),
+          ('Sałatka makaronowa z tuńczykiem', 'Ogórek kiszony', 50.0),
+          ('Sałatka makaronowa z tuńczykiem', 'Jogurt naturalny', 40.0),
+          ('Sałatka makaronowa z tuńczykiem', 'Majonez light', 10.0),
+          -- Asparagus with egg and ham
+          ('Szparagi z jajkiem i szynką', 'Szparagi', 200.0),
+          ('Szparagi z jajkiem i szynką', 'Jajko kurze', 50.0),
+          ('Szparagi z jajkiem i szynką', 'Szynka gotowana w plastrach', 30.0),
+          ('Szparagi z jajkiem i szynką', 'Masło', 3.0),
+          ('Szparagi z jajkiem i szynką', 'Chleb pełnoziarnisty', 70.0),
+          -- Cauliflower cream soup
+          ('Zupa krem z kalafiora', 'Kalafior', 700.0),
+          ('Zupa krem z kalafiora', 'Ziemniaki', 200.0),
+          ('Zupa krem z kalafiora', 'Cebula', 80.0),
+          ('Zupa krem z kalafiora', 'Mleko 2%', 300.0),
+          ('Zupa krem z kalafiora', 'Masło', 10.0),
+          ('Zupa krem z kalafiora', 'Natka pietruszki', 5.0),
+          ('Zupa krem z kalafiora', 'Sól', 3.0),
+          -- Buckwheat with egg and kefir
+          ('Kasza gryczana z jajkiem i kefirem', 'Kasza gryczana', 60.0),
+          ('Kasza gryczana z jajkiem i kefirem', 'Jajko kurze', 50.0),
+          ('Kasza gryczana z jajkiem i kefirem', 'Ogórek kiszony', 60.0),
+          ('Kasza gryczana z jajkiem i kefirem', 'Kefir', 250.0),
+          -- Beetroot and goat cheese salad
+          ('Sałatka z burakiem i kozim serem', 'Burak', 150.0),
+          ('Sałatka z burakiem i kozim serem', 'Ser kozi miękki', 40.0),
+          ('Sałatka z burakiem i kozim serem', 'Rukola', 40.0),
+          ('Sałatka z burakiem i kozim serem', 'Gruszka', 80.0),
+          ('Sałatka z burakiem i kozim serem', 'Orzechy włoskie', 10.0),
+          ('Sałatka z burakiem i kozim serem', 'Ocet balsamiczny', 5.0),
+          ('Sałatka z burakiem i kozim serem', 'Pieczywo chrupkie żytnie', 20.0),
+          -- Cheese and tomato sandwiches
+          ('Kanapki z serem i pomidorem', 'Chleb wieloziarnisty', 70.0),
+          ('Kanapki z serem i pomidorem', 'Ser edamski', 20.0),
+          ('Kanapki z serem i pomidorem', 'Pomidor', 80.0),
+          ('Kanapki z serem i pomidorem', 'Sałata rzymska', 20.0)
+     ) AS v(meal_name, ingredient_name, weight_g)
+         JOIN meal m ON m.name = v.meal_name AND m.is_public = true
+         JOIN LATERAL (
+    SELECT id FROM ingredient WHERE name = v.ingredient_name AND verified = true ORDER BY created_at LIMIT 1
+) i ON true
 WHERE NOT EXISTS (
-    SELECT 1 FROM meal_ingredient
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND ingredient_id = (SELECT id FROM ingredient WHERE name = 'Płatki owsiane górskie' LIMIT 1)
+    SELECT 1 FROM meal_ingredient mi WHERE mi.meal_id = m.id AND mi.ingredient_id = i.id
     );
 
--- Ingredient 2
-INSERT INTO meal_ingredient (id, meal_id, ingredient_id, weight_g)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    (SELECT id FROM ingredient WHERE name = 'Skyr naturalny' LIMIT 1),
-    150.0
-WHERE NOT EXISTS (
-    SELECT 1 FROM meal_ingredient
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND ingredient_id = (SELECT id FROM ingredient WHERE name = 'Skyr naturalny' LIMIT 1)
-    );
-
--- Tag 1
+-- 3. Tags of each meal
 INSERT INTO meal_tag (id, meal_id, tag_id)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    (SELECT id FROM tag WHERE name = 'Śniadanie' LIMIT 1)
+SELECT gen_random_uuid(), m.id, t.id
+FROM (VALUES
+          -- meal name, tag name
+          -- Oatmeal with banana and walnuts
+          ('Owsianka z bananem i orzechami', 'Śniadanie'),
+          ('Owsianka z bananem i orzechami', 'Wegetariańskie'),
+          ('Owsianka z bananem i orzechami', 'Nabiał'),
+          ('Owsianka z bananem i orzechami', 'Gluten'),
+          ('Owsianka z bananem i orzechami', 'Orzechy'),
+          -- Scrambled eggs with chives
+          ('Jajecznica ze szczypiorkiem', 'Śniadanie'),
+          ('Jajecznica ze szczypiorkiem', 'Wegetariańskie'),
+          ('Jajecznica ze szczypiorkiem', 'Nabiał'),
+          ('Jajecznica ze szczypiorkiem', 'Jaja'),
+          ('Jajecznica ze szczypiorkiem', 'Gluten'),
+          -- Cottage cheese and radish sandwiches
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Śniadanie'),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Drugie śniadanie'),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Wegetariańskie'),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Wysokobiałkowe'),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Nabiał'),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 'Gluten'),
+          -- Greek yogurt with granola and blueberries
+          ('Jogurt grecki z granolą i borówkami', 'Śniadanie'),
+          ('Jogurt grecki z granolą i borówkami', 'Drugie śniadanie'),
+          ('Jogurt grecki z granolą i borówkami', 'Wegetariańskie'),
+          ('Jogurt grecki z granolą i borówkami', 'Wysokobiałkowe'),
+          ('Jogurt grecki z granolą i borówkami', 'Nabiał'),
+          ('Jogurt grecki z granolą i borówkami', 'Gluten'),
+          ('Jogurt grecki z granolą i borówkami', 'Orzechy'),
+          -- Spinach and feta omelette
+          ('Omlet ze szpinakiem i fetą', 'Śniadanie'),
+          ('Omlet ze szpinakiem i fetą', 'Kolacja'),
+          ('Omlet ze szpinakiem i fetą', 'Wegetariańskie'),
+          ('Omlet ze szpinakiem i fetą', 'Nabiał'),
+          ('Omlet ze szpinakiem i fetą', 'Jaja'),
+          ('Omlet ze szpinakiem i fetą', 'Gluten'),
+          -- Oat pancakes with apple
+          ('Placuszki owsiane z jabłkiem', 'Śniadanie'),
+          ('Placuszki owsiane z jabłkiem', 'Wegetariańskie'),
+          ('Placuszki owsiane z jabłkiem', 'Nabiał'),
+          ('Placuszki owsiane z jabłkiem', 'Jaja'),
+          ('Placuszki owsiane z jabłkiem', 'Gluten'),
+          -- Avocado toast with egg
+          ('Tosty z awokado i jajkiem', 'Śniadanie'),
+          ('Tosty z awokado i jajkiem', 'Wegetariańskie'),
+          ('Tosty z awokado i jajkiem', 'Jaja'),
+          ('Tosty z awokado i jajkiem', 'Gluten'),
+          -- Chia pudding with raspberries
+          ('Pudding chia z malinami', 'Śniadanie'),
+          ('Pudding chia z malinami', 'Drugie śniadanie'),
+          ('Pudding chia z malinami', 'Wegetariańskie'),
+          ('Pudding chia z malinami', 'Wegańskie'),
+          ('Pudding chia z malinami', 'Orzechy'),
+          -- Tofu scramble with vegetables
+          ('Tofucznica z warzywami', 'Śniadanie'),
+          ('Tofucznica z warzywami', 'Wegetariańskie'),
+          ('Tofucznica z warzywami', 'Wegańskie'),
+          ('Tofucznica z warzywami', 'Wysokobiałkowe'),
+          ('Tofucznica z warzywami', 'Gluten'),
+          ('Tofucznica z warzywami', 'Soja'),
+          -- Banana and strawberry smoothie
+          ('Koktajl bananowo-truskawkowy', 'Drugie śniadanie'),
+          ('Koktajl bananowo-truskawkowy', 'Przekąska'),
+          ('Koktajl bananowo-truskawkowy', 'Wegetariańskie'),
+          ('Koktajl bananowo-truskawkowy', 'Nabiał'),
+          -- Hummus with vegetable sticks
+          ('Hummus z warzywami', 'Drugie śniadanie'),
+          ('Hummus z warzywami', 'Przekąska'),
+          ('Hummus z warzywami', 'Wegetariańskie'),
+          ('Hummus z warzywami', 'Wegańskie'),
+          ('Hummus z warzywami', 'Gluten'),
+          -- Rice cakes with peanut butter and banana
+          ('Wafle ryżowe z masłem orzechowym i bananem', 'Przekąska'),
+          ('Wafle ryżowe z masłem orzechowym i bananem', 'Wegetariańskie'),
+          ('Wafle ryżowe z masłem orzechowym i bananem', 'Wegańskie'),
+          ('Wafle ryżowe z masłem orzechowym i bananem', 'Orzechy'),
+          -- Apple with almonds
+          ('Jabłko z migdałami', 'Przekąska'),
+          ('Jabłko z migdałami', 'Wegetariańskie'),
+          ('Jabłko z migdałami', 'Wegańskie'),
+          ('Jabłko z migdałami', 'Orzechy'),
+          -- Cottage cheese with vegetables
+          ('Serek wiejski z warzywami', 'Drugie śniadanie'),
+          ('Serek wiejski z warzywami', 'Kolacja'),
+          ('Serek wiejski z warzywami', 'Lekkostrawne'),
+          ('Serek wiejski z warzywami', 'Wegetariańskie'),
+          ('Serek wiejski z warzywami', 'Wysokobiałkowe'),
+          ('Serek wiejski z warzywami', 'Nabiał'),
+          -- Ham and vegetable sandwich
+          ('Kanapka z szynką i warzywami', 'Drugie śniadanie'),
+          ('Kanapka z szynką i warzywami', 'Mięso'),
+          ('Kanapka z szynką i warzywami', 'Nabiał'),
+          ('Kanapka z szynką i warzywami', 'Gluten'),
+          -- Plain yogurt with kiwi and walnuts
+          ('Jogurt naturalny z kiwi i orzechami', 'Przekąska'),
+          ('Jogurt naturalny z kiwi i orzechami', 'Drugie śniadanie'),
+          ('Jogurt naturalny z kiwi i orzechami', 'Wegetariańskie'),
+          ('Jogurt naturalny z kiwi i orzechami', 'Nabiał'),
+          ('Jogurt naturalny z kiwi i orzechami', 'Orzechy'),
+          -- Chicken with buckwheat and broccoli
+          ('Kurczak z kaszą gryczaną i brokułem', 'Obiad'),
+          ('Kurczak z kaszą gryczaną i brokułem', 'Wysokobiałkowe'),
+          ('Kurczak z kaszą gryczaną i brokułem', 'Mięso'),
+          -- Spaghetti bolognese
+          ('Spaghetti bolognese', 'Obiad'),
+          ('Spaghetti bolognese', 'Wysokobiałkowe'),
+          ('Spaghetti bolognese', 'Mięso'),
+          ('Spaghetti bolognese', 'Nabiał'),
+          ('Spaghetti bolognese', 'Gluten'),
+          -- Baked salmon with potatoes and green beans
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Obiad'),
+          ('Pieczony łosoś z ziemniakami i fasolką', 'Ryby'),
+          -- Braised pork loin with pearl barley and coleslaw
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Obiad'),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Wysokobiałkowe'),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Mięso'),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 'Gluten'),
+          -- Lecso with sausage
+          ('Leczo z kiełbasą', 'Obiad'),
+          ('Leczo z kiełbasą', 'Kolacja'),
+          ('Leczo z kiełbasą', 'Mięso'),
+          ('Leczo z kiełbasą', 'Gluten'),
+          -- Chickpea and spinach curry
+          ('Curry z ciecierzycą i szpinakiem', 'Obiad'),
+          ('Curry z ciecierzycą i szpinakiem', 'Wegetariańskie'),
+          ('Curry z ciecierzycą i szpinakiem', 'Wegańskie'),
+          -- Pumpkin cream soup
+          ('Zupa krem z dyni', 'Obiad'),
+          ('Zupa krem z dyni', 'Kolacja'),
+          ('Zupa krem z dyni', 'Lekkostrawne'),
+          ('Zupa krem z dyni', 'Wegetariańskie'),
+          ('Zupa krem z dyni', 'Nabiał'),
+          -- Turkey meatballs in tomato sauce with rice
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Obiad'),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Lekkostrawne'),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Wysokobiałkowe'),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Mięso'),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 'Jaja'),
+          -- Steamed cod with vegetables
+          ('Dorsz z warzywami na parze', 'Obiad'),
+          ('Dorsz z warzywami na parze', 'Kolacja'),
+          ('Dorsz z warzywami na parze', 'Lekkostrawne'),
+          ('Dorsz z warzywami na parze', 'Wysokobiałkowe'),
+          ('Dorsz z warzywami na parze', 'Ryby'),
+          ('Dorsz z warzywami na parze', 'Nabiał'),
+          -- Roasted chicken thighs with sweet potatoes
+          ('Udka z kurczaka pieczone z batatami', 'Obiad'),
+          ('Udka z kurczaka pieczone z batatami', 'Wysokobiałkowe'),
+          ('Udka z kurczaka pieczone z batatami', 'Mięso'),
+          -- Red lentil soup
+          ('Zupa z czerwonej soczewicy', 'Obiad'),
+          ('Zupa z czerwonej soczewicy', 'Kolacja'),
+          ('Zupa z czerwonej soczewicy', 'Wegetariańskie'),
+          ('Zupa z czerwonej soczewicy', 'Wegańskie'),
+          -- Pasta with chicken and spinach
+          ('Makaron z kurczakiem i szpinakiem', 'Obiad'),
+          ('Makaron z kurczakiem i szpinakiem', 'Wysokobiałkowe'),
+          ('Makaron z kurczakiem i szpinakiem', 'Mięso'),
+          ('Makaron z kurczakiem i szpinakiem', 'Nabiał'),
+          ('Makaron z kurczakiem i szpinakiem', 'Gluten'),
+          -- Herring in sour cream with potatoes
+          ('Śledź w śmietanie z ziemniakami', 'Obiad'),
+          ('Śledź w śmietanie z ziemniakami', 'Kolacja'),
+          ('Śledź w śmietanie z ziemniakami', 'Ryby'),
+          ('Śledź w śmietanie z ziemniakami', 'Nabiał'),
+          -- Greek salad
+          ('Sałatka grecka', 'Kolacja'),
+          ('Sałatka grecka', 'Wegetariańskie'),
+          ('Sałatka grecka', 'Nabiał'),
+          ('Sałatka grecka', 'Gluten'),
+          -- Tuna and egg salad
+          ('Sałatka z tuńczykiem i jajkiem', 'Kolacja'),
+          ('Sałatka z tuńczykiem i jajkiem', 'Drugie śniadanie'),
+          ('Sałatka z tuńczykiem i jajkiem', 'Wysokobiałkowe'),
+          ('Sałatka z tuńczykiem i jajkiem', 'Ryby'),
+          ('Sałatka z tuńczykiem i jajkiem', 'Jaja'),
+          ('Sałatka z tuńczykiem i jajkiem', 'Gluten'),
+          -- Chicken and vegetable wrap
+          ('Tortilla z kurczakiem i warzywami', 'Kolacja'),
+          ('Tortilla z kurczakiem i warzywami', 'Obiad'),
+          ('Tortilla z kurczakiem i warzywami', 'Wysokobiałkowe'),
+          ('Tortilla z kurczakiem i warzywami', 'Mięso'),
+          ('Tortilla z kurczakiem i warzywami', 'Nabiał'),
+          ('Tortilla z kurczakiem i warzywami', 'Gluten'),
+          -- Mackerel spread sandwiches
+          ('Kanapki z pastą z makreli', 'Kolacja'),
+          ('Kanapki z pastą z makreli', 'Wysokobiałkowe'),
+          ('Kanapki z pastą z makreli', 'Ryby'),
+          ('Kanapki z pastą z makreli', 'Nabiał'),
+          ('Kanapki z pastą z makreli', 'Gluten'),
+          -- Caprese salad with bread
+          ('Caprese z pieczywem', 'Kolacja'),
+          ('Caprese z pieczywem', 'Wegetariańskie'),
+          ('Caprese z pieczywem', 'Nabiał'),
+          ('Caprese z pieczywem', 'Gluten'),
+          -- Shakshuka
+          ('Szakszuka', 'Kolacja'),
+          ('Szakszuka', 'Śniadanie'),
+          ('Szakszuka', 'Wegetariańskie'),
+          ('Szakszuka', 'Jaja'),
+          ('Szakszuka', 'Gluten'),
+          -- Millet with roasted vegetables
+          ('Kasza jaglana z pieczonymi warzywami', 'Kolacja'),
+          ('Kasza jaglana z pieczonymi warzywami', 'Obiad'),
+          ('Kasza jaglana z pieczonymi warzywami', 'Wegetariańskie'),
+          ('Kasza jaglana z pieczonymi warzywami', 'Wegańskie'),
+          -- Quinoa with beetroot and feta
+          ('Komosa ryżowa z burakiem i fetą', 'Kolacja'),
+          ('Komosa ryżowa z burakiem i fetą', 'Wegetariańskie'),
+          ('Komosa ryżowa z burakiem i fetą', 'Nabiał'),
+          ('Komosa ryżowa z burakiem i fetą', 'Orzechy'),
+          -- Millet porridge with apple
+          ('Kasza jaglana na mleku z jabłkiem', 'Śniadanie'),
+          ('Kasza jaglana na mleku z jabłkiem', 'Wegetariańskie'),
+          ('Kasza jaglana na mleku z jabłkiem', 'Nabiał'),
+          -- Egg spread with chives
+          ('Pasta jajeczna ze szczypiorkiem', 'Śniadanie'),
+          ('Pasta jajeczna ze szczypiorkiem', 'Kolacja'),
+          ('Pasta jajeczna ze szczypiorkiem', 'Wegetariańskie'),
+          ('Pasta jajeczna ze szczypiorkiem', 'Jaja'),
+          ('Pasta jajeczna ze szczypiorkiem', 'Gluten'),
+          -- Protein oatmeal with blueberries
+          ('Owsianka proteinowa z borówkami', 'Śniadanie'),
+          ('Owsianka proteinowa z borówkami', 'Wegetariańskie'),
+          ('Owsianka proteinowa z borówkami', 'Nabiał'),
+          ('Owsianka proteinowa z borówkami', 'Gluten'),
+          -- Crepes with ricotta and strawberries
+          ('Naleśniki z ricottą i truskawkami', 'Śniadanie'),
+          ('Naleśniki z ricottą i truskawkami', 'Obiad'),
+          ('Naleśniki z ricottą i truskawkami', 'Wegetariańskie'),
+          ('Naleśniki z ricottą i truskawkami', 'Nabiał'),
+          ('Naleśniki z ricottą i truskawkami', 'Jaja'),
+          ('Naleśniki z ricottą i truskawkami', 'Gluten'),
+          -- Smoked salmon sandwiches
+          ('Kanapki z łososiem wędzonym', 'Śniadanie'),
+          ('Kanapki z łososiem wędzonym', 'Kolacja'),
+          ('Kanapki z łososiem wędzonym', 'Ryby'),
+          ('Kanapki z łososiem wędzonym', 'Nabiał'),
+          ('Kanapki z łososiem wędzonym', 'Gluten'),
+          -- Muesli with yogurt and apple
+          ('Musli z jogurtem i jabłkiem', 'Śniadanie'),
+          ('Musli z jogurtem i jabłkiem', 'Drugie śniadanie'),
+          ('Musli z jogurtem i jabłkiem', 'Wegetariańskie'),
+          ('Musli z jogurtem i jabłkiem', 'Nabiał'),
+          ('Musli z jogurtem i jabłkiem', 'Gluten'),
+          ('Musli z jogurtem i jabłkiem', 'Orzechy'),
+          -- Corn flakes with milk and banana
+          ('Płatki kukurydziane z mlekiem i bananem', 'Śniadanie'),
+          ('Płatki kukurydziane z mlekiem i bananem', 'Wegetariańskie'),
+          ('Płatki kukurydziane z mlekiem i bananem', 'Nabiał'),
+          ('Płatki kukurydziane z mlekiem i bananem', 'Gluten'),
+          -- Hummus and vegetable sandwiches
+          ('Kanapki z hummusem i warzywami', 'Śniadanie'),
+          ('Kanapki z hummusem i warzywami', 'Drugie śniadanie'),
+          ('Kanapki z hummusem i warzywami', 'Wegetariańskie'),
+          ('Kanapki z hummusem i warzywami', 'Wegańskie'),
+          ('Kanapki z hummusem i warzywami', 'Gluten'),
+          -- Fluffy omelette with raspberries
+          ('Omlet biszkoptowy z malinami', 'Śniadanie'),
+          ('Omlet biszkoptowy z malinami', 'Wegetariańskie'),
+          ('Omlet biszkoptowy z malinami', 'Wysokobiałkowe'),
+          ('Omlet biszkoptowy z malinami', 'Nabiał'),
+          ('Omlet biszkoptowy z malinami', 'Jaja'),
+          ('Omlet biszkoptowy z malinami', 'Gluten'),
+          -- Banana pancakes with blueberries
+          ('Pancakes bananowe z borówkami', 'Śniadanie'),
+          ('Pancakes bananowe z borówkami', 'Wegetariańskie'),
+          ('Pancakes bananowe z borówkami', 'Nabiał'),
+          ('Pancakes bananowe z borówkami', 'Jaja'),
+          ('Pancakes bananowe z borówkami', 'Gluten'),
+          -- Semolina porridge with strawberry sauce
+          ('Kasza manna z musem truskawkowym', 'Śniadanie'),
+          ('Kasza manna z musem truskawkowym', 'Lekkostrawne'),
+          ('Kasza manna z musem truskawkowym', 'Wegetariańskie'),
+          ('Kasza manna z musem truskawkowym', 'Nabiał'),
+          ('Kasza manna z musem truskawkowym', 'Gluten'),
+          -- French toast with strawberries
+          ('Tost francuski z truskawkami', 'Śniadanie'),
+          ('Tost francuski z truskawkami', 'Wegetariańskie'),
+          ('Tost francuski z truskawkami', 'Nabiał'),
+          ('Tost francuski z truskawkami', 'Jaja'),
+          ('Tost francuski z truskawkami', 'Gluten'),
+          -- Soft-boiled eggs with bread
+          ('Jajka na miękko z pieczywem', 'Śniadanie'),
+          ('Jajka na miękko z pieczywem', 'Lekkostrawne'),
+          ('Jajka na miękko z pieczywem', 'Wegetariańskie'),
+          ('Jajka na miękko z pieczywem', 'Nabiał'),
+          ('Jajka na miękko z pieczywem', 'Jaja'),
+          ('Jajka na miękko z pieczywem', 'Gluten'),
+          -- Mango yogurt bowl
+          ('Miska jogurtowa z mango', 'Śniadanie'),
+          ('Miska jogurtowa z mango', 'Drugie śniadanie'),
+          ('Miska jogurtowa z mango', 'Wegetariańskie'),
+          ('Miska jogurtowa z mango', 'Nabiał'),
+          ('Miska jogurtowa z mango', 'Gluten'),
+          ('Miska jogurtowa z mango', 'Orzechy'),
+          -- Spinach and kiwi smoothie
+          ('Koktajl szpinakowy z kiwi', 'Drugie śniadanie'),
+          ('Koktajl szpinakowy z kiwi', 'Przekąska'),
+          ('Koktajl szpinakowy z kiwi', 'Wegetariańskie'),
+          ('Koktajl szpinakowy z kiwi', 'Nabiał'),
+          -- Fruit salad with yogurt
+          ('Sałatka owocowa z jogurtem', 'Przekąska'),
+          ('Sałatka owocowa z jogurtem', 'Drugie śniadanie'),
+          ('Sałatka owocowa z jogurtem', 'Wegetariańskie'),
+          ('Sałatka owocowa z jogurtem', 'Nabiał'),
+          -- Crispbread with cottage cheese and tomato
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Przekąska'),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Drugie śniadanie'),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Wegetariańskie'),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Wysokobiałkowe'),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Nabiał'),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 'Gluten'),
+          -- Edamame with sesame
+          ('Edamame z sezamem', 'Przekąska'),
+          ('Edamame z sezamem', 'Wegetariańskie'),
+          ('Edamame z sezamem', 'Wegańskie'),
+          ('Edamame z sezamem', 'Wysokobiałkowe'),
+          ('Edamame z sezamem', 'Gluten'),
+          ('Edamame z sezamem', 'Soja'),
+          -- Nut and dried fruit mix
+          ('Mieszanka orzechów i suszonych owoców', 'Przekąska'),
+          ('Mieszanka orzechów i suszonych owoców', 'Wegetariańskie'),
+          ('Mieszanka orzechów i suszonych owoców', 'Wegańskie'),
+          ('Mieszanka orzechów i suszonych owoców', 'Orzechy'),
+          -- Greek yogurt with pistachios and pomegranate
+          ('Jogurt grecki z pistacjami i granatem', 'Przekąska'),
+          ('Jogurt grecki z pistacjami i granatem', 'Drugie śniadanie'),
+          ('Jogurt grecki z pistacjami i granatem', 'Wegetariańskie'),
+          ('Jogurt grecki z pistacjami i granatem', 'Wysokobiałkowe'),
+          ('Jogurt grecki z pistacjami i granatem', 'Nabiał'),
+          ('Jogurt grecki z pistacjami i granatem', 'Orzechy'),
+          -- Roasted chickpeas
+          ('Pieczona ciecierzyca', 'Przekąska'),
+          ('Pieczona ciecierzyca', 'Wegetariańskie'),
+          ('Pieczona ciecierzyca', 'Wegańskie'),
+          -- Blueberry oat smoothie
+          ('Koktajl jagodowy z owsianką', 'Drugie śniadanie'),
+          ('Koktajl jagodowy z owsianką', 'Przekąska'),
+          ('Koktajl jagodowy z owsianką', 'Wegetariańskie'),
+          ('Koktajl jagodowy z owsianką', 'Nabiał'),
+          ('Koktajl jagodowy z owsianką', 'Gluten'),
+          -- Vegetable sticks with yogurt dip
+          ('Warzywa z dipem jogurtowym', 'Przekąska'),
+          ('Warzywa z dipem jogurtowym', 'Drugie śniadanie'),
+          ('Warzywa z dipem jogurtowym', 'Lekkostrawne'),
+          ('Warzywa z dipem jogurtowym', 'Wegetariańskie'),
+          ('Warzywa z dipem jogurtowym', 'Wysokobiałkowe'),
+          ('Warzywa z dipem jogurtowym', 'Nabiał'),
+          -- Pineapple and mango salad
+          ('Sałatka owocowa z ananasem i mango', 'Przekąska'),
+          ('Sałatka owocowa z ananasem i mango', 'Wegetariańskie'),
+          ('Sałatka owocowa z ananasem i mango', 'Wegańskie'),
+          -- Cottage cheese with peach
+          ('Serek wiejski z brzoskwinią', 'Przekąska'),
+          ('Serek wiejski z brzoskwinią', 'Drugie śniadanie'),
+          ('Serek wiejski z brzoskwinią', 'Wegetariańskie'),
+          ('Serek wiejski z brzoskwinią', 'Wysokobiałkowe'),
+          ('Serek wiejski z brzoskwinią', 'Nabiał'),
+          ('Serek wiejski z brzoskwinią', 'Orzechy'),
+          -- Tomato soup with rice
+          ('Zupa pomidorowa z ryżem', 'Obiad'),
+          ('Zupa pomidorowa z ryżem', 'Wysokobiałkowe'),
+          ('Zupa pomidorowa z ryżem', 'Mięso'),
+          ('Zupa pomidorowa z ryżem', 'Nabiał'),
+          -- Chicken broth with noodles
+          ('Rosół z makaronem', 'Obiad'),
+          ('Rosół z makaronem', 'Lekkostrawne'),
+          ('Rosół z makaronem', 'Wysokobiałkowe'),
+          ('Rosół z makaronem', 'Mięso'),
+          ('Rosół z makaronem', 'Jaja'),
+          ('Rosół z makaronem', 'Gluten'),
+          -- Barley soup
+          ('Krupnik', 'Obiad'),
+          ('Krupnik', 'Lekkostrawne'),
+          ('Krupnik', 'Wysokobiałkowe'),
+          ('Krupnik', 'Mięso'),
+          ('Krupnik', 'Nabiał'),
+          ('Krupnik', 'Gluten'),
+          -- Pickled cucumber soup
+          ('Zupa ogórkowa', 'Obiad'),
+          ('Zupa ogórkowa', 'Wysokobiałkowe'),
+          ('Zupa ogórkowa', 'Mięso'),
+          ('Zupa ogórkowa', 'Nabiał'),
+          -- Beetroot soup with potatoes
+          ('Barszcz czerwony z ziemniakami', 'Obiad'),
+          ('Barszcz czerwony z ziemniakami', 'Wegetariańskie'),
+          ('Barszcz czerwony z ziemniakami', 'Wegańskie'),
+          -- Split pea soup
+          ('Grochówka', 'Obiad'),
+          ('Grochówka', 'Mięso'),
+          -- Beef goulash with buckwheat
+          ('Gulasz wołowy z kaszą gryczaną', 'Obiad'),
+          ('Gulasz wołowy z kaszą gryczaną', 'Wysokobiałkowe'),
+          ('Gulasz wołowy z kaszą gryczaną', 'Mięso'),
+          ('Gulasz wołowy z kaszą gryczaną', 'Gluten'),
+          -- Meat patties with potatoes and cucumber salad
+          ('Kotlety mielone z ziemniakami i mizerią', 'Obiad'),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Wysokobiałkowe'),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Mięso'),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Nabiał'),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Jaja'),
+          ('Kotlety mielone z ziemniakami i mizerią', 'Gluten'),
+          -- Turkey curry with rice
+          ('Indyk w sosie curry z ryżem', 'Obiad'),
+          ('Indyk w sosie curry z ryżem', 'Wysokobiałkowe'),
+          ('Indyk w sosie curry z ryżem', 'Mięso'),
+          -- Teriyaki chicken with rice and broccoli
+          ('Kurczak teriyaki z ryżem i brokułem', 'Obiad'),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Wysokobiałkowe'),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Mięso'),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Gluten'),
+          ('Kurczak teriyaki z ryżem i brokułem', 'Soja'),
+          -- Baked trout with pearl barley and salad
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Obiad'),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Lekkostrawne'),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Wysokobiałkowe'),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Ryby'),
+          ('Pstrąg pieczony z pęczakiem i surówką', 'Gluten'),
+          -- Pasta with tuna in tomato sauce
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Obiad'),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Kolacja'),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Ryby'),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 'Gluten'),
+          -- Mushroom risotto
+          ('Risotto z grzybami', 'Obiad'),
+          ('Risotto z grzybami', 'Wegetariańskie'),
+          ('Risotto z grzybami', 'Nabiał'),
+          -- Chili con carne with rice
+          ('Chili con carne z ryżem', 'Obiad'),
+          ('Chili con carne z ryżem', 'Mięso'),
+          -- Cabbage rolls in tomato sauce
+          ('Gołąbki w sosie pomidorowym', 'Obiad'),
+          ('Gołąbki w sosie pomidorowym', 'Wysokobiałkowe'),
+          ('Gołąbki w sosie pomidorowym', 'Mięso'),
+          -- Hunter's stew
+          ('Bigos', 'Obiad'),
+          ('Bigos', 'Kolacja'),
+          ('Bigos', 'Wysokobiałkowe'),
+          ('Bigos', 'Mięso'),
+          -- Roast pork loin with potatoes and beetroot
+          ('Schab pieczony z ziemniakami i buraczkami', 'Obiad'),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Wysokobiałkowe'),
+          ('Schab pieczony z ziemniakami i buraczkami', 'Mięso'),
+          -- Chicken liver with onion and apple
+          ('Wątróbka z cebulą i jabłkiem', 'Obiad'),
+          ('Wątróbka z cebulą i jabłkiem', 'Mięso'),
+          ('Wątróbka z cebulą i jabłkiem', 'Gluten'),
+          -- Breaded cod with potatoes and sauerkraut salad
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Obiad'),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Wysokobiałkowe'),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Ryby'),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Jaja'),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 'Gluten'),
+          -- Bulgur with chicken and vegetables
+          ('Bulgur z kurczakiem i warzywami', 'Obiad'),
+          ('Bulgur z kurczakiem i warzywami', 'Wysokobiałkowe'),
+          ('Bulgur z kurczakiem i warzywami', 'Mięso'),
+          ('Bulgur z kurczakiem i warzywami', 'Gluten'),
+          -- Polish baked beans with sausage
+          ('Fasolka po bretońsku', 'Obiad'),
+          ('Fasolka po bretońsku', 'Mięso'),
+          ('Fasolka po bretońsku', 'Gluten'),
+          -- Roast chicken with root vegetables
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Obiad'),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Lekkostrawne'),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Wysokobiałkowe'),
+          ('Kurczak pieczony z warzywami korzeniowymi', 'Mięso'),
+          -- Egg fried rice with vegetables
+          ('Smażony ryż z jajkiem i warzywami', 'Obiad'),
+          ('Smażony ryż z jajkiem i warzywami', 'Kolacja'),
+          ('Smażony ryż z jajkiem i warzywami', 'Wegetariańskie'),
+          ('Smażony ryż z jajkiem i warzywami', 'Jaja'),
+          ('Smażony ryż z jajkiem i warzywami', 'Gluten'),
+          ('Smażony ryż z jajkiem i warzywami', 'Soja'),
+          -- Tofu stir-fry with rice noodles
+          ('Tofu z makaronem ryżowym i warzywami', 'Obiad'),
+          ('Tofu z makaronem ryżowym i warzywami', 'Wegetariańskie'),
+          ('Tofu z makaronem ryżowym i warzywami', 'Wegańskie'),
+          ('Tofu z makaronem ryżowym i warzywami', 'Gluten'),
+          ('Tofu z makaronem ryżowym i warzywami', 'Orzechy'),
+          ('Tofu z makaronem ryżowym i warzywami', 'Soja'),
+          -- Lentil patties with red cabbage salad
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Obiad'),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Wegetariańskie'),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Wegańskie'),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 'Gluten'),
+          -- Greek-style fish
+          ('Ryba po grecku', 'Obiad'),
+          ('Ryba po grecku', 'Kolacja'),
+          ('Ryba po grecku', 'Wysokobiałkowe'),
+          ('Ryba po grecku', 'Ryby'),
+          ('Ryba po grecku', 'Gluten'),
+          -- Pasta bake with broccoli
+          ('Zapiekanka makaronowa z brokułem', 'Obiad'),
+          ('Zapiekanka makaronowa z brokułem', 'Wegetariańskie'),
+          ('Zapiekanka makaronowa z brokułem', 'Nabiał'),
+          ('Zapiekanka makaronowa z brokułem', 'Jaja'),
+          ('Zapiekanka makaronowa z brokułem', 'Gluten'),
+          -- Salmon with millet and asparagus
+          ('Łosoś z kaszą jaglaną i szparagami', 'Obiad'),
+          ('Łosoś z kaszą jaglaną i szparagami', 'Kolacja'),
+          ('Łosoś z kaszą jaglaną i szparagami', 'Wysokobiałkowe'),
+          ('Łosoś z kaszą jaglaną i szparagami', 'Ryby'),
+          -- Turkey with chanterelles and pearl barley
+          ('Indyk z kurkami i pęczakiem', 'Obiad'),
+          ('Indyk z kurkami i pęczakiem', 'Wysokobiałkowe'),
+          ('Indyk z kurkami i pęczakiem', 'Mięso'),
+          ('Indyk z kurkami i pęczakiem', 'Nabiał'),
+          ('Indyk z kurkami i pęczakiem', 'Gluten'),
+          -- Tempeh and quinoa bowl
+          ('Miska z tempehem i komosą', 'Obiad'),
+          ('Miska z tempehem i komosą', 'Kolacja'),
+          ('Miska z tempehem i komosą', 'Wegetariańskie'),
+          ('Miska z tempehem i komosą', 'Wegańskie'),
+          ('Miska z tempehem i komosą', 'Wysokobiałkowe'),
+          ('Miska z tempehem i komosą', 'Gluten'),
+          ('Miska z tempehem i komosą', 'Soja'),
+          -- Chicken and avocado salad
+          ('Sałatka z kurczakiem i awokado', 'Kolacja'),
+          ('Sałatka z kurczakiem i awokado', 'Wysokobiałkowe'),
+          ('Sałatka z kurczakiem i awokado', 'Mięso'),
+          ('Sałatka z kurczakiem i awokado', 'Gluten'),
+          -- Tabbouleh
+          ('Tabbouleh', 'Kolacja'),
+          ('Tabbouleh', 'Wegetariańskie'),
+          ('Tabbouleh', 'Wegańskie'),
+          ('Tabbouleh', 'Gluten'),
+          -- Hummus and chickpea wrap
+          ('Wrap z hummusem i ciecierzycą', 'Kolacja'),
+          ('Wrap z hummusem i ciecierzycą', 'Drugie śniadanie'),
+          ('Wrap z hummusem i ciecierzycą', 'Wegetariańskie'),
+          ('Wrap z hummusem i ciecierzycą', 'Wegańskie'),
+          ('Wrap z hummusem i ciecierzycą', 'Gluten'),
+          -- Chicken pita with garlic sauce
+          ('Pita z kurczakiem i sosem czosnkowym', 'Kolacja'),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Obiad'),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Wysokobiałkowe'),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Mięso'),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Nabiał'),
+          ('Pita z kurczakiem i sosem czosnkowym', 'Gluten'),
+          -- Broccoli cream soup
+          ('Zupa krem z brokułów', 'Kolacja'),
+          ('Zupa krem z brokułów', 'Obiad'),
+          ('Zupa krem z brokułów', 'Lekkostrawne'),
+          ('Zupa krem z brokułów', 'Wegetariańskie'),
+          ('Zupa krem z brokułów', 'Nabiał'),
+          -- Zucchini fritters with yogurt
+          ('Placki z cukinii z jogurtem', 'Kolacja'),
+          ('Placki z cukinii z jogurtem', 'Wegetariańskie'),
+          ('Placki z cukinii z jogurtem', 'Nabiał'),
+          ('Placki z cukinii z jogurtem', 'Jaja'),
+          ('Placki z cukinii z jogurtem', 'Gluten'),
+          -- Smoked salmon and egg salad
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Kolacja'),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Wysokobiałkowe'),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Ryby'),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Jaja'),
+          ('Sałatka z łososiem wędzonym i jajkiem', 'Gluten'),
+          -- Chickpea and feta salad
+          ('Sałatka z ciecierzycą i fetą', 'Kolacja'),
+          ('Sałatka z ciecierzycą i fetą', 'Wegetariańskie'),
+          ('Sałatka z ciecierzycą i fetą', 'Nabiał'),
+          ('Sałatka z ciecierzycą i fetą', 'Gluten'),
+          -- Tomato and mozzarella bruschetta
+          ('Bruschetta z pomidorami i mozzarellą', 'Kolacja'),
+          ('Bruschetta z pomidorami i mozzarellą', 'Wegetariańskie'),
+          ('Bruschetta z pomidorami i mozzarellą', 'Nabiał'),
+          ('Bruschetta z pomidorami i mozzarellą', 'Gluten'),
+          -- Baked sweet potato with beans and yogurt
+          ('Pieczony batat z fasolą i jogurtem', 'Kolacja'),
+          ('Pieczony batat z fasolą i jogurtem', 'Obiad'),
+          ('Pieczony batat z fasolą i jogurtem', 'Wegetariańskie'),
+          ('Pieczony batat z fasolą i jogurtem', 'Nabiał'),
+          -- Vegetable and ham omelette
+          ('Omlet z warzywami i szynką', 'Kolacja'),
+          ('Omlet z warzywami i szynką', 'Śniadanie'),
+          ('Omlet z warzywami i szynką', 'Mięso'),
+          ('Omlet z warzywami i szynką', 'Jaja'),
+          ('Omlet z warzywami i szynką', 'Gluten'),
+          -- Pasta salad with tuna
+          ('Sałatka makaronowa z tuńczykiem', 'Kolacja'),
+          ('Sałatka makaronowa z tuńczykiem', 'Drugie śniadanie'),
+          ('Sałatka makaronowa z tuńczykiem', 'Wysokobiałkowe'),
+          ('Sałatka makaronowa z tuńczykiem', 'Ryby'),
+          ('Sałatka makaronowa z tuńczykiem', 'Nabiał'),
+          ('Sałatka makaronowa z tuńczykiem', 'Jaja'),
+          ('Sałatka makaronowa z tuńczykiem', 'Gluten'),
+          -- Asparagus with egg and ham
+          ('Szparagi z jajkiem i szynką', 'Kolacja'),
+          ('Szparagi z jajkiem i szynką', 'Wysokobiałkowe'),
+          ('Szparagi z jajkiem i szynką', 'Mięso'),
+          ('Szparagi z jajkiem i szynką', 'Nabiał'),
+          ('Szparagi z jajkiem i szynką', 'Jaja'),
+          ('Szparagi z jajkiem i szynką', 'Gluten'),
+          -- Cauliflower cream soup
+          ('Zupa krem z kalafiora', 'Kolacja'),
+          ('Zupa krem z kalafiora', 'Obiad'),
+          ('Zupa krem z kalafiora', 'Lekkostrawne'),
+          ('Zupa krem z kalafiora', 'Wegetariańskie'),
+          ('Zupa krem z kalafiora', 'Nabiał'),
+          -- Buckwheat with egg and kefir
+          ('Kasza gryczana z jajkiem i kefirem', 'Kolacja'),
+          ('Kasza gryczana z jajkiem i kefirem', 'Obiad'),
+          ('Kasza gryczana z jajkiem i kefirem', 'Wegetariańskie'),
+          ('Kasza gryczana z jajkiem i kefirem', 'Nabiał'),
+          ('Kasza gryczana z jajkiem i kefirem', 'Jaja'),
+          -- Beetroot and goat cheese salad
+          ('Sałatka z burakiem i kozim serem', 'Kolacja'),
+          ('Sałatka z burakiem i kozim serem', 'Wegetariańskie'),
+          ('Sałatka z burakiem i kozim serem', 'Nabiał'),
+          ('Sałatka z burakiem i kozim serem', 'Gluten'),
+          ('Sałatka z burakiem i kozim serem', 'Orzechy'),
+          -- Cheese and tomato sandwiches
+          ('Kanapki z serem i pomidorem', 'Śniadanie'),
+          ('Kanapki z serem i pomidorem', 'Drugie śniadanie'),
+          ('Kanapki z serem i pomidorem', 'Kolacja'),
+          ('Kanapki z serem i pomidorem', 'Wegetariańskie'),
+          ('Kanapki z serem i pomidorem', 'Nabiał'),
+          ('Kanapki z serem i pomidorem', 'Gluten')
+     ) AS v(meal_name, tag_name)
+         JOIN meal m ON m.name = v.meal_name AND m.is_public = true
+         JOIN tag t ON LOWER(t.name) = LOWER(v.tag_name)
 WHERE NOT EXISTS (
-    SELECT 1 FROM meal_tag
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND tag_id = (SELECT id FROM tag WHERE name = 'Śniadanie' LIMIT 1)
-    );
+    SELECT 1 FROM meal_tag mt WHERE mt.meal_id = m.id AND mt.tag_id = t.id
+);
 
--- Tag 2
-INSERT INTO meal_tag (id, meal_id, tag_id)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    (SELECT id FROM tag WHERE name = 'Nabiał' LIMIT 1)
+-- 4. Recipe steps (step_order starts at 0)
+INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
+SELECT m.id, v.step_order, v.instruction
+FROM (VALUES
+          -- meal name, step order, instruction
+          -- Oatmeal with banana and walnuts
+          ('Owsianka z bananem i orzechami', 0, 'Zagotuj mleko w małym garnku.'),
+          ('Owsianka z bananem i orzechami', 1, 'Wsyp płatki owsiane i gotuj 3–4 minuty na małym ogniu, mieszając.'),
+          ('Owsianka z bananem i orzechami', 2, 'Przełóż do miski, dodaj pokrojonego banana i posiekane orzechy.'),
+          ('Owsianka z bananem i orzechami', 3, 'Polej miodem.'),
+          -- Scrambled eggs with chives
+          ('Jajecznica ze szczypiorkiem', 0, 'Roztop masło na patelni na małym ogniu.'),
+          ('Jajecznica ze szczypiorkiem', 1, 'Wbij jajka i mieszaj delikatnie, aż się zetną.'),
+          ('Jajecznica ze szczypiorkiem', 2, 'Posyp posiekanym szczypiorkiem.'),
+          ('Jajecznica ze szczypiorkiem', 3, 'Podawaj z chlebem i pokrojonym pomidorem.'),
+          -- Cottage cheese and radish sandwiches
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 0, 'Pokrój rzodkiewki i ogórka w plastry.'),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 1, 'Posmaruj chleb serkiem wiejskim.'),
+          ('Kanapki z serkiem wiejskim i rzodkiewką', 2, 'Ułóż warzywa na kanapkach i posyp szczypiorkiem.'),
+          -- Greek yogurt with granola and blueberries
+          ('Jogurt grecki z granolą i borówkami', 0, 'Przełóż jogurt do miseczki.'),
+          ('Jogurt grecki z granolą i borówkami', 1, 'Dodaj granolę i umyte borówki.'),
+          ('Jogurt grecki z granolą i borówkami', 2, 'Polej miodem.'),
+          -- Spinach and feta omelette
+          ('Omlet ze szpinakiem i fetą', 0, 'Roztrzep jajka w misce.'),
+          ('Omlet ze szpinakiem i fetą', 1, 'Na rozgrzanej oliwie podsmaż krótko szpinak.'),
+          ('Omlet ze szpinakiem i fetą', 2, 'Wlej jajka i smaż pod przykryciem 3–4 minuty.'),
+          ('Omlet ze szpinakiem i fetą', 3, 'Posyp pokruszoną fetą, złóż na pół i podawaj z pieczywem.'),
+          -- Oat pancakes with apple
+          ('Placuszki owsiane z jabłkiem', 0, 'Zmiksuj płatki owsiane na mąkę.'),
+          ('Placuszki owsiane z jabłkiem', 1, 'Dodaj jajko, jogurt i cynamon, wymieszaj.'),
+          ('Placuszki owsiane z jabłkiem', 2, 'Zetrzyj jabłko i dodaj do ciasta.'),
+          ('Placuszki owsiane z jabłkiem', 3, 'Smaż małe placuszki na lekko natłuszczonej patelni po 2 minuty z każdej strony.'),
+          -- Avocado toast with egg
+          ('Tosty z awokado i jajkiem', 0, 'Ugotuj jajko na twardo (8–9 minut) i obierz.'),
+          ('Tosty z awokado i jajkiem', 1, 'Opiecz chleb w tosterze.'),
+          ('Tosty z awokado i jajkiem', 2, 'Rozgnieć awokado widelcem i posmaruj nim tosty.'),
+          ('Tosty z awokado i jajkiem', 3, 'Ułóż plastry jajka i pomidora, dopraw pieprzem.'),
+          -- Chia pudding with raspberries
+          ('Pudding chia z malinami', 0, 'Wymieszaj nasiona chia z napojem migdałowym.'),
+          ('Pudding chia z malinami', 1, 'Odstaw do lodówki na co najmniej 2 godziny lub na noc.'),
+          ('Pudding chia z malinami', 2, 'Przed podaniem dodaj maliny, pokrojonego banana i posiekane migdały.'),
+          -- Tofu scramble with vegetables
+          ('Tofucznica z warzywami', 0, 'Pokrój cebulę i paprykę w kostkę.'),
+          ('Tofucznica z warzywami', 1, 'Podsmaż warzywa na oleju przez 3 minuty.'),
+          ('Tofucznica z warzywami', 2, 'Dodaj rozkruszone tofu i szpinak, smaż jeszcze 3–4 minuty.'),
+          ('Tofucznica z warzywami', 3, 'Podawaj z chlebem żytnim.'),
+          -- Banana and strawberry smoothie
+          ('Koktajl bananowo-truskawkowy', 0, 'Umyj truskawki i usuń szypułki.'),
+          ('Koktajl bananowo-truskawkowy', 1, 'Zmiksuj kefir z bananem i truskawkami na gładko.'),
+          -- Hummus with vegetable sticks
+          ('Hummus z warzywami', 0, 'Pokrój warzywa w słupki.'),
+          ('Hummus z warzywami', 1, 'Podawaj z hummusem do maczania i pieczywem chrupkim.'),
+          -- Rice cakes with peanut butter and banana
+          ('Wafle ryżowe z masłem orzechowym i bananem', 0, 'Posmaruj wafle masłem orzechowym.'),
+          ('Wafle ryżowe z masłem orzechowym i bananem', 1, 'Ułóż na nich plasterki banana.'),
+          -- Apple with almonds
+          ('Jabłko z migdałami', 0, 'Umyj jabłko i pokrój w ćwiartki.'),
+          ('Jabłko z migdałami', 1, 'Podawaj z migdałami.'),
+          -- Cottage cheese with vegetables
+          ('Serek wiejski z warzywami', 0, 'Pokrój rzodkiewki i ogórka w kostkę.'),
+          ('Serek wiejski z warzywami', 1, 'Wymieszaj z serkiem wiejskim i posyp szczypiorkiem.'),
+          -- Ham and vegetable sandwich
+          ('Kanapka z szynką i warzywami', 0, 'Posmaruj chleb cienko masłem.'),
+          ('Kanapka z szynką i warzywami', 1, 'Ułóż sałatę, szynkę i plastry pomidora.'),
+          -- Plain yogurt with kiwi and walnuts
+          ('Jogurt naturalny z kiwi i orzechami', 0, 'Obierz kiwi i pokrój w kostkę.'),
+          ('Jogurt naturalny z kiwi i orzechami', 1, 'Przełóż jogurt do miseczki, dodaj kiwi i posiekane orzechy.'),
+          ('Jogurt naturalny z kiwi i orzechami', 2, 'Polej miodem.'),
+          -- Chicken with buckwheat and broccoli
+          ('Kurczak z kaszą gryczaną i brokułem', 0, 'Ugotuj kaszę gryczaną według instrukcji na opakowaniu.'),
+          ('Kurczak z kaszą gryczaną i brokułem', 1, 'Pierś z kurczaka dopraw solą i papryką, smaż na oleju po 5–6 minut z każdej strony.'),
+          ('Kurczak z kaszą gryczaną i brokułem', 2, 'Brokuł podziel na różyczki i gotuj na parze 5 minut.'),
+          ('Kurczak z kaszą gryczaną i brokułem', 3, 'Podawaj kurczaka pokrojonego w plastry z kaszą i brokułem.'),
+          -- Spaghetti bolognese
+          ('Spaghetti bolognese', 0, 'Posiekaj cebulę i czosnek, zetrzyj marchew.'),
+          ('Spaghetti bolognese', 1, 'Podsmaż warzywa na oliwie przez 5 minut.'),
+          ('Spaghetti bolognese', 2, 'Dodaj mięso i smaż, aż straci różowy kolor.'),
+          ('Spaghetti bolognese', 3, 'Wlej pomidory i duś pod przykryciem 25–30 minut.'),
+          ('Spaghetti bolognese', 4, 'Ugotuj makaron al dente i podawaj z sosem, posypany parmezanem.'),
+          -- Baked salmon with potatoes and green beans
+          ('Pieczony łosoś z ziemniakami i fasolką', 0, 'Rozgrzej piekarnik do 200°C.'),
+          ('Pieczony łosoś z ziemniakami i fasolką', 1, 'Ugotuj ziemniaki w osolonej wodzie (ok. 20 minut).'),
+          ('Pieczony łosoś z ziemniakami i fasolką', 2, 'Łososia skrop cytryną i oliwą, piecz 12–15 minut.'),
+          ('Pieczony łosoś z ziemniakami i fasolką', 3, 'Fasolkę gotuj 6–8 minut.'),
+          ('Pieczony łosoś z ziemniakami i fasolką', 4, 'Podawaj z ziemniakami posypanymi koperkiem.'),
+          -- Braised pork loin with pearl barley and coleslaw
+          ('Schab duszony z pęczakiem i surówką z kapusty', 0, 'Pokrój schab w plastry, rozbij lekko i dopraw solą.'),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 1, 'Obsmaż mięso na oleju, dodaj pokrojoną cebulę i szklankę wody, duś pod przykryciem 30 minut.'),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 2, 'Ugotuj pęczak według instrukcji na opakowaniu.'),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 3, 'Poszatkuj kapustę, zetrzyj marchew i wymieszaj z odrobiną soli.'),
+          ('Schab duszony z pęczakiem i surówką z kapusty', 4, 'Podawaj mięso z kaszą i surówką.'),
+          -- Lecso with sausage
+          ('Leczo z kiełbasą', 0, 'Pokrój kiełbasę w półplasterki, a warzywa w kostkę.'),
+          ('Leczo z kiełbasą', 1, 'Podsmaż kiełbasę z cebulą na oleju.'),
+          ('Leczo z kiełbasą', 2, 'Dodaj paprykę i cukinię, smaż 5 minut.'),
+          ('Leczo z kiełbasą', 3, 'Wlej pomidory, dopraw papryką i duś 20 minut.'),
+          ('Leczo z kiełbasą', 4, 'Podawaj z pieczywem.'),
+          -- Chickpea and spinach curry
+          ('Curry z ciecierzycą i szpinakiem', 0, 'Ugotuj ryż.'),
+          ('Curry z ciecierzycą i szpinakiem', 1, 'Na oleju zeszklij posiekaną cebulę i czosnek.'),
+          ('Curry z ciecierzycą i szpinakiem', 2, 'Dodaj odsączoną ciecierzycę, pomidory i mleczko kokosowe, gotuj 15 minut.'),
+          ('Curry z ciecierzycą i szpinakiem', 3, 'Na koniec wmieszaj szpinak i gotuj, aż zwiędnie.'),
+          ('Curry z ciecierzycą i szpinakiem', 4, 'Podawaj z ryżem.'),
+          -- Pumpkin cream soup
+          ('Zupa krem z dyni', 0, 'Obierz i pokrój dynię, ziemniaki, marchew i cebulę.'),
+          ('Zupa krem z dyni', 1, 'Podsmaż cebulę na oleju, dodaj resztę warzyw i zalej wodą tak, by je przykryła.'),
+          ('Zupa krem z dyni', 2, 'Gotuj 25 minut do miękkości.'),
+          ('Zupa krem z dyni', 3, 'Zmiksuj na gładko, dodaj śmietankę i dopraw solą.'),
+          ('Zupa krem z dyni', 4, 'Podawaj posypaną pestkami dyni.'),
+          -- Turkey meatballs in tomato sauce with rice
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 0, 'Zmiel lub drobno posiekaj mięso, wymieszaj z jajkiem, startą cebulą, natką i solą.'),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 1, 'Uformuj małe pulpety.'),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 2, 'Zagotuj pomidory z oliwą, włóż pulpety i duś pod przykryciem 20 minut.'),
+          ('Pulpety z indyka w sosie pomidorowym z ryżem', 3, 'Ugotuj ryż i podawaj z pulpetami.'),
+          -- Steamed cod with vegetables
+          ('Dorsz z warzywami na parze', 0, 'Ugotuj ryż.'),
+          ('Dorsz z warzywami na parze', 1, 'Marchew pokrój w plasterki, brokuł podziel na różyczki.'),
+          ('Dorsz z warzywami na parze', 2, 'Gotuj rybę i warzywa na parze 10–12 minut.'),
+          ('Dorsz z warzywami na parze', 3, 'Podawaj z ryżem, polane roztopionym masłem i posypane koperkiem.'),
+          -- Roasted chicken thighs with sweet potatoes
+          ('Udka z kurczaka pieczone z batatami', 0, 'Rozgrzej piekarnik do 200°C.'),
+          ('Udka z kurczaka pieczone z batatami', 1, 'Bataty i paprykę pokrój w kostkę.'),
+          ('Udka z kurczaka pieczone z batatami', 2, 'Wymieszaj mięso i warzywa z oliwą, czosnkiem, papryką i solą.'),
+          ('Udka z kurczaka pieczone z batatami', 3, 'Piecz na blasze 35–40 minut.'),
+          -- Red lentil soup
+          ('Zupa z czerwonej soczewicy', 0, 'Zeszklij posiekaną cebulę i czosnek na oliwie.'),
+          ('Zupa z czerwonej soczewicy', 1, 'Dodaj startą marchew, soczewicę i 1,2 l wody.'),
+          ('Zupa z czerwonej soczewicy', 2, 'Gotuj 15 minut, dodaj pomidory i koncentrat.'),
+          ('Zupa z czerwonej soczewicy', 3, 'Gotuj jeszcze 10 minut, dopraw solą i zmiksuj, jeśli wolisz gładką zupę.'),
+          -- Pasta with chicken and spinach
+          ('Makaron z kurczakiem i szpinakiem', 0, 'Ugotuj makaron al dente.'),
+          ('Makaron z kurczakiem i szpinakiem', 1, 'Kurczaka pokrój w kostkę i podsmaż na oliwie z czosnkiem.'),
+          ('Makaron z kurczakiem i szpinakiem', 2, 'Dodaj szpinak i śmietankę, gotuj 3 minuty.'),
+          ('Makaron z kurczakiem i szpinakiem', 3, 'Wymieszaj z makaronem i posyp parmezanem.'),
+          -- Herring in sour cream with potatoes
+          ('Śledź w śmietanie z ziemniakami', 0, 'Ugotuj ziemniaki.'),
+          ('Śledź w śmietanie z ziemniakami', 1, 'Pokrój śledzia w kawałki, cebulę w kostkę, a jabłko zetrzyj.'),
+          ('Śledź w śmietanie z ziemniakami', 2, 'Wymieszaj śledzia ze śmietaną, cebulą i jabłkiem.'),
+          ('Śledź w śmietanie z ziemniakami', 3, 'Podawaj z ziemniakami posypanymi koperkiem.'),
+          -- Greek salad
+          ('Sałatka grecka', 0, 'Pokrój warzywa w kostkę, a cebulę w piórka.'),
+          ('Sałatka grecka', 1, 'Wymieszaj z porwaną sałatą.'),
+          ('Sałatka grecka', 2, 'Dodaj pokruszoną fetę i polej oliwą.'),
+          ('Sałatka grecka', 3, 'Podawaj z pieczywem.'),
+          -- Tuna and egg salad
+          ('Sałatka z tuńczykiem i jajkiem', 0, 'Ugotuj jajko na twardo i pokrój w ćwiartki.'),
+          ('Sałatka z tuńczykiem i jajkiem', 1, 'Porwij sałatę, pokrój pomidora.'),
+          ('Sałatka z tuńczykiem i jajkiem', 2, 'Dodaj odsączonego tuńczyka i kukurydzę.'),
+          ('Sałatka z tuńczykiem i jajkiem', 3, 'Polej oliwą i wymieszaj.'),
+          -- Chicken and vegetable wrap
+          ('Tortilla z kurczakiem i warzywami', 0, 'Pokrój kurczaka w paski i usmaż na suchej patelni.'),
+          ('Tortilla z kurczakiem i warzywami', 1, 'Pokrój paprykę i porwij sałatę.'),
+          ('Tortilla z kurczakiem i warzywami', 2, 'Posmaruj tortillę jogurtem, ułóż kurczaka i warzywa.'),
+          ('Tortilla z kurczakiem i warzywami', 3, 'Zwiń tortillę ciasno i przekrój na pół.'),
+          -- Mackerel spread sandwiches
+          ('Kanapki z pastą z makreli', 0, 'Upiecz lub ugotuj makrelę na parze, ostudź i usuń ości.'),
+          ('Kanapki z pastą z makreli', 1, 'Rozgnieć rybę widelcem z jogurtem i szczypiorkiem.'),
+          ('Kanapki z pastą z makreli', 2, 'Posmaruj pastą chleb i podawaj z ogórkiem kiszonym.'),
+          -- Caprese salad with bread
+          ('Caprese z pieczywem', 0, 'Pokrój mozzarellę i pomidory w plastry.'),
+          ('Caprese z pieczywem', 1, 'Układaj je na przemian na talerzu z listkami bazylii.'),
+          ('Caprese z pieczywem', 2, 'Polej oliwą i podawaj z pieczywem.'),
+          -- Shakshuka
+          ('Szakszuka', 0, 'Podsmaż na oliwie cebulę, czosnek i pokrojoną paprykę.'),
+          ('Szakszuka', 1, 'Dodaj pomidory i duś 10 minut.'),
+          ('Szakszuka', 2, 'Zrób w sosie wgłębienia i wbij do nich jajka.'),
+          ('Szakszuka', 3, 'Gotuj pod przykryciem 5–7 minut, aż białka się zetną.'),
+          ('Szakszuka', 4, 'Podawaj z pieczywem.'),
+          -- Millet with roasted vegetables
+          ('Kasza jaglana z pieczonymi warzywami', 0, 'Rozgrzej piekarnik do 200°C.'),
+          ('Kasza jaglana z pieczonymi warzywami', 1, 'Warzywa pokrój w kostkę, wymieszaj z oliwą i piecz 25 minut.'),
+          ('Kasza jaglana z pieczonymi warzywami', 2, 'Przepłucz kaszę gorącą wodą i ugotuj.'),
+          ('Kasza jaglana z pieczonymi warzywami', 3, 'Wymieszaj kaszę z warzywami i posyp pestkami dyni.'),
+          -- Quinoa with beetroot and feta
+          ('Komosa ryżowa z burakiem i fetą', 0, 'Upiecz lub ugotuj buraki, obierz i pokrój w kostkę.'),
+          ('Komosa ryżowa z burakiem i fetą', 1, 'Ugotuj komosę ryżową.'),
+          ('Komosa ryżowa z burakiem i fetą', 2, 'Wymieszaj komosę z burakami i rukolą.'),
+          ('Komosa ryżowa z burakiem i fetą', 3, 'Dodaj pokruszoną fetę i orzechy, polej oliwą wymieszaną z miodem.'),
+          -- Millet porridge with apple
+          ('Kasza jaglana na mleku z jabłkiem', 0, 'Przepłucz kaszę gorącą wodą.'),
+          ('Kasza jaglana na mleku z jabłkiem', 1, 'Gotuj kaszę w mleku na małym ogniu 15 minut, mieszając.'),
+          ('Kasza jaglana na mleku z jabłkiem', 2, 'Dodaj startą jabłko i cynamon, gotuj jeszcze 2 minuty.'),
+          ('Kasza jaglana na mleku z jabłkiem', 3, 'Podawaj polaną miodem.'),
+          -- Egg spread with chives
+          ('Pasta jajeczna ze szczypiorkiem', 0, 'Ugotuj jajka na twardo, ostudź i obierz.'),
+          ('Pasta jajeczna ze szczypiorkiem', 1, 'Posiekaj jajka drobno i wymieszaj z majonezem oraz szczypiorkiem.'),
+          ('Pasta jajeczna ze szczypiorkiem', 2, 'Podawaj na chlebie z rzodkiewką.'),
+          -- Protein oatmeal with blueberries
+          ('Owsianka proteinowa z borówkami', 0, 'Ugotuj płatki w mleku przez 3–4 minuty.'),
+          ('Owsianka proteinowa z borówkami', 1, 'Zdejmij z ognia i wmieszaj jogurt grecki.'),
+          ('Owsianka proteinowa z borówkami', 2, 'Dodaj borówki i podawaj.'),
+          -- Crepes with ricotta and strawberries
+          ('Naleśniki z ricottą i truskawkami', 0, 'Zmiksuj mąkę, mleko i jajka na gładkie ciasto.'),
+          ('Naleśniki z ricottą i truskawkami', 1, 'Smaż cienkie naleśniki na lekko natłuszczonej patelni.'),
+          ('Naleśniki z ricottą i truskawkami', 2, 'Posmaruj naleśniki ricottą i dodaj pokrojone truskawki.'),
+          ('Naleśniki z ricottą i truskawkami', 3, 'Zwiń lub złóż w trójkąty.'),
+          -- Smoked salmon sandwiches
+          ('Kanapki z łososiem wędzonym', 0, 'Posmaruj chleb serkiem śmietankowym.'),
+          ('Kanapki z łososiem wędzonym', 1, 'Ułóż plasterki łososia i ogórka.'),
+          ('Kanapki z łososiem wędzonym', 2, 'Posyp koperkiem.'),
+          -- Muesli with yogurt and apple
+          ('Musli z jogurtem i jabłkiem', 0, 'Wymieszaj płatki owsiane z rodzynkami i posiekanymi orzechami.'),
+          ('Musli z jogurtem i jabłkiem', 1, 'Zalej jogurtem.'),
+          ('Musli z jogurtem i jabłkiem', 2, 'Dodaj pokrojone jabłko.'),
+          -- Corn flakes with milk and banana
+          ('Płatki kukurydziane z mlekiem i bananem', 0, 'Wsyp płatki do miski i zalej mlekiem.'),
+          ('Płatki kukurydziane z mlekiem i bananem', 1, 'Dodaj pokrojonego banana.'),
+          -- Hummus and vegetable sandwiches
+          ('Kanapki z hummusem i warzywami', 0, 'Posmaruj chleb hummusem.'),
+          ('Kanapki z hummusem i warzywami', 1, 'Ułóż plastry pomidora i ogórka oraz rukolę.'),
+          -- Fluffy omelette with raspberries
+          ('Omlet biszkoptowy z malinami', 0, 'Oddziel białka od żółtek i ubij białka na sztywno.'),
+          ('Omlet biszkoptowy z malinami', 1, 'Wymieszaj żółtka z mąką i mlekiem, delikatnie połącz z pianą.'),
+          ('Omlet biszkoptowy z malinami', 2, 'Smaż na maśle pod przykryciem na małym ogniu 5–6 minut.'),
+          ('Omlet biszkoptowy z malinami', 3, 'Podawaj z jogurtem i malinami.'),
+          -- Banana pancakes with blueberries
+          ('Pancakes bananowe z borówkami', 0, 'Zmiksuj banana, jajka i płatki owsiane.'),
+          ('Pancakes bananowe z borówkami', 1, 'Smaż małe placuszki na lekko natłuszczonej patelni po 2 minuty z każdej strony.'),
+          ('Pancakes bananowe z borówkami', 2, 'Podawaj z jogurtem greckim i borówkami.'),
+          -- Semolina porridge with strawberry sauce
+          ('Kasza manna z musem truskawkowym', 0, 'Zagotuj mleko i wsyp kaszę, cały czas mieszając.'),
+          ('Kasza manna z musem truskawkowym', 1, 'Gotuj 3 minuty, aż zgęstnieje.'),
+          ('Kasza manna z musem truskawkowym', 2, 'Podgrzej truskawki i rozgnieć je widelcem z miodem.'),
+          ('Kasza manna z musem truskawkowym', 3, 'Polej kaszę musem.'),
+          -- French toast with strawberries
+          ('Tost francuski z truskawkami', 0, 'Roztrzep jajko z mlekiem.'),
+          ('Tost francuski z truskawkami', 1, 'Zanurz kromki chleba w masie jajecznej.'),
+          ('Tost francuski z truskawkami', 2, 'Smaż na maśle z obu stron na złoty kolor.'),
+          ('Tost francuski z truskawkami', 3, 'Podawaj z truskawkami i syropem klonowym.'),
+          -- Soft-boiled eggs with bread
+          ('Jajka na miękko z pieczywem', 0, 'Włóż jajka do wrzącej wody i gotuj 4 minuty.'),
+          ('Jajka na miękko z pieczywem', 1, 'Posmaruj chleb cienko masłem.'),
+          ('Jajka na miękko z pieczywem', 2, 'Podawaj jajka z pieczywem, papryką i szczypiorkiem.'),
+          -- Mango yogurt bowl
+          ('Miska jogurtowa z mango', 0, 'Zmiksuj połowę mango z bananem i jogurtem.'),
+          ('Miska jogurtowa z mango', 1, 'Przełóż do miski, dodaj resztę pokrojonego mango.'),
+          ('Miska jogurtowa z mango', 2, 'Posyp granolą i wiórkami kokosowymi.'),
+          -- Spinach and kiwi smoothie
+          ('Koktajl szpinakowy z kiwi', 0, 'Obierz kiwi i banana.'),
+          ('Koktajl szpinakowy z kiwi', 1, 'Zmiksuj wszystkie składniki na gładko.'),
+          -- Fruit salad with yogurt
+          ('Sałatka owocowa z jogurtem', 0, 'Pokrój owoce w kostkę.'),
+          ('Sałatka owocowa z jogurtem', 1, 'Wymieszaj z jogurtem.'),
+          -- Crispbread with cottage cheese and tomato
+          ('Pieczywo chrupkie z serkiem i pomidorem', 0, 'Pokrój pomidora w plastry.'),
+          ('Pieczywo chrupkie z serkiem i pomidorem', 1, 'Nałóż serek na pieczywo, ułóż pomidora i listki bazylii.'),
+          -- Edamame with sesame
+          ('Edamame z sezamem', 0, 'Gotuj edamame w osolonej wodzie 4–5 minut i odcedź.'),
+          ('Edamame z sezamem', 1, 'Polej sosem sojowym i posyp sezamem.'),
+          -- Nut and dried fruit mix
+          ('Mieszanka orzechów i suszonych owoców', 0, 'Wymieszaj orzechy z suszonymi owocami.'),
+          -- Greek yogurt with pistachios and pomegranate
+          ('Jogurt grecki z pistacjami i granatem', 0, 'Wyłuskaj pestki granatu.'),
+          ('Jogurt grecki z pistacjami i granatem', 1, 'Przełóż jogurt do miseczki, dodaj granat i posiekane pistacje.'),
+          ('Jogurt grecki z pistacjami i granatem', 2, 'Polej miodem.'),
+          -- Roasted chickpeas
+          ('Pieczona ciecierzyca', 0, 'Rozgrzej piekarnik do 200°C.'),
+          ('Pieczona ciecierzyca', 1, 'Osusz ciecierzycę i wymieszaj z oliwą i przyprawami.'),
+          ('Pieczona ciecierzyca', 2, 'Piecz 25–30 minut, mieszając w połowie, aż będzie chrupiąca.'),
+          -- Blueberry oat smoothie
+          ('Koktajl jagodowy z owsianką', 0, 'Zmiksuj wszystkie składniki na gładko.'),
+          -- Vegetable sticks with yogurt dip
+          ('Warzywa z dipem jogurtowym', 0, 'Wymieszaj jogurt z przeciśniętym czosnkiem i posiekanym koperkiem.'),
+          ('Warzywa z dipem jogurtowym', 1, 'Pokrój warzywa w słupki.'),
+          ('Warzywa z dipem jogurtowym', 2, 'Podawaj warzywa z dipem.'),
+          -- Pineapple and mango salad
+          ('Sałatka owocowa z ananasem i mango', 0, 'Pokrój owoce w kostkę.'),
+          ('Sałatka owocowa z ananasem i mango', 1, 'Skrop sokiem z limonki i wymieszaj.'),
+          -- Cottage cheese with peach
+          ('Serek wiejski z brzoskwinią', 0, 'Pokrój brzoskwinię w kostkę.'),
+          ('Serek wiejski z brzoskwinią', 1, 'Wymieszaj z serkiem i posyp posiekanymi migdałami.'),
+          -- Tomato soup with rice
+          ('Zupa pomidorowa z ryżem', 0, 'Zalej kurczaka, marchew i seler 1,5 l wody i gotuj 40 minut.'),
+          ('Zupa pomidorowa z ryżem', 1, 'Wyjmij mięso, dodaj passatę i gotuj 10 minut.'),
+          ('Zupa pomidorowa z ryżem', 2, 'Ugotuj osobno ryż.'),
+          ('Zupa pomidorowa z ryżem', 3, 'Zahartuj śmietanę wywarem i wlej do zupy, dopraw solą.'),
+          ('Zupa pomidorowa z ryżem', 4, 'Podawaj z ryżem i pokrojonym kurczakiem.'),
+          -- Chicken broth with noodles
+          ('Rosół z makaronem', 0, 'Zalej mięso 2 l zimnej wody i powoli zagotuj, zbierając szumowiny.'),
+          ('Rosół z makaronem', 1, 'Dodaj obrane warzywa, liść laurowy i ziele angielskie.'),
+          ('Rosół z makaronem', 2, 'Gotuj na bardzo małym ogniu 2 godziny i dopraw solą.'),
+          ('Rosół z makaronem', 3, 'Ugotuj makaron osobno.'),
+          ('Rosół z makaronem', 4, 'Podawaj rosół z makaronem, marchewką i natką.'),
+          -- Barley soup
+          ('Krupnik', 0, 'Zalej kurczaka 1,5 l wody i gotuj 30 minut.'),
+          ('Krupnik', 1, 'Dodaj kaszę i pokrojone warzywa, gotuj 25 minut.'),
+          ('Krupnik', 2, 'Dodaj masło, dopraw solą i posyp natką.'),
+          -- Pickled cucumber soup
+          ('Zupa ogórkowa', 0, 'Ugotuj wywar z kurczaka i warzyw (40 minut).'),
+          ('Zupa ogórkowa', 1, 'Dodaj pokrojone ziemniaki i gotuj 15 minut.'),
+          ('Zupa ogórkowa', 2, 'Dodaj starte ogórki kiszone i gotuj 5 minut.'),
+          ('Zupa ogórkowa', 3, 'Zahartuj śmietanę i wlej do zupy, posyp koperkiem.'),
+          -- Beetroot soup with potatoes
+          ('Barszcz czerwony z ziemniakami', 0, 'Obierz i zetrzyj buraki, pokrój marchew i seler.'),
+          ('Barszcz czerwony z ziemniakami', 1, 'Gotuj warzywa w 1,5 l wody przez 40 minut.'),
+          ('Barszcz czerwony z ziemniakami', 2, 'Przecedź, dodaj czosnek, ocet, cukier, majeranek i sól.'),
+          ('Barszcz czerwony z ziemniakami', 3, 'Podawaj z ugotowanymi ziemniakami.'),
+          -- Split pea soup
+          ('Grochówka', 0, 'Namocz groch na noc i odcedź.'),
+          ('Grochówka', 1, 'Gotuj groch w 1,5 l wody 45 minut.'),
+          ('Grochówka', 2, 'Dodaj pokrojone ziemniaki, marchew i cebulę, gotuj 20 minut.'),
+          ('Grochówka', 3, 'Dodaj podsmażoną kiełbasę i majeranek, dopraw solą.'),
+          -- Beef goulash with buckwheat
+          ('Gulasz wołowy z kaszą gryczaną', 0, 'Pokrój mięso w kostkę, obtocz w mące i obsmaż na oleju.'),
+          ('Gulasz wołowy z kaszą gryczaną', 1, 'Dodaj cebulę i paprykę, podsmaż 5 minut.'),
+          ('Gulasz wołowy z kaszą gryczaną', 2, 'Wlej 500 ml wody, dodaj koncentrat i przyprawy, duś pod przykryciem 1,5 godziny.'),
+          ('Gulasz wołowy z kaszą gryczaną', 3, 'Ugotuj kaszę i podawaj z gulaszem.'),
+          -- Meat patties with potatoes and cucumber salad
+          ('Kotlety mielone z ziemniakami i mizerią', 0, 'Wymieszaj mięso z jajkiem, startą cebulą i połową bułki tartej.'),
+          ('Kotlety mielone z ziemniakami i mizerią', 1, 'Uformuj kotlety, obtocz w reszcie bułki i smaż po 5 minut z każdej strony.'),
+          ('Kotlety mielone z ziemniakami i mizerią', 2, 'Ugotuj ziemniaki.'),
+          ('Kotlety mielone z ziemniakami i mizerią', 3, 'Pokrój ogórki w plasterki i wymieszaj z jogurtem i koperkiem.'),
+          -- Turkey curry with rice
+          ('Indyk w sosie curry z ryżem', 0, 'Ugotuj ryż.'),
+          ('Indyk w sosie curry z ryżem', 1, 'Pokrój indyka w kostkę i obsmaż na oleju z cebulą.'),
+          ('Indyk w sosie curry z ryżem', 2, 'Dodaj paprykę i curry, smaż 2 minuty.'),
+          ('Indyk w sosie curry z ryżem', 3, 'Wlej mleczko kokosowe i 100 ml wody, duś 15 minut.'),
+          -- Teriyaki chicken with rice and broccoli
+          ('Kurczak teriyaki z ryżem i brokułem', 0, 'Ugotuj ryż, a brokuł na parze.'),
+          ('Kurczak teriyaki z ryżem i brokułem', 1, 'Wymieszaj sos sojowy, miód, starty imbir i czosnek.'),
+          ('Kurczak teriyaki z ryżem i brokułem', 2, 'Smaż pokrojonego kurczaka na oleju 6 minut, wlej sos i gotuj, aż zgęstnieje.'),
+          ('Kurczak teriyaki z ryżem i brokułem', 3, 'Podawaj z ryżem i brokułem, posyp sezamem.'),
+          -- Baked trout with pearl barley and salad
+          ('Pstrąg pieczony z pęczakiem i surówką', 0, 'Rozgrzej piekarnik do 200°C.'),
+          ('Pstrąg pieczony z pęczakiem i surówką', 1, 'Skrop rybę cytryną i oliwą, piecz 15–20 minut.'),
+          ('Pstrąg pieczony z pęczakiem i surówką', 2, 'Ugotuj pęczak.'),
+          ('Pstrąg pieczony z pęczakiem i surówką', 3, 'Zetrzyj marchew i jabłko, skrop sokiem z cytryny.'),
+          -- Pasta with tuna in tomato sauce
+          ('Makaron z tuńczykiem w sosie pomidorowym', 0, 'Ugotuj makaron al dente.'),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 1, 'Zeszklij cebulę i czosnek na oliwie.'),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 2, 'Dodaj passatę i oregano, gotuj 10 minut.'),
+          ('Makaron z tuńczykiem w sosie pomidorowym', 3, 'Wmieszaj odsączonego tuńczyka i połącz z makaronem.'),
+          -- Mushroom risotto
+          ('Risotto z grzybami', 0, 'Podsmaż cebulę na oliwie, dodaj ryż i smaż 2 minuty.'),
+          ('Risotto z grzybami', 1, 'Dolewaj stopniowo gorącą wodę lub bulion (ok. 800 ml), ciągle mieszając.'),
+          ('Risotto z grzybami', 2, 'Osobno usmaż pokrojone grzyby i dodaj do ryżu.'),
+          ('Risotto z grzybami', 3, 'Po 18–20 minutach wmieszaj masło i parmezan, dopraw solą.'),
+          -- Chili con carne with rice
+          ('Chili con carne z ryżem', 0, 'Podsmaż cebulę i paprykę na oleju.'),
+          ('Chili con carne z ryżem', 1, 'Dodaj mięso i smaż, aż się zrumieni.'),
+          ('Chili con carne z ryżem', 2, 'Wlej passatę, dodaj przyprawy i duś 20 minut.'),
+          ('Chili con carne z ryżem', 3, 'Dodaj fasolę i kukurydzę, gotuj 10 minut.'),
+          ('Chili con carne z ryżem', 4, 'Podawaj z ugotowanym ryżem.'),
+          -- Cabbage rolls in tomato sauce
+          ('Gołąbki w sosie pomidorowym', 0, 'Sparz liście kapusty we wrzącej wodzie.'),
+          ('Gołąbki w sosie pomidorowym', 1, 'Ugotuj ryż do połowy i wymieszaj z mięsem, cebulą i solą.'),
+          ('Gołąbki w sosie pomidorowym', 2, 'Zawiń farsz w liście kapusty.'),
+          ('Gołąbki w sosie pomidorowym', 3, 'Ułóż gołąbki w garnku, zalej passatą z odrobiną wody i duś 1 godzinę.'),
+          -- Hunter's stew
+          ('Bigos', 0, 'Gotuj kapustę kiszoną z poszatkowaną białą w małej ilości wody 1 godzinę.'),
+          ('Bigos', 1, 'Obsmaż pokrojone mięso, kiełbasę, cebulę i pieczarki.'),
+          ('Bigos', 2, 'Dodaj je do kapusty razem ze śliwkami, koncentratem i przyprawami.'),
+          ('Bigos', 3, 'Duś na małym ogniu 1,5 godziny, często mieszając.'),
+          -- Roast pork loin with potatoes and beetroot
+          ('Schab pieczony z ziemniakami i buraczkami', 0, 'Natrzyj schab czosnkiem, majerankiem, solą i olejem.'),
+          ('Schab pieczony z ziemniakami i buraczkami', 1, 'Piecz w 180°C przez 60–70 minut.'),
+          ('Schab pieczony z ziemniakami i buraczkami', 2, 'Ugotuj ziemniaki i buraki.'),
+          ('Schab pieczony z ziemniakami i buraczkami', 3, 'Zetrzyj buraki, dodaj startą cebulę, ocet i sól.'),
+          -- Chicken liver with onion and apple
+          ('Wątróbka z cebulą i jabłkiem', 0, 'Ugotuj ziemniaki.'),
+          ('Wątróbka z cebulą i jabłkiem', 1, 'Zeszklij cebulę na połowie oleju, dodaj plastry jabłka.'),
+          ('Wątróbka z cebulą i jabłkiem', 2, 'Obtocz wątróbkę w mące i smaż na reszcie oleju po 2–3 minuty z każdej strony.'),
+          ('Wątróbka z cebulą i jabłkiem', 3, 'Połącz z cebulą i jabłkiem, posyp majerankiem.'),
+          -- Breaded cod with potatoes and sauerkraut salad
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 0, 'Ugotuj ziemniaki.'),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 1, 'Obtocz rybę w roztrzepanym jajku i bułce tartej.'),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 2, 'Smaż na oleju po 3–4 minuty z każdej strony.'),
+          ('Dorsz w panierce z ziemniakami i kapustą kiszoną', 3, 'Wymieszaj kapustę kiszoną ze startą marchewką.'),
+          -- Bulgur with chicken and vegetables
+          ('Bulgur z kurczakiem i warzywami', 0, 'Ugotuj bulgur.'),
+          ('Bulgur z kurczakiem i warzywami', 1, 'Pokrój kurczaka i warzywa w kostkę.'),
+          ('Bulgur z kurczakiem i warzywami', 2, 'Smaż kurczaka na oliwie 6 minut, dodaj warzywa i kurkumę, smaż 5 minut.'),
+          ('Bulgur z kurczakiem i warzywami', 3, 'Wymieszaj z kaszą.'),
+          -- Polish baked beans with sausage
+          ('Fasolka po bretońsku', 0, 'Podsmaż cebulę i pokrojoną kiełbasę na oleju.'),
+          ('Fasolka po bretońsku', 1, 'Dodaj passatę, koncentrat i majeranek, gotuj 10 minut.'),
+          ('Fasolka po bretońsku', 2, 'Dodaj odsączoną fasolę i gotuj jeszcze 10 minut.'),
+          ('Fasolka po bretońsku', 3, 'Podawaj z pieczywem.'),
+          -- Roast chicken with root vegetables
+          ('Kurczak pieczony z warzywami korzeniowymi', 0, 'Rozgrzej piekarnik do 200°C.'),
+          ('Kurczak pieczony z warzywami korzeniowymi', 1, 'Pokrój warzywa w kostkę, wymieszaj z oliwą, tymiankiem i solą.'),
+          ('Kurczak pieczony z warzywami korzeniowymi', 2, 'Ułóż kurczaka na warzywach.'),
+          ('Kurczak pieczony z warzywami korzeniowymi', 3, 'Piecz 35–40 minut.'),
+          -- Egg fried rice with vegetables
+          ('Smażony ryż z jajkiem i warzywami', 0, 'Ugotuj ryż dzień wcześniej lub dobrze go ostudź.'),
+          ('Smażony ryż z jajkiem i warzywami', 1, 'Podsmaż warzywa na oleju 5 minut.'),
+          ('Smażony ryż z jajkiem i warzywami', 2, 'Dodaj ryż i smaż 3 minuty, wbij jajka i mieszaj, aż się zetną.'),
+          ('Smażony ryż z jajkiem i warzywami', 3, 'Dopraw sosem sojowym i posyp szczypiorkiem.'),
+          -- Tofu stir-fry with rice noodles
+          ('Tofu z makaronem ryżowym i warzywami', 0, 'Zalej makaron gorącą wodą na 5 minut i odcedź.'),
+          ('Tofu z makaronem ryżowym i warzywami', 1, 'Pokrój tofu w kostkę i usmaż na oleju na złoto.'),
+          ('Tofu z makaronem ryżowym i warzywami', 2, 'Dodaj pokrojone warzywa i imbir, smaż 4 minuty.'),
+          ('Tofu z makaronem ryżowym i warzywami', 3, 'Dodaj makaron i sos sojowy, wymieszaj i posyp orzeszkami.'),
+          -- Lentil patties with red cabbage salad
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 0, 'Ugotuj soczewicę do miękkości i odcedź.'),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 1, 'Zmiksuj ją z podsmażoną cebulą, startą marchewką, płatkami i kminem.'),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 2, 'Uformuj kotlety, obtocz w bułce tartej i smaż po 3 minuty z każdej strony.'),
+          ('Kotlety z soczewicy z surówką z czerwonej kapusty', 3, 'Poszatkuj kapustę, zetrzyj jabłko i wymieszaj.'),
+          -- Greek-style fish
+          ('Ryba po grecku', 0, 'Obtocz rybę w mące i usmaż na połowie oleju.'),
+          ('Ryba po grecku', 1, 'Zetrzyj warzywa, pokrój cebulę i duś je na reszcie oleju z odrobiną wody 15 minut.'),
+          ('Ryba po grecku', 2, 'Dodaj koncentrat i przyprawy, duś 5 minut.'),
+          ('Ryba po grecku', 3, 'Przełóż rybę warstwami z warzywami i odstaw do przegryzienia.'),
+          -- Pasta bake with broccoli
+          ('Zapiekanka makaronowa z brokułem', 0, 'Rozgrzej piekarnik do 190°C.'),
+          ('Zapiekanka makaronowa z brokułem', 1, 'Ugotuj makaron al dente, a brokuł przez 3 minuty.'),
+          ('Zapiekanka makaronowa z brokułem', 2, 'Wymieszaj mleko z jajkiem i solą.'),
+          ('Zapiekanka makaronowa z brokułem', 3, 'Przełóż makaron z brokułem do naczynia, zalej masą jajeczną i posyp mozzarellą.'),
+          ('Zapiekanka makaronowa z brokułem', 4, 'Zapiekaj 25 minut.'),
+          -- Salmon with millet and asparagus
+          ('Łosoś z kaszą jaglaną i szparagami', 0, 'Ugotuj kaszę jaglaną.'),
+          ('Łosoś z kaszą jaglaną i szparagami', 1, 'Piecz łososia w 200°C przez 12–15 minut.'),
+          ('Łosoś z kaszą jaglaną i szparagami', 2, 'Gotuj szparagi na parze 5 minut.'),
+          ('Łosoś z kaszą jaglaną i szparagami', 3, 'Podawaj skropione cytryną.'),
+          -- Turkey with chanterelles and pearl barley
+          ('Indyk z kurkami i pęczakiem', 0, 'Ugotuj pęczak.'),
+          ('Indyk z kurkami i pęczakiem', 1, 'Pokrój indyka w paski i usmaż na maśle.'),
+          ('Indyk z kurkami i pęczakiem', 2, 'Dodaj cebulę i oczyszczone kurki, smaż 7 minut.'),
+          ('Indyk z kurkami i pęczakiem', 3, 'Dodaj śmietanę, podgrzej i posyp natką.'),
+          -- Tempeh and quinoa bowl
+          ('Miska z tempehem i komosą', 0, 'Ugotuj komosę i edamame.'),
+          ('Miska z tempehem i komosą', 1, 'Pokrój tempeh w plastry i podsmaż na suchej patelni z sosem sojowym.'),
+          ('Miska z tempehem i komosą', 2, 'Zetrzyj marchew, poszatkuj kapustę.'),
+          ('Miska z tempehem i komosą', 3, 'Ułóż wszystko w misce i posyp sezamem.'),
+          -- Chicken and avocado salad
+          ('Sałatka z kurczakiem i awokado', 0, 'Usmaż lub upiecz kurczaka i pokrój w paski.'),
+          ('Sałatka z kurczakiem i awokado', 1, 'Porwij sałatę, pokrój pomidora i awokado.'),
+          ('Sałatka z kurczakiem i awokado', 2, 'Wymieszaj z kukurydzą i kurczakiem, polej oliwą.'),
+          ('Sałatka z kurczakiem i awokado', 3, 'Podawaj z pieczywem chrupkim.'),
+          -- Tabbouleh
+          ('Tabbouleh', 0, 'Zalej bulgur wrzątkiem i odstaw na 15 minut.'),
+          ('Tabbouleh', 1, 'Posiekaj natkę, szczypiorek, pomidora i ogórka.'),
+          ('Tabbouleh', 2, 'Wymieszaj z kaszą, sokiem z cytryny i oliwą.'),
+          -- Hummus and chickpea wrap
+          ('Wrap z hummusem i ciecierzycą', 0, 'Posmaruj tortillę hummusem.'),
+          ('Wrap z hummusem i ciecierzycą', 1, 'Ułóż ciecierzycę i pokrojone warzywa.'),
+          ('Wrap z hummusem i ciecierzycą', 2, 'Zwiń ciasno i przekrój na pół.'),
+          -- Chicken pita with garlic sauce
+          ('Pita z kurczakiem i sosem czosnkowym', 0, 'Pokrój kurczaka w paski, dopraw oregano i usmaż.'),
+          ('Pita z kurczakiem i sosem czosnkowym', 1, 'Wymieszaj jogurt z przeciśniętym czosnkiem.'),
+          ('Pita z kurczakiem i sosem czosnkowym', 2, 'Napełnij pitę kurczakiem, warzywami i sosem.'),
+          -- Broccoli cream soup
+          ('Zupa krem z brokułów', 0, 'Podsmaż cebulę na oleju.'),
+          ('Zupa krem z brokułów', 1, 'Dodaj brokuł, ziemniaki i 1 l wody, gotuj 20 minut.'),
+          ('Zupa krem z brokułów', 2, 'Zmiksuj na gładko, dodaj śmietankę i dopraw solą.'),
+          -- Zucchini fritters with yogurt
+          ('Placki z cukinii z jogurtem', 0, 'Zetrzyj cukinię, posól i odciśnij z wody.'),
+          ('Placki z cukinii z jogurtem', 1, 'Wymieszaj z jajkami i mąką.'),
+          ('Placki z cukinii z jogurtem', 2, 'Smaż placki na oleju po 3 minuty z każdej strony.'),
+          ('Placki z cukinii z jogurtem', 3, 'Podawaj z jogurtem wymieszanym z czosnkiem i koperkiem.'),
+          -- Smoked salmon and egg salad
+          ('Sałatka z łososiem wędzonym i jajkiem', 0, 'Ugotuj jajko na twardo i pokrój w ćwiartki.'),
+          ('Sałatka z łososiem wędzonym i jajkiem', 1, 'Wymieszaj sałaty z pokrojonymi warzywami.'),
+          ('Sałatka z łososiem wędzonym i jajkiem', 2, 'Ułóż łososia i jajko, polej oliwą.'),
+          ('Sałatka z łososiem wędzonym i jajkiem', 3, 'Podawaj z pieczywem chrupkim.'),
+          -- Chickpea and feta salad
+          ('Sałatka z ciecierzycą i fetą', 0, 'Odsącz i przepłucz ciecierzycę.'),
+          ('Sałatka z ciecierzycą i fetą', 1, 'Pokrój warzywa w kostkę.'),
+          ('Sałatka z ciecierzycą i fetą', 2, 'Wymieszaj wszystko z pokruszoną fetą, oliwą i natką.'),
+          -- Tomato and mozzarella bruschetta
+          ('Bruschetta z pomidorami i mozzarellą', 0, 'Pokrój bagietkę w kromki i opiecz.'),
+          ('Bruschetta z pomidorami i mozzarellą', 1, 'Natrzyj kromki czosnkiem.'),
+          ('Bruschetta z pomidorami i mozzarellą', 2, 'Ułóż pokrojone pomidory, mozzarellę i bazylię, skrop oliwą.'),
+          -- Baked sweet potato with beans and yogurt
+          ('Pieczony batat z fasolą i jogurtem', 0, 'Upiecz batata w 200°C przez 45 minut.'),
+          ('Pieczony batat z fasolą i jogurtem', 1, 'Podgrzej fasolę z kukurydzą i papryką.'),
+          ('Pieczony batat z fasolą i jogurtem', 2, 'Przekrój batata, nałóż fasolę i jogurt, posyp szczypiorkiem.'),
+          -- Vegetable and ham omelette
+          ('Omlet z warzywami i szynką', 0, 'Podsmaż pokrojoną cebulę, paprykę i pieczarki na oleju.'),
+          ('Omlet z warzywami i szynką', 1, 'Dodaj szynkę i zalej roztrzepanymi jajkami.'),
+          ('Omlet z warzywami i szynką', 2, 'Smaż pod przykryciem 4–5 minut.'),
+          ('Omlet z warzywami i szynką', 3, 'Podawaj z chlebem.'),
+          -- Pasta salad with tuna
+          ('Sałatka makaronowa z tuńczykiem', 0, 'Ugotuj makaron i groszek, ostudź.'),
+          ('Sałatka makaronowa z tuńczykiem', 1, 'Pokrój ogórka w kostkę.'),
+          ('Sałatka makaronowa z tuńczykiem', 2, 'Wymieszaj wszystko z tuńczykiem, jogurtem i majonezem.'),
+          -- Asparagus with egg and ham
+          ('Szparagi z jajkiem i szynką', 0, 'Odłam zdrewniałe końce szparagów i gotuj je na parze 5 minut.'),
+          ('Szparagi z jajkiem i szynką', 1, 'Ugotuj jajko na miękko.'),
+          ('Szparagi z jajkiem i szynką', 2, 'Polej szparagi roztopionym masłem i podawaj z jajkiem, szynką i pieczywem.'),
+          -- Cauliflower cream soup
+          ('Zupa krem z kalafiora', 0, 'Zeszklij cebulę na maśle.'),
+          ('Zupa krem z kalafiora', 1, 'Dodaj kalafior, ziemniaki i 700 ml wody, gotuj 20 minut.'),
+          ('Zupa krem z kalafiora', 2, 'Wlej mleko, zmiksuj na gładko i dopraw solą.'),
+          ('Zupa krem z kalafiora', 3, 'Posyp natką.'),
+          -- Buckwheat with egg and kefir
+          ('Kasza gryczana z jajkiem i kefirem', 0, 'Ugotuj kaszę.'),
+          ('Kasza gryczana z jajkiem i kefirem', 1, 'Ugotuj jajko na twardo i pokrój.'),
+          ('Kasza gryczana z jajkiem i kefirem', 2, 'Podawaj kaszę z jajkiem i ogórkiem, popijając kefirem.'),
+          -- Beetroot and goat cheese salad
+          ('Sałatka z burakiem i kozim serem', 0, 'Upiecz lub ugotuj buraka, obierz i pokrój.'),
+          ('Sałatka z burakiem i kozim serem', 1, 'Pokrój gruszkę w plastry.'),
+          ('Sałatka z burakiem i kozim serem', 2, 'Ułóż na rukoli buraka, gruszkę, kozi ser i orzechy.'),
+          ('Sałatka z burakiem i kozim serem', 3, 'Skrop octem balsamicznym i podawaj z pieczywem.'),
+          -- Cheese and tomato sandwiches
+          ('Kanapki z serem i pomidorem', 0, 'Ułóż na chlebie sałatę, ser i plastry pomidora.')
+     ) AS v(meal_name, step_order, instruction)
+         JOIN meal m ON m.name = v.meal_name AND m.is_public = true
 WHERE NOT EXISTS (
-    SELECT 1 FROM meal_tag
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND tag_id = (SELECT id FROM tag WHERE name = 'Nabiał' LIMIT 1)
-    );
-
-
--- =========================================================
--- 2. Multi-serving meal (2 servings, 1 ingredient, 1 tag)
--- =========================================================
-INSERT INTO meal (
-    id, user_id, name, name_en, default_servings, is_public,
-    parent_meal_id, leading_ingredient_id, created_at
-)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM users WHERE role = 'ADMIN' ORDER BY created_at ASC LIMIT 1),
-    'Jajecznica klasyczna',
-    'Classic scrambled eggs',
-    2,
-    true,
-    NULL,
-    (SELECT id FROM ingredient WHERE name = 'Jajko kurze' LIMIT 1),
-    NOW()
-WHERE NOT EXISTS (
-    SELECT 1 FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true
-    );
-
-INSERT INTO meal_ingredient (id, meal_id, ingredient_id, weight_g)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1),
-    (SELECT id FROM ingredient WHERE name = 'Jajko kurze' LIMIT 1),
-    240.0
-WHERE NOT EXISTS (
-    SELECT 1 FROM meal_ingredient
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1)
-  AND ingredient_id = (SELECT id FROM ingredient WHERE name = 'Jajko kurze' LIMIT 1)
-    );
-
-INSERT INTO meal_tag (id, meal_id, tag_id)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1),
-    (SELECT id FROM tag WHERE name = 'Wysokobiałkowe' LIMIT 1)
-WHERE NOT EXISTS (
-    SELECT 1 FROM meal_tag
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1)
-  AND tag_id = (SELECT id FROM tag WHERE name = 'Wysokobiałkowe' LIMIT 1)
-    );
-
-
--- =========================================================
--- 3. Shorter version (no leading ingredient and no tags)
--- =========================================================
-INSERT INTO meal (
-    id, user_id, name, name_en, default_servings, is_public,
-    parent_meal_id, leading_ingredient_id, created_at
-)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM users WHERE role = 'ADMIN' ORDER BY created_at ASC LIMIT 1),
-    'Omlet owsiany',
-    'Oat omelette',
-    1,
-    true,
-    NULL,
-    NULL,
-    NOW()
-WHERE NOT EXISTS (
-    SELECT 1 FROM meal WHERE name = 'Omlet owsiany' AND is_public = true
-    );
-
-INSERT INTO meal_ingredient (id, meal_id, ingredient_id, weight_g)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1),
-    (SELECT id FROM ingredient WHERE name = 'Jajko kurze' LIMIT 1),
-    120.0
-WHERE NOT EXISTS (
-    SELECT 1 FROM meal_ingredient
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1)
-  AND ingredient_id = (SELECT id FROM ingredient WHERE name = 'Jajko kurze' LIMIT 1)
-    );
-
-INSERT INTO meal_ingredient (id, meal_id, ingredient_id, weight_g)
-SELECT
-    gen_random_uuid(),
-    (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1),
-    (SELECT id FROM ingredient WHERE name = 'Płatki owsiane górskie' LIMIT 1),
-    40.0
-WHERE NOT EXISTS (
-    SELECT 1 FROM meal_ingredient
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1)
-  AND ingredient_id = (SELECT id FROM ingredient WHERE name = 'Płatki owsiane górskie' LIMIT 1)
-    );
-
--- =========================================================
--- 4. Recipe steps (ordered by step_order)
--- =========================================================
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    0,
-    'Zagotuj ok. 150 ml wody i wsyp płatki owsiane.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND step_order = 0
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    1,
-    'Gotuj na małym ogniu 3–4 minuty, często mieszając.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND step_order = 1
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    2,
-    'Zdejmij z ognia i odstaw na minutę, aby lekko przestygło.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND step_order = 2
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1),
-    3,
-    'Wmieszaj skyr i podawaj od razu.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Owsianka białkowa ze skyrem' AND is_public = true LIMIT 1)
-  AND step_order = 3
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1),
-    0,
-    'Rozgrzej patelnię na średnim ogniu.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1)
-  AND step_order = 0
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1),
-    1,
-    'Wbij jajka do miski i roztrzep je widelcem.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1)
-  AND step_order = 1
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1),
-    2,
-    'Wlej jajka na patelnię i mieszaj powoli, aż się zetną.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1)
-  AND step_order = 2
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1),
-    3,
-    'Zdejmij z ognia, gdy są jeszcze lekko wilgotne, i podawaj.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Jajecznica klasyczna' AND is_public = true LIMIT 1)
-  AND step_order = 3
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1),
-    0,
-    'Zmiksuj lub roztrzep jajka z płatkami owsianymi.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Omlet owsiany' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1)
-  AND step_order = 0
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1),
-    1,
-    'Odstaw masę na 5 minut, aby płatki napęczniały.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Omlet owsiany' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1)
-  AND step_order = 1
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1),
-    2,
-    'Wylej masę na rozgrzaną patelnię i smaż 2–3 minuty.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Omlet owsiany' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1)
-  AND step_order = 2
-    );
-
-INSERT INTO meal_recipe_step (meal_id, step_order, instruction)
-SELECT
-    (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1),
-    3,
-    'Przewróć omlet i smaż jeszcze minutę.'
-WHERE EXISTS (SELECT 1 FROM meal WHERE name = 'Omlet owsiany' AND is_public = true)
-  AND NOT EXISTS (
-    SELECT 1 FROM meal_recipe_step
-    WHERE meal_id = (SELECT id FROM meal WHERE name = 'Omlet owsiany' AND is_public = true LIMIT 1)
-  AND step_order = 3
-    );
+    SELECT 1 FROM meal_recipe_step r WHERE r.meal_id = m.id AND r.step_order = v.step_order
+);
