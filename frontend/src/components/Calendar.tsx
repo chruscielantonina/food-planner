@@ -96,6 +96,8 @@ export default function Calendar() {
     const [lastGenOptions, setLastGenOptions] = useState<GenerationOptionsSnapshot | null>(null);
     const [approvingDate, setApprovingDate] = useState<string | null>(null);
     const [rerollingDate, setRerollingDate] = useState<string | null>(null);
+    // Meal ids already shown for each preview day, skipped when that day is regenerated again
+    const [rerollSeen, setRerollSeen] = useState<Record<string, string[]>>({});
     const [showAllWarnings, setShowAllWarnings] = useState(false);
 
     // Modals
@@ -215,6 +217,7 @@ export default function Calendar() {
         setSuccessMsg('');
         setLastGenOptions(options);
         setDraftWarnings(plan.warnings ?? []);
+        setRerollSeen({});
 
         let occupiedKeys = new Set<string>();
         if (!options.overwriteExisting) {
@@ -341,6 +344,13 @@ export default function Calendar() {
         setError('');
         try {
             const opts = lastGenOptions;
+            const currentIds = (draftDays[dateKey]?.meals ?? []).map((m) => m.mealId);
+            const seenIds = Array.from(new Set([...(rerollSeen[dateKey] ?? []), ...currentIds]));
+            // Meals on the other preview days, so the new day does not repeat them
+            const contextMeals = Object.values(draftDays)
+                .filter((day) => day.date !== dateKey)
+                .flatMap((day) => day.meals.map((m) => ({ date: day.date, mealId: m.mealId })));
+
             const res = await axiosClient.post<GeneratedPlanResponse>(
                 '/recommendations/generate-plan',
                 {
@@ -352,11 +362,21 @@ export default function Calendar() {
                     servingsPerMeal: opts?.servingsPerMeal ?? 1.0,
                     prioritizePantry: opts?.prioritizePantry ?? true,
                     calorieTolerancePercent: opts?.calorieTolerancePercent ?? 15,
+                    excludeMealIds: seenIds,
+                    contextMeals,
                 }
             );
 
             const regeneratedDay = res.data.days?.[0];
             if (regeneratedDay) {
+                const newIds = regeneratedDay.meals.map((m) => m.mealId);
+                // When every meal was already seen, the pool is used up: start a new round
+                const exhausted = newIds.every((id) => seenIds.includes(id));
+                setRerollSeen((prev) => ({
+                    ...prev,
+                    [dateKey]: exhausted ? newIds : Array.from(new Set([...seenIds, ...newIds])),
+                }));
+
                 const overwrite = opts?.overwriteExisting ?? false;
                 const filteredMeals = overwrite
                     ? regeneratedDay.meals

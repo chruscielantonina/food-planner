@@ -278,6 +278,88 @@ class RecommendationServiceTest {
         assertThat(response.getRecommendations().get(0).getMealName()).isEqualTo("Salmon");
     }
 
+    /**
+     * Verifies that regenerating a single day with excludeMealIds returns a different meal,
+     * and that a slot falls back to its full pool with a warning when every meal is excluded.
+     */
+    @Test
+    void shouldSkipExcludedMeals_whenRegeneratingDay() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        Meal oatmeal = createMeal("Oatmeal", createIngredient("Oats", 350.0, 12.0, 7.0, 60.0), 150.0);
+        Meal omelette = createMeal("Omelette", createIngredient("Eggs", 150.0, 12.0, 10.0, 1.0), 200.0);
+        Meal yoghurt = createMeal("Yoghurt Bowl", createIngredient("Yoghurt", 100.0, 5.0, 3.0, 12.0), 300.0);
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(oatmeal, omelette, yoghurt));
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                eq(user.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(date);
+        request.setDateTo(date);
+        request.setMealTypes(List.of(MealTypeEnum.BREAKFAST));
+        request.setPrioritizePantry(false);
+
+        UUID first = recommendationService.generatePlanPreview(request, user)
+                .getDays().get(0).getMeals().get(0).getMealId();
+
+        request.setExcludeMealIds(List.of(first));
+        UUID second = recommendationService.generatePlanPreview(request, user)
+                .getDays().get(0).getMeals().get(0).getMealId();
+
+        request.setExcludeMealIds(List.of(first, second));
+        UUID third = recommendationService.generatePlanPreview(request, user)
+                .getDays().get(0).getMeals().get(0).getMealId();
+
+        assertThat(second).isNotEqualTo(first);
+        assertThat(third).isNotIn(first, second);
+
+        request.setExcludeMealIds(List.of(oatmeal.getId(), omelette.getId(), yoghurt.getId()));
+        GeneratedPlanResponse fallback = recommendationService.generatePlanPreview(request, user);
+
+        assertThat(fallback.getDays().get(0).getMeals()).hasSize(1);
+        assertThat(fallback.getWarnings()).anyMatch(w -> w.contains("No other meals available"));
+    }
+
+    /**
+     * Verifies that meals placed on other days of the unsaved preview lower their recency score.
+     */
+    @Test
+    void shouldLowerRecencyScore_forMealsUsedOnOtherPreviewDays() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        Meal oatmeal = createMeal("Oatmeal", createIngredient("Oats", 350.0, 12.0, 7.0, 60.0), 150.0);
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(oatmeal));
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                eq(user.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(date);
+        request.setDateTo(date);
+        request.setMealTypes(List.of(MealTypeEnum.BREAKFAST));
+        request.setPrioritizePantry(false);
+
+        double withoutContext = recommendationService.generatePlanPreview(request, user)
+                .getDays().get(0).getMeals().get(0).getRecencyScore();
+
+        MealPlanGenerateRequest.PlannedMealContext nextDay = new MealPlanGenerateRequest.PlannedMealContext();
+        nextDay.setDate(date.plusDays(1));
+        nextDay.setMealId(oatmeal.getId());
+        request.setContextMeals(List.of(nextDay));
+
+        double withContext = recommendationService.generatePlanPreview(request, user)
+                .getDays().get(0).getMeals().get(0).getRecencyScore();
+
+        assertThat(withContext).isLessThan(withoutContext);
+    }
+
     private User createUser() {
         User user = new User();
         user.setId(UUID.randomUUID());

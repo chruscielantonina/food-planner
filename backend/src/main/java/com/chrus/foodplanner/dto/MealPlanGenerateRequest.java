@@ -2,6 +2,7 @@ package com.chrus.foodplanner.dto;
 
 import com.chrus.foodplanner.model.enums.MealSourceEnum;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -10,6 +11,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Request payload for generating an automatic meal plan preview for a single day or date range.
@@ -57,4 +59,32 @@ public class MealPlanGenerateRequest {
     private Integer calorieTolerancePercent = 15;
 
     private MealSourceEnum mealSource = MealSourceEnum.ALL;
+
+    /**
+     * Optional meals to skip in this run, used when regenerating a single preview day so the result
+     * differs from what the user has already seen. A slot ignores this list when it would leave
+     * the slot with no candidates.
+     */
+    private List<UUID> excludeMealIds;
+
+    /**
+     * Optional meals already placed on other days of the current (not yet saved) preview.
+     * They are treated like scheduled meals in the recency score, so a regenerated day
+     * avoids repeating meals from neighbouring preview days.
+     */
+    @Valid
+    private List<PlannedMealContext> contextMeals;
+
+    /**
+     * A meal placed on a given date in the unsaved preview.
+     */
+    @Data
+    public static class PlannedMealContext {
+
+        @NotNull(message = "date is required")
+        private LocalDate date;
+
+        @NotNull(message = "mealId is required")
+        private UUID mealId;
+    }
 }

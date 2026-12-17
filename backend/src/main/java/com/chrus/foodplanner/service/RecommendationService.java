@@ -137,6 +137,9 @@ public class RecommendationService {
                 warnings
         );
 
+        // Skip meals the user has already seen for this day (single-day regeneration), per slot
+        applyRequestedExclusions(eligibleMealsBySlot, request.getExcludeMealIds(), warnings);
+
         // Load non-expired pantry snapshot (working copy updated across simulated days)
         Map<UUID, PantryStockInfo> simulatedPantry = prioritizePantry
                 ? loadActivePantryStock(currentUser)
@@ -144,6 +147,8 @@ public class RecommendationService {
 
         // Load recent schedule history (past 7 days) so meals eaten recently start with lower recency scores
         Map<UUID, LocalDate> lastScheduledByMealId = loadRecentMealHistory(currentUser, dateFrom);
+        // Meals from other days of the unsaved preview also count as recently used
+        mergePreviewContext(lastScheduledByMealId, request.getContextMeals(), dateFrom);
 
         List<GeneratedDayPlanResponse> generatedDays = new ArrayList<>();
 
@@ -818,6 +823,61 @@ public class RecommendationService {
             }
         }
         return result;
+    }
+
+    /**
+     * Removes the requested meals from each slot pool. A slot keeps its full pool when removing
+     * them would leave it empty, so regeneration always returns a complete day.
+     */
+    private void applyRequestedExclusions(
+            Map<MealTypeEnum, List<Meal>> eligibleMealsBySlot,
+            List<UUID> excludeMealIds,
+            List<String> warnings) {
+
+        if (excludeMealIds == null || excludeMealIds.isEmpty()) {
+            return;
+        }
+        Set<UUID> excluded = excludeMealIds.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        for (Map.Entry<MealTypeEnum, List<Meal>> entry : eligibleMealsBySlot.entrySet()) {
+            List<Meal> remaining = entry.getValue().stream()
+                    .filter(meal -> !excluded.contains(meal.getId()))
+                    .collect(Collectors.toList());
+            if (remaining.isEmpty()) {
+                warnings.add("No other meals available for slot " + entry.getKey() + "; repeating earlier suggestions.");
+            } else {
+                entry.setValue(remaining);
+            }
+        }
+    }
+
+    /**
+     * Adds meals from other days of the unsaved preview to the recency history. Recency is measured
+     * backwards from the target date, so a meal planned N days after it is stored as if it was
+     * scheduled N days before it (the distance in days is what matters).
+     */
+    private void mergePreviewContext(
+            Map<UUID, LocalDate> lastScheduledByMealId,
+            List<MealPlanGenerateRequest.PlannedMealContext> contextMeals,
+            LocalDate targetDate) {
+
+        if (contextMeals == null || contextMeals.isEmpty()) {
+            return;
+        }
+        for (MealPlanGenerateRequest.PlannedMealContext context : contextMeals) {
+            if (context == null || context.getMealId() == null || context.getDate() == null) {
+                continue;
+            }
+            long distance = Math.abs(ChronoUnit.DAYS.between(context.getDate(), targetDate));
+            LocalDate equivalentDate = targetDate.minusDays(Math.max(distance, 1));
+            lastScheduledByMealId.merge(
+                    context.getMealId(),
+                    equivalentDate,
+                    (existing, candidate) -> candidate.isAfter(existing) ? candidate : existing
+            );
+        }
     }
 
     private List<MealTypeEnum> resolveMealTypes(List<MealTypeEnum> requested, Optional<DieteticProfile> profileOpt) {
