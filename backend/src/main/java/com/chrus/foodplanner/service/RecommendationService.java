@@ -41,6 +41,15 @@ public class RecommendationService {
     private static final double MAX_PANTRY_URGENCY_SCORE = 15.0;
     private static final double MAX_RECENCY_SCORE = 20.0;
 
+    // Day-level macro balance: penalty points per 100% relative deviation of the day's total from its target.
+    // Excess fat is penalised the most; extra protein the least, because it is the least harmful deviation.
+    private static final double DAY_MACRO_PENALTY_WEIGHT = 60.0;
+    private static final double FAT_EXCESS_WEIGHT = 1.0;
+    private static final double FAT_DEFICIT_WEIGHT = 0.5;
+    private static final double PROTEIN_EXCESS_WEIGHT = 0.25;
+    private static final double PROTEIN_DEFICIT_WEIGHT = 0.5;
+    private static final double CARBS_DEVIATION_WEIGHT = 0.5;
+
     private static final String GRAM_UNIT = "g";
 
     private static final List<MealTypeEnum> DEFAULT_MEAL_TYPES = List.of(
@@ -195,7 +204,7 @@ public class RecommendationService {
             // Step 5: Search combinations of Top-K candidates to find the optimal valid day
             DaySelectionResult dayResult = findBestDayCombination(
                     topKPerSlot,
-                    dailyTargets.calories(),
+                    dailyTargets,
                     calorieTolerance,
                     currentDate,
                     warnings
@@ -1033,15 +1042,16 @@ public class RecommendationService {
 
     private DaySelectionResult findBestDayCombination(
             List<List<ScoredCandidate>> topKPerSlot,
-            double dailyTargetCalories,
+            MacroSummary dailyTargets,
             double calorieTolerance,
             LocalDate date,
             List<String> warnings) {
 
+        double dailyTargetCalories = dailyTargets.calories();
         double minCalories = dailyTargetCalories * (1.0 - calorieTolerance);
         double maxCalories = dailyTargetCalories * (1.0 + calorieTolerance);
 
-        CombinationSearchState state = new CombinationSearchState(dailyTargetCalories, minCalories, maxCalories);
+        CombinationSearchState state = new CombinationSearchState(dailyTargets, minCalories, maxCalories);
         searchCombinationsRecursive(
                 0,
                 topKPerSlot,
@@ -1088,11 +1098,14 @@ public class RecommendationService {
                     && currentCalories <= state.maxCalories;
             double caloriePenalty = Math.abs(currentCalories - state.targetCalories)
                     / Math.max(state.targetCalories, 1.0) * 50.0;
-            double adjustedScore = currentScore - caloriePenalty;
+            // Meal scores only check macros per slot, so the day total is balanced here
+            double balancedScore = currentScore - dayMacroPenalty(currentCombo, state.targetMacros);
+            double adjustedScore = balancedScore - caloriePenalty;
 
             if (allUniqueMeals && allUniqueLeading && withinCalorieTolerance) {
-                if (state.bestStrict == null || currentScore > state.bestStrict.totalScore()) {
+                if (state.bestStrict == null || balancedScore > state.bestStrictScore) {
                     state.bestStrict = new DaySelectionResult(new ArrayList<>(currentCombo), currentScore);
+                    state.bestStrictScore = balancedScore;
                 }
             }
             if (allUniqueMeals && allUniqueLeading) {
@@ -1270,6 +1283,35 @@ public class RecommendationService {
         return new MacroSummary(calories, protein, fats, carbs);
     }
 
+    /**
+     * Penalty for a day whose total macronutrients drift away from the daily targets.
+     * Each macro adds its relative deviation, weighted by direction (excess or deficit).
+     */
+    private double dayMacroPenalty(List<ScoredCandidate> combo, MacroSummary targets) {
+        double protein = 0.0;
+        double fats = 0.0;
+        double carbs = 0.0;
+        for (ScoredCandidate candidate : combo) {
+            protein += candidate.macros().protein();
+            fats += candidate.macros().fats();
+            carbs += candidate.macros().carbs();
+        }
+
+        double penalty = 0.0;
+        penalty += directionalDeviation(fats, targets.fats(), FAT_EXCESS_WEIGHT, FAT_DEFICIT_WEIGHT);
+        penalty += directionalDeviation(protein, targets.protein(), PROTEIN_EXCESS_WEIGHT, PROTEIN_DEFICIT_WEIGHT);
+        penalty += directionalDeviation(carbs, targets.carbs(), CARBS_DEVIATION_WEIGHT, CARBS_DEVIATION_WEIGHT);
+        return penalty * DAY_MACRO_PENALTY_WEIGHT;
+    }
+
+    private double directionalDeviation(double actual, double target, double excessWeight, double deficitWeight) {
+        if (target <= 0) {
+            return 0.0;
+        }
+        double relative = (actual - target) / target;
+        return relative > 0 ? relative * excessWeight : -relative * deficitWeight;
+    }
+
     private double closenessRatio(double actual, double target) {
         if (target <= 0) {
             return 1.0;
@@ -1334,10 +1376,12 @@ public class RecommendationService {
 
     private static class CombinationSearchState {
         final double targetCalories;
+        final MacroSummary targetMacros;
         final double minCalories;
         final double maxCalories;
 
         DaySelectionResult bestStrict;
+        double bestStrictScore = Double.NEGATIVE_INFINITY;
         DaySelectionResult bestRelaxedCalories;
         double bestRelaxedCaloriesScore = Double.NEGATIVE_INFINITY;
         DaySelectionResult bestUniqueMeals;
@@ -1345,8 +1389,9 @@ public class RecommendationService {
         DaySelectionResult bestAny;
         double bestAnyScore = Double.NEGATIVE_INFINITY;
 
-        CombinationSearchState(double targetCalories, double minCalories, double maxCalories) {
-            this.targetCalories = targetCalories;
+        CombinationSearchState(MacroSummary targetMacros, double minCalories, double maxCalories) {
+            this.targetCalories = targetMacros.calories();
+            this.targetMacros = targetMacros;
             this.minCalories = minCalories;
             this.maxCalories = maxCalories;
         }

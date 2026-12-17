@@ -360,6 +360,38 @@ class RecommendationServiceTest {
         assertThat(withContext).isLessThan(withoutContext);
     }
 
+    /**
+     * Verifies that the day selection penalises excess fat in the day total, even when the fatty meal
+     * has the better per-meal score.
+     */
+    @Test
+    void shouldPreferBalancedDay_whenFattyMealHasBetterMealScore() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        // Both meals have 1000 kcal; at 2 servings the fatty one gives 100 g fat vs the default 65 g target
+        Meal creamyPasta = createMeal("Creamy Pasta", createIngredient("Cream Pasta Base", 100.0, 6.0, 5.0, 7.75), 1000.0);
+        Meal proteinBowl = createMeal("Protein Bowl", createIngredient("Turkey", 100.0, 12.25, 2.5, 7.125), 1000.0);
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(creamyPasta, proteinBowl));
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                eq(user.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(date);
+        request.setDateTo(date);
+        request.setMealTypes(List.of(MealTypeEnum.BREAKFAST));
+        request.setPrioritizePantry(false);
+
+        GeneratedPlanResponse response = recommendationService.generatePlanPreview(request, user);
+        GeneratedDayPlanResponse day = response.getDays().get(0);
+
+        assertThat(day.getMeals().get(0).getMealId()).isEqualTo(proteinBowl.getId());
+        assertThat(day.getTotalFats()).isLessThanOrEqualTo(65.0);
+    }
+
     private User createUser() {
         User user = new User();
         user.setId(UUID.randomUUID());
