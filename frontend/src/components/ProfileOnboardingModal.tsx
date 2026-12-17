@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import TagSelector from './TagSelector';
+import IngredientExclusionPicker, { type ExcludedIngredient } from './IngredientExclusionPicker';
 import type { DietProfileSummary, MealType } from '../types/diary';
 
 interface ProfileOnboardingModalProps {
@@ -40,6 +41,7 @@ export default function ProfileOnboardingModal({
         'DINNER',
     ]);
     const [excludedTagIds, setExcludedTagIds] = useState<string[]>([]);
+    const [excludedIngredients, setExcludedIngredients] = useState<ExcludedIngredient[]>([]);
 
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -106,11 +108,14 @@ export default function ProfileOnboardingModal({
                 preferredMealTypes,
             });
 
-            if (excludedTagIds.length > 0) {
+            // Exclusions are saved only together with the new profile
+            const exclusionRequests = [
+                ...excludedTagIds.map((tagId) => ({ tagId })),
+                ...excludedIngredients.map((ingredient) => ({ ingredientId: ingredient.id })),
+            ];
+            if (exclusionRequests.length > 0) {
                 await Promise.allSettled(
-                    excludedTagIds.map((tagId) =>
-                        axiosClient.post('/exclusions', { tagId })
-                    )
+                    exclusionRequests.map((request) => axiosClient.post('/exclusions', request))
                 );
             }
 
@@ -340,6 +345,22 @@ export default function ProfileOnboardingModal({
                                 label={t('dietProfile.excludedTags')}
                                 variant="danger"
                             />
+
+                            <div className="pt-3 border-t border-gray-100">
+                                <IngredientExclusionPicker
+                                    label={t('dietProfile.excludedIngredients')}
+                                    selected={excludedIngredients}
+                                    onAdd={(ingredient) =>
+                                        setExcludedIngredients((prev) => [
+                                            ...prev,
+                                            { id: ingredient.id, name: ingredient.name, nameEn: ingredient.nameEn },
+                                        ])
+                                    }
+                                    onRemove={(ingredientId) =>
+                                        setExcludedIngredients((prev) => prev.filter((i) => i.id !== ingredientId))
+                                    }
+                                />
+                            </div>
                         </>
                     )}
 
