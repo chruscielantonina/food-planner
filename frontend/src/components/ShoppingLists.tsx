@@ -5,6 +5,7 @@ import axiosClient from '../api/axiosClient';
 import { localizedName } from '../utils/localizedName';
 import { getBackendErrorMessage } from '../api/errors';
 import type { PantryResponse } from '../types/pantry';
+import type { Ingredient } from '../types/ingredient';
 import {
     buildDefaultListName,
     getFreePantryAmount,
@@ -17,8 +18,21 @@ import ShoppingListFormModal, { type ShoppingListFormMode } from './ShoppingList
 import ShoppingListItemModal from './ShoppingListItemModal';
 import TransferToPantryModal from './TransferToPantryModal';
 
-function formatAmount(value: number): string {
-    return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
+/** Item amounts are shown without long decimals: whole grams from 10 g up, one decimal below. */
+function formatItemAmount(value: number, unit: string): string {
+    if (unit === 'g' && Math.abs(value) >= 10) return String(Math.round(value));
+    return String(Math.round(value * 10) / 10);
+}
+
+/**
+ * Number of pieces to buy for a gram amount, or null when the ingredient has no piece weight.
+ * Rounds up (a shop sells whole pieces), but ignores small overflows such as 2.1 pieces.
+ * Large counts (e.g. single berries or nuts) are not useful on a list, so they are skipped.
+ */
+function piecesFor(amountG: number, pieceWeightG: number | null | undefined): number | null {
+    if (!pieceWeightG || pieceWeightG <= 0 || amountG <= 0) return null;
+    const pieces = Math.max(1, Math.ceil(amountG / pieceWeightG - 0.15));
+    return pieces <= 20 ? pieces : null;
 }
 
 function formatDate(dateStr: string, locale: string): string {
@@ -67,6 +81,7 @@ export default function ShoppingLists() {
     const [showPantry, setShowPantry] = useState(false);
     const [pantry, setPantry] = useState<PantryResponse | null>(null);
     const [pantryLoading, setPantryLoading] = useState(false);
+    const [pieceWeights, setPieceWeights] = useState<Map<string, number>>(new Map());
 
     // Initial load of all saved lists (later changes update the local state or reload a single list)
     useEffect(() => {
@@ -86,6 +101,27 @@ export default function ShoppingLists() {
             cancelled = true;
         };
     }, [t]);
+
+    // Piece weights of catalog ingredients, used to show gram amounts also as pieces
+    useEffect(() => {
+        let cancelled = false;
+        axiosClient
+            .get<Ingredient[]>('/ingredients')
+            .then((response) => {
+                if (cancelled) return;
+                const weights = new Map<string, number>();
+                response.data.forEach((ing) => {
+                    if (ing.pieceWeightG && ing.pieceWeightG > 0) weights.set(ing.id, ing.pieceWeightG);
+                });
+                setPieceWeights(weights);
+            })
+            .catch(() => {
+                // Without piece weights the list still works, it only shows grams
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const fetchPantry = useCallback(async () => {
         setPantryLoading(true);
@@ -320,6 +356,10 @@ export default function ShoppingLists() {
         const fullyCovered = !bought && freePantry >= item.amount;
         const partlyCovered = !bought && freePantry > 0 && !fullyCovered;
         const alreadyDeducted = !bought && freePantry === 0 && deducted > 0;
+        const pieces =
+            item.unit === 'g' && item.ingredientId
+                ? piecesFor(item.amount, pieceWeights.get(item.ingredientId))
+                : null;
 
         return (
             <div
@@ -350,7 +390,8 @@ export default function ShoppingLists() {
                                     bought ? 'bg-gray-100 text-gray-500' : 'bg-emerald-100 text-emerald-800'
                                 }`}
                             >
-                                {formatAmount(item.amount)} {item.unit}
+                                {formatItemAmount(item.amount, item.unit)} {item.unit}
+                                {pieces !== null && ` (≈ ${pieces} ${t('ingredients.unitPiece')})`}
                             </span>
                         </div>
                         {(fullyCovered || partlyCovered) && (
@@ -361,17 +402,17 @@ export default function ShoppingLists() {
                             >
                                 {fullyCovered
                                     ? t('shoppingList.inPantryEnough', {
-                                        amount: `${formatAmount(freePantry)} ${item.unit}`,
+                                        amount: `${formatItemAmount(freePantry, item.unit)} ${item.unit}`,
                                     })
                                     : t('shoppingList.inPantryPartial', {
-                                        amount: `${formatAmount(freePantry)} ${item.unit}`,
+                                        amount: `${formatItemAmount(freePantry, item.unit)} ${item.unit}`,
                                     })}
                             </span>
                         )}
                         {alreadyDeducted && (
                             <span className="text-xs text-gray-500">
                                 {t('shoppingList.pantryAlreadyDeducted', {
-                                    amount: `${formatAmount(deducted)} ${item.unit}`,
+                                    amount: `${formatItemAmount(deducted, item.unit)} ${item.unit}`,
                                 })}
                             </span>
                         )}
@@ -471,7 +512,7 @@ export default function ShoppingLists() {
                                     {localizedName(p.name, p.nameEn, isEn)}
                                 </span>
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 font-semibold">
-                                    {formatAmount(p.amount)}
+                                    {formatItemAmount(p.amount, p.unit ?? '')}
                                     {p.unit ? ` ${p.unit}` : ''}
                                 </span>
                                 {onList && (
