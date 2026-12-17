@@ -349,6 +349,54 @@ class ShoppingListServiceTest {
     }
 
     /**
+     * Verifies that pantry stock kept in pieces is converted to grams through the ingredient's
+     * piece weight, while stock in a unit without a known weight is ignored.
+     */
+    @Test
+    void shouldConvertPantryPiecesToGrams_whenDeductingFromGramItem() {
+        User user = createUser();
+        ShoppingList list = createShoppingList(user);
+        Ingredient avocado = createIngredient("Avocado");
+        avocado.setPieceWeightG(140.0);
+
+        ShoppingListItem avocadoItem = new ShoppingListItem();
+        avocadoItem.setId(UUID.randomUUID());
+        avocadoItem.setShoppingList(list);
+        avocadoItem.setIngredient(avocado);
+        avocadoItem.setAmount(1000.0);
+        avocadoItem.setUnit("g");
+        avocadoItem.setBought(false);
+
+        Pantry pantry = new Pantry();
+        pantry.setId(UUID.randomUUID());
+        pantry.setUser(user);
+
+        PantryItem pantryPieces = new PantryItem();
+        pantryPieces.setIngredient(avocado);
+        pantryPieces.setAmount(6.0);
+        pantryPieces.setUnit("szt.");
+
+        // No package weight is set, so this row cannot be converted and must be skipped
+        PantryItem pantryPackage = new PantryItem();
+        pantryPackage.setIngredient(avocado);
+        pantryPackage.setAmount(1.0);
+        pantryPackage.setUnit("opak.");
+
+        when(shoppingListRepository.findByIdAndUserId(list.getId(), user.getId())).thenReturn(Optional.of(list));
+        when(shoppingListItemRepository.findByShoppingListIdOrderByIsBoughtAscIdAsc(list.getId()))
+                .thenReturn(List.of(avocadoItem));
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.of(pantry));
+        when(pantryItemRepository.findAllByPantryIdOrderByExpirationDate(pantry.getId()))
+                .thenReturn(List.of(pantryPieces, pantryPackage));
+
+        shoppingListService.deductPantryItems(list.getId(), user);
+
+        assertThat(avocadoItem.getAmount()).isEqualTo(160.0);
+        assertThat(avocadoItem.getPantryDeductedAmount()).isEqualTo(840.0);
+        verify(shoppingListItemRepository).save(avocadoItem);
+    }
+
+    /**
      * Verifies that transferring bought items adds each item to the pantry via {@link PantryService}
      * and deletes the transferred items from the shopping list.
      */
