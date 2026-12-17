@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import type { DietProfileSummary, MealType } from '../types/diary';
@@ -95,7 +95,11 @@ export default function Calendar() {
     const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
     const [lastGenOptions, setLastGenOptions] = useState<GenerationOptionsSnapshot | null>(null);
     const [approvingDate, setApprovingDate] = useState<string | null>(null);
-    const [rerollingDate, setRerollingDate] = useState<string | null>(null);
+    // Preview days that are being regenerated right now (one request per day at a time)
+    const [rerollingDates, setRerollingDates] = useState<string[]>([]);
+    const rerollInFlight = useRef<Set<string>>(new Set());
+    // Bumped on every new plan, so late regeneration responses for an old plan are ignored
+    const planVersion = useRef(0);
     // Meal ids already shown for each preview day, skipped when that day is regenerated again
     const [rerollSeen, setRerollSeen] = useState<Record<string, string[]>>({});
     const [showAllWarnings, setShowAllWarnings] = useState(false);
@@ -218,6 +222,7 @@ export default function Calendar() {
         setLastGenOptions(options);
         setDraftWarnings(plan.warnings ?? []);
         setRerollSeen({});
+        planVersion.current += 1;
 
         let occupiedKeys = new Set<string>();
         if (!options.overwriteExisting) {
@@ -340,7 +345,11 @@ export default function Calendar() {
     };
 
     const handleRerollDay = async (dateKey: string) => {
-        setRerollingDate(dateKey);
+        // Ignore clicks while this day is still waiting for its previous result
+        if (rerollInFlight.current.has(dateKey)) return;
+        rerollInFlight.current.add(dateKey);
+        setRerollingDates((prev) => [...prev, dateKey]);
+        const versionAtStart = planVersion.current;
         setError('');
         try {
             const opts = lastGenOptions;
@@ -368,7 +377,7 @@ export default function Calendar() {
             );
 
             const regeneratedDay = res.data.days?.[0];
-            if (regeneratedDay) {
+            if (regeneratedDay && versionAtStart === planVersion.current) {
                 const newIds = regeneratedDay.meals.map((m) => m.mealId);
                 // When every meal was already seen, the pool is used up: start a new round
                 const exhausted = newIds.every((id) => seenIds.includes(id));
@@ -384,15 +393,16 @@ export default function Calendar() {
                         (m) => !(scheduleByDateAndType[`${dateKey}__${m.mealType}`]?.length > 0)
                     );
 
-                setDraftDays((prev) => ({
-                    ...prev,
-                    [dateKey]: { ...regeneratedDay, meals: filteredMeals },
-                }));
+                // Skip days that were approved or rejected while waiting for the result
+                setDraftDays((prev) => (prev[dateKey]
+                    ? { ...prev, [dateKey]: { ...regeneratedDay, meals: filteredMeals } }
+                    : prev));
             }
         } catch {
             setError(t('calendar.generate.error'));
         } finally {
-            setRerollingDate(null);
+            rerollInFlight.current.delete(dateKey);
+            setRerollingDates((prev) => prev.filter((d) => d !== dateKey));
         }
     };
 
@@ -832,7 +842,7 @@ export default function Calendar() {
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    disabled={rerollingDate === dateKey}
+                                                    disabled={rerollingDates.includes(dateKey)}
                                                     onClick={() => handleRerollDay(dateKey)}
                                                     title={t('calendar.draft.rerollDay')}
                                                     className="px-2 py-1 rounded-md text-xs font-semibold bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition cursor-pointer disabled:opacity-50"
