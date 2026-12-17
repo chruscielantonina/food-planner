@@ -52,11 +52,12 @@ public class MealPlanGenerateRequest {
     private Boolean prioritizePantry = true;
 
     /**
-     * Allowed daily calorie deviation percentage around targetCalories (defaults to 15%).
+     * Allowed daily calorie deviation percentage around targetCalories (defaults to 5%, at most 20%).
+     * The generator applies it only on the side allowed by the dietetic goal.
      */
     @Min(value = 1, message = "calorieTolerancePercent must be at least 1")
-    @Max(value = 50, message = "calorieTolerancePercent cannot exceed 50")
-    private Integer calorieTolerancePercent = 15;
+    @Max(value = 20, message = "calorieTolerancePercent cannot exceed 20")
+    private Integer calorieTolerancePercent = 5;
 
     private MealSourceEnum mealSource = MealSourceEnum.ALL;
 

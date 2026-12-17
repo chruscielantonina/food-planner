@@ -381,7 +381,7 @@ export default function Calendar() {
                     autoScaleServings: opts?.autoScaleServings ?? true,
                     servingsPerMeal: opts?.servingsPerMeal ?? 1.0,
                     prioritizePantry: opts?.prioritizePantry ?? true,
-                    calorieTolerancePercent: opts?.calorieTolerancePercent ?? 15,
+                    calorieTolerancePercent: opts?.calorieTolerancePercent ?? 5,
                     excludeMealIds: seenIds,
                     contextMeals,
                 }

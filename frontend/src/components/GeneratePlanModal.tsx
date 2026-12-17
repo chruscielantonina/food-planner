@@ -36,6 +36,10 @@ export interface GenerationOptionsSnapshot {
     overwriteExisting: boolean;
 }
 
+// Allowed calorie tolerance in percent, same limits as the backend request validation
+const MIN_TOLERANCE = 1;
+const MAX_TOLERANCE = 20;
+
 interface GeneratePlanModalProps {
     initialDate: string;
     defaultMealTypes: MealType[];
@@ -82,12 +86,59 @@ export default function GeneratePlanModal({
     const [prioritizePantry, setPrioritizePantry] = useState(true);
     const [autoScaleServings, setAutoScaleServings] = useState(true);
     const [servingsPerMeal, setServingsPerMeal] = useState('1');
-    const [calorieTolerancePercent, setCalorieTolerancePercent] = useState('15');
+    const [calorieTolerancePercent, setCalorieTolerancePercent] = useState('5');
+    const [dieteticGoal, setDieteticGoal] = useState<string | null>(null);
+    const [targetCalories, setTargetCalories] = useState<number | null>(null);
 
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState('');
 
-    // Number of meals in the pool for each source (UC-5.2), so the user sees right away
+    // The backend applies the tolerance only on the side allowed by the goal, so the range text follows the goal
+    useEffect(() => {
+        let cancelled = false;
+        axiosClient
+            .get<{ dieteticGoal: string; targetCalories: number }>('/profile/me')
+            .then((res) => {
+                if (cancelled) return;
+                setDieteticGoal(res.data.dieteticGoal);
+                setTargetCalories(res.data.targetCalories > 0 ? res.data.targetCalories : null);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setDieteticGoal(null);
+                setTargetCalories(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const toleranceRangeKey =
+        dieteticGoal === 'LOSE_WEIGHT'
+            ? 'calendar.generate.toleranceRangeLose'
+            : dieteticGoal === 'GAIN_WEIGHT'
+                ? 'calendar.generate.toleranceRangeGain'
+                : 'calendar.generate.toleranceRange';
+
+    const parsedTolerance = parseInt(calorieTolerancePercent, 10);
+    const toleranceValid =
+        !Number.isNaN(parsedTolerance) && parsedTolerance >= MIN_TOLERANCE && parsedTolerance <= MAX_TOLERANCE;
+
+    // Same window as the backend: the side against the goal is capped at 3%
+    const toleranceRange = (() => {
+        if (targetCalories === null || !toleranceValid) return null;
+        const tolerance = parsedTolerance / 100;
+        const opposite = Math.min(tolerance, 0.03);
+        const below = dieteticGoal === 'GAIN_WEIGHT' ? opposite : tolerance;
+        const above = dieteticGoal === 'LOSE_WEIGHT' ? opposite : tolerance;
+        return {
+            min: Math.round(targetCalories * (1 - below)),
+            max: Math.round(targetCalories * (1 + above)),
+            target: targetCalories,
+        };
+    })();
+
+    // Number of meals in the pool for each source, so the user sees right away
     // e.g. that favourites are empty, before the backend rejects the generation.
     useEffect(() => {
         let cancelled = false;
@@ -143,9 +194,12 @@ export default function GeneratePlanModal({
             return;
         }
 
-        const parsedTolerance = parseInt(calorieTolerancePercent, 10);
+        if (!toleranceValid) {
+            setError(t('calendar.generate.toleranceOutOfRange', { min: MIN_TOLERANCE, max: MAX_TOLERANCE }));
+            return;
+        }
         const safeTolerance = Number.isFinite(parsedTolerance)
-            ? Math.min(50, Math.max(1, parsedTolerance))
+            ? Math.min(MAX_TOLERANCE, Math.max(MIN_TOLERANCE, parsedTolerance))
             : 15;
 
         const orderedMealTypes = ALL_MEAL_TYPES.filter((mt) =>
@@ -462,17 +516,26 @@ export default function GeneratePlanModal({
 
                             <label className="block">
                                 <span className="block text-xs font-semibold text-gray-600 mb-1">
-                                    {t('calendar.generate.toleranceLabel')} (%)
+                                    {t('calendar.generate.toleranceLabel', { min: MIN_TOLERANCE, max: MAX_TOLERANCE })}
                                 </span>
                                 <input
                                     type="number"
-                                    min={1}
-                                    max={50}
+                                    min={MIN_TOLERANCE}
+                                    max={MAX_TOLERANCE}
                                     step={1}
                                     value={calorieTolerancePercent}
                                     onChange={(e) => setCalorieTolerancePercent(e.target.value)}
                                     className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500"
                                 />
+                                {!toleranceValid ? (
+                                    <span className="block text-xs text-red-600 mt-1">
+                                        {t('calendar.generate.toleranceOutOfRange', { min: MIN_TOLERANCE, max: MAX_TOLERANCE })}
+                                    </span>
+                                ) : toleranceRange && (
+                                    <span className="block text-xs text-gray-500 mt-1">
+                                        {t(toleranceRangeKey, toleranceRange)}
+                                    </span>
+                                )}
                             </label>
                         </div>
                     </div>

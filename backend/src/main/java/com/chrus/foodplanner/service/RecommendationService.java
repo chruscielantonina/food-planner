@@ -50,6 +50,12 @@ public class RecommendationService {
     private static final double PROTEIN_DEFICIT_WEIGHT = 0.5;
     private static final double CARBS_DEVIATION_WEIGHT = 0.5;
 
+    // Goal-aware calorie window: when losing weight the day may go only slightly over the target,
+    // when gaining weight only slightly under it. Maintenance keeps the symmetric tolerance.
+    private static final double GOAL_OPPOSITE_SIDE_TOLERANCE = 0.03;
+    private static final double CALORIE_PENALTY_WEIGHT = 50.0;
+    private static final double CALORIE_PENALTY_AGAINST_GOAL_WEIGHT = 100.0;
+
     private static final String GRAM_UNIT = "g";
 
     private static final List<MealTypeEnum> DEFAULT_MEAL_TYPES = List.of(
@@ -126,7 +132,7 @@ public class RecommendationService {
         boolean prioritizePantry = !Boolean.FALSE.equals(request.getPrioritizePantry());
         double calorieTolerance = (request.getCalorieTolerancePercent() != null
                 ? request.getCalorieTolerancePercent()
-                : 15) / 100.0;
+                : 5) / 100.0;
 
         // Precompute single-serving base macros, effective leading ingredient, and allowed meal types from tags
         Map<UUID, MacroSummary> baseMacrosByMealId = new HashMap<>();
@@ -205,6 +211,7 @@ public class RecommendationService {
             DaySelectionResult dayResult = findBestDayCombination(
                     topKPerSlot,
                     dailyTargets,
+                    dieteticGoal,
                     calorieTolerance,
                     currentDate,
                     warnings
@@ -1043,15 +1050,22 @@ public class RecommendationService {
     private DaySelectionResult findBestDayCombination(
             List<List<ScoredCandidate>> topKPerSlot,
             MacroSummary dailyTargets,
+            DieteticGoalEnum goal,
             double calorieTolerance,
             LocalDate date,
             List<String> warnings) {
 
         double dailyTargetCalories = dailyTargets.calories();
-        double minCalories = dailyTargetCalories * (1.0 - calorieTolerance);
-        double maxCalories = dailyTargetCalories * (1.0 + calorieTolerance);
+        double toleranceBelow = goal == DieteticGoalEnum.GAIN_WEIGHT
+                ? Math.min(calorieTolerance, GOAL_OPPOSITE_SIDE_TOLERANCE)
+                : calorieTolerance;
+        double toleranceAbove = goal == DieteticGoalEnum.LOSE_WEIGHT
+                ? Math.min(calorieTolerance, GOAL_OPPOSITE_SIDE_TOLERANCE)
+                : calorieTolerance;
+        double minCalories = dailyTargetCalories * (1.0 - toleranceBelow);
+        double maxCalories = dailyTargetCalories * (1.0 + toleranceAbove);
 
-        CombinationSearchState state = new CombinationSearchState(dailyTargets, minCalories, maxCalories);
+        CombinationSearchState state = new CombinationSearchState(dailyTargets, goal, minCalories, maxCalories);
         searchCombinationsRecursive(
                 0,
                 topKPerSlot,
@@ -1096,8 +1110,7 @@ public class RecommendationService {
         if (slotIndex == topKPerSlot.size()) {
             boolean withinCalorieTolerance = currentCalories >= state.minCalories
                     && currentCalories <= state.maxCalories;
-            double caloriePenalty = Math.abs(currentCalories - state.targetCalories)
-                    / Math.max(state.targetCalories, 1.0) * 50.0;
+            double caloriePenalty = calorieDeviationPenalty(currentCalories, state.targetCalories, state.goal);
             // Meal scores only check macros per slot, so the day total is balanced here
             double balancedScore = currentScore - dayMacroPenalty(currentCombo, state.targetMacros);
             double adjustedScore = balancedScore - caloriePenalty;
@@ -1304,6 +1317,18 @@ public class RecommendationService {
         return penalty * DAY_MACRO_PENALTY_WEIGHT;
     }
 
+    /**
+     * Penalty for a day whose calories differ from the target. A deviation against the user's goal
+     * (over the target when losing weight, under it when gaining) costs twice as much.
+     */
+    private double calorieDeviationPenalty(double calories, double targetCalories, DieteticGoalEnum goal) {
+        double relative = (calories - targetCalories) / Math.max(targetCalories, 1.0);
+        boolean againstGoal = (goal == DieteticGoalEnum.LOSE_WEIGHT && relative > 0)
+                || (goal == DieteticGoalEnum.GAIN_WEIGHT && relative < 0);
+        double weight = againstGoal ? CALORIE_PENALTY_AGAINST_GOAL_WEIGHT : CALORIE_PENALTY_WEIGHT;
+        return Math.abs(relative) * weight;
+    }
+
     private double directionalDeviation(double actual, double target, double excessWeight, double deficitWeight) {
         if (target <= 0) {
             return 0.0;
@@ -1377,6 +1402,7 @@ public class RecommendationService {
     private static class CombinationSearchState {
         final double targetCalories;
         final MacroSummary targetMacros;
+        final DieteticGoalEnum goal;
         final double minCalories;
         final double maxCalories;
 
@@ -1389,9 +1415,10 @@ public class RecommendationService {
         DaySelectionResult bestAny;
         double bestAnyScore = Double.NEGATIVE_INFINITY;
 
-        CombinationSearchState(MacroSummary targetMacros, double minCalories, double maxCalories) {
+        CombinationSearchState(MacroSummary targetMacros, DieteticGoalEnum goal, double minCalories, double maxCalories) {
             this.targetCalories = targetMacros.calories();
             this.targetMacros = targetMacros;
+            this.goal = goal;
             this.minCalories = minCalories;
             this.maxCalories = maxCalories;
         }

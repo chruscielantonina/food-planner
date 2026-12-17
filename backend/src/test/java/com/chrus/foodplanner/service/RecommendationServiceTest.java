@@ -392,6 +392,63 @@ class RecommendationServiceTest {
         assertThat(day.getTotalFats()).isLessThanOrEqualTo(65.0);
     }
 
+    /**
+     * Verifies that a weight-loss plan rejects a day that goes noticeably over the calorie target,
+     * even when it fits within the symmetric tolerance and has the better score.
+     */
+    @Test
+    void shouldStayUnderCalorieTarget_whenGoalIsLoseWeight() {
+        User user = createUser();
+        Meal over = createMeal("Big Bowl", createIngredient("Rice Mix A", 100.0, 5.0, 3.35, 12.5), 2160.0);
+        Meal under = createMeal("Small Bowl", createIngredient("Rice Mix B", 100.0, 5.0, 3.35, 12.5), 1800.0);
+
+        GeneratedPlanResponse response = generateFixedServingDay(user, DieteticGoalEnum.LOSE_WEIGHT, over, under);
+
+        assertThat(response.getDays().get(0).getMeals().get(0).getMealId()).isEqualTo(under.getId());
+        assertThat(response.getDays().get(0).getTotalCalories()).isLessThanOrEqualTo(2000.0);
+    }
+
+    /**
+     * Verifies that a weight-gain plan rejects a day that falls noticeably under the calorie target.
+     */
+    @Test
+    void shouldGoOverCalorieTarget_whenGoalIsGainWeight() {
+        User user = createUser();
+        Meal under = createMeal("Small Bowl", createIngredient("Rice Mix A", 100.0, 5.0, 3.35, 12.5), 1840.0);
+        Meal over = createMeal("Big Bowl", createIngredient("Rice Mix B", 100.0, 5.0, 3.35, 12.5), 2200.0);
+
+        GeneratedPlanResponse response = generateFixedServingDay(user, DieteticGoalEnum.GAIN_WEIGHT, under, over);
+
+        assertThat(response.getDays().get(0).getMeals().get(0).getMealId()).isEqualTo(over.getId());
+        assertThat(response.getDays().get(0).getTotalCalories()).isGreaterThanOrEqualTo(2000.0);
+    }
+
+    private GeneratedPlanResponse generateFixedServingDay(User user, DieteticGoalEnum goal, Meal... meals) {
+        DieteticProfile profile = new DieteticProfile();
+        profile.setDieteticGoal(goal);
+        profile.setTargetCalories(2000);
+        profile.setTargetProteinG(100.0);
+        profile.setTargetFatsG(67.0);
+        profile.setTargetCarbsG(250.0);
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(meals));
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                eq(user.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+
+        LocalDate date = LocalDate.of(2026, 12, 2);
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(date);
+        request.setDateTo(date);
+        request.setMealTypes(List.of(MealTypeEnum.BREAKFAST));
+        request.setPrioritizePantry(false);
+        request.setAutoScaleServings(false);
+        request.setServingsPerMeal(1.0);
+        request.setCalorieTolerancePercent(15);
+        return recommendationService.generatePlanPreview(request, user);
+    }
+
     private User createUser() {
         User user = new User();
         user.setId(UUID.randomUUID());
