@@ -8,6 +8,12 @@ import AddEntryModal from './AddEntryModal';
 import ProfileOnboardingModal from './ProfileOnboardingModal';
 import NutritionProgressBar from './NutritionProgressBar';
 import AmountPickerModal, { type NutritionValues } from './AmountPickerModal';
+import PantryConsumeModal from './PantryConsumeModal';
+import {
+    hasPantryConsumption,
+    type PantryConsumeSkipped,
+    type PantryConsumptionPreview,
+} from '../types/pantry';
 import { localizedName } from '../utils/localizedName';
 import {
     bestUnitFor,
@@ -373,22 +379,78 @@ export default function Diary() {
     };
 
     // Adding from the diary creates an entry that is stored as eaten and never shown in the calendar
+    const [pendingAdd, setPendingAdd] = useState<{
+        payload: Record<string, unknown>;
+        preview: PantryConsumptionPreview;
+    } | null>(null);
+    const [consumeBusy, setConsumeBusy] = useState(false);
+
+    const createDiaryEntry = (payload: Record<string, unknown>) =>
+        axiosClient.post<ScheduledMealResponse>('/schedule', payload);
+
+    // Asks which pantry products the new entry used; without matching products it is added at once
     const handleAddEntry = async (entry: Omit<DiaryEntry, 'id'>) => {
         setModalMealType(null);
         setCollapsedSections((prev) => ({
             ...prev,
             [entry.mealType]: false,
         }));
+        const payload = {
+            mealId: entry.sourceType === 'MEAL' ? entry.sourceId : null,
+            ingredientId: entry.sourceType === 'INGREDIENT' ? entry.sourceId : null,
+            scheduledDate: dateKey,
+            mealType: entry.mealType,
+            servings: entry.quantity,
+            addedInDiary: true,
+        };
+
+        let preview: PantryConsumptionPreview | null = null;
+        try {
+            const res = await axiosClient.post<PantryConsumptionPreview>('/pantry/consumption/preview', {
+                mealId: payload.mealId,
+                ingredientId: payload.ingredientId,
+                servings: payload.servings,
+            });
+            preview = res.data;
+        } catch {
+            // Without a preview the meal is moved without the pantry step
+        }
+
+        if (preview && hasPantryConsumption(preview)) {
+            // The entry is not saved yet, so the window shows the chosen meal time and date
+            preview = {
+                groups: preview.groups.map((group) => ({
+                    ...group,
+                    mealType: entry.mealType,
+                    scheduledDate: dateKey,
+                })),
+            };
+            setPendingAdd({ payload, preview });
+            return;
+        }
+        await runAction(() => createDiaryEntry(payload));
+    };
+
+    const handleConsumeSkip = async () => {
+        if (!pendingAdd) return;
+        const { payload } = pendingAdd;
+        setPendingAdd(null);
+        await runAction(() => createDiaryEntry(payload));
+    };
+
+    const handleConsumeConfirm = async (skipped: PantryConsumeSkipped[]) => {
+        if (!pendingAdd) return;
+        const { payload } = pendingAdd;
+        setConsumeBusy(true);
         await runAction(async () => {
-            await axiosClient.post<ScheduledMealResponse>('/schedule', {
-                mealId: entry.sourceType === 'MEAL' ? entry.sourceId : null,
-                ingredientId: entry.sourceType === 'INGREDIENT' ? entry.sourceId : null,
-                scheduledDate: dateKey,
-                mealType: entry.mealType,
-                servings: entry.quantity,
-                addedInDiary: true,
+            const res = await createDiaryEntry(payload);
+            await axiosClient.post('/pantry/consumption', {
+                scheduledMealIds: [res.data.id],
+                skipped: skipped.map((s) => ({ ...s, scheduledMealId: res.data.id })),
             });
         });
+        setConsumeBusy(false);
+        setPendingAdd(null);
     };
 
     const startEdit = async (entry: DiaryRow) => {
@@ -407,7 +469,8 @@ export default function Diary() {
         await runAction(() => axiosClient.patch(`/schedule/${entryId}`, { servings }));
     };
 
-    // An entry moved from the calendar only leaves the diary and stays planned; one added here is deleted
+    // An entry moved from the calendar only leaves the diary and stays planned; one added here is deleted.
+    // In both cases the server returns the entry's products to the pantry.
     const handleDelete = (entry: DiaryRow) =>
         runAction(() =>
             entry.addedInDiary
@@ -728,6 +791,16 @@ export default function Diary() {
                     exclusions={exclusions}
                     onClose={() => setModalMealType(null)}
                     onAdd={handleAddEntry}
+                />
+            )}
+
+            {pendingAdd && (
+                <PantryConsumeModal
+                    preview={pendingAdd.preview}
+                    busy={consumeBusy}
+                    onCancel={() => setPendingAdd(null)}
+                    onSkip={handleConsumeSkip}
+                    onConfirm={handleConsumeConfirm}
                 />
             )}
 

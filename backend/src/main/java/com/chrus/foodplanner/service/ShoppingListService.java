@@ -4,6 +4,7 @@ import com.chrus.foodplanner.dto.*;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.*;
+import com.chrus.foodplanner.util.UnitConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -543,7 +544,7 @@ public class ShoppingListService {
             if (pi.getIngredient() == null) {
                 continue;
             }
-            Double converted = convertAmount(pi.getAmount(), pi.getUnit(), targetUnit, pi.getIngredient());
+            Double converted = UnitConverter.convert(pi.getAmount(), pi.getUnit(), targetUnit, pi.getIngredient());
             if (converted != null) {
                 totals.merge(pi.getIngredient().getId(), converted, Double::sum);
             }
@@ -572,76 +573,12 @@ public class ShoppingListService {
             if (!sameProduct) {
                 continue;
             }
-            Double converted = convertAmount(pi.getAmount(), pi.getUnit(), item.getUnit(), item.getIngredient());
+            Double converted = UnitConverter.convert(pi.getAmount(), pi.getUnit(), item.getUnit(), item.getIngredient());
             if (converted != null) {
                 total += converted;
             }
         }
         return round2(total);
-    }
-
-    /*
-     * Converts an amount between units of the same product. Identical units need no conversion.
-     * Otherwise both units go through grams: mass and volume units have fixed factors
-     * (1 ml is treated as 1 g), while pieces, packages and portions use the ingredient's weights.
-     * Returns null when either unit cannot be expressed in grams.
-     */
-    private Double convertAmount(double amount, String fromUnit, String toUnit, Ingredient ingredient) {
-        String from = normalizeUnit(fromUnit);
-        String to = normalizeUnit(toUnit);
-        if (from.equals(to)) {
-            return amount;
-        }
-        Double fromGrams = gramsPerUnit(from, ingredient);
-        Double toGrams = gramsPerUnit(to, ingredient);
-        if (fromGrams == null || toGrams == null) {
-            return null;
-        }
-        return amount * fromGrams / toGrams;
-    }
-
-    /*
-     * Lower-cases a unit and drops a trailing dot, so "szt." and "Szt" are treated the same.
-     */
-    private String normalizeUnit(String unit) {
-        if (unit == null) {
-            return "";
-        }
-        String normalized = unit.trim().toLowerCase(Locale.ROOT);
-        return normalized.endsWith(".") ? normalized.substring(0, normalized.length() - 1) : normalized;
-    }
-
-    /*
-     * Weight in grams of one unit, or null when it is unknown for this product.
-     */
-    private Double gramsPerUnit(String normalizedUnit, Ingredient ingredient) {
-        switch (normalizedUnit) {
-            case "g", "gr", "gram", "gramy", "ml" -> {
-                return 1.0;
-            }
-            case "dag" -> {
-                return 10.0;
-            }
-            case "kg", "l" -> {
-                return 1000.0;
-            }
-            case "szt", "sztuka", "sztuki", "sztuk", "pc", "pcs", "piece", "pieces" -> {
-                return ingredient != null ? positiveOrNull(ingredient.getPieceWeightG()) : null;
-            }
-            case "opak", "opakowanie", "opakowania", "pkg", "package" -> {
-                return ingredient != null ? positiveOrNull(ingredient.getPackageWeightG()) : null;
-            }
-            case "porcja", "porcje", "porcji", "portion", "portions" -> {
-                return ingredient != null ? positiveOrNull(ingredient.getServingWeightG()) : null;
-            }
-            default -> {
-                return null;
-            }
-        }
-    }
-
-    private Double positiveOrNull(Double value) {
-        return value != null && value > 0 ? value : null;
     }
 
     /*

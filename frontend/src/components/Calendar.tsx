@@ -15,6 +15,12 @@ import {
 import GeneratePlanModal, { type GenerationOptionsSnapshot } from './GeneratePlanModal';
 import ScheduleSlotModal, { type SlotModalMode } from './ScheduleSlotModal';
 import MealPrepModal from './MealPrepModal';
+import PantryConsumeModal from './PantryConsumeModal';
+import {
+    hasPantryConsumption,
+    type PantryConsumeSkipped,
+    type PantryConsumptionPreview,
+} from '../types/pantry';
 import { translatePlanWarning } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
 import { loadCalendarDraft, saveCalendarDraft } from '../utils/calendarDraft';
@@ -468,8 +474,9 @@ export default function Calendar() {
     // --- Moving meals to the diary (stored in the schedule as isEaten) ---
     const [markingIds, setMarkingIds] = useState<string[]>([]);
 
-    const setEatenFlag = async (ids: string[], eaten: boolean) => {
-        if (ids.length === 0) return;
+    // Returns the ids that were actually moved
+    const setEatenFlag = async (ids: string[], eaten: boolean): Promise<string[]> => {
+        if (ids.length === 0) return [];
         setError('');
         setSuccessMsg('');
         setMarkingIds((prev) => [...prev, ...ids]);
@@ -490,20 +497,76 @@ export default function Calendar() {
             } else if (ids.length > 1) {
                 setSuccessMsg(t('calendar.eaten.dayMarked', { count: ids.length }));
             }
+            return [...updated.keys()];
         } finally {
             setMarkingIds((prev) => prev.filter((id) => !ids.includes(id)));
         }
     };
 
+    // --- Taking eaten meals out of the pantry ---
+    const [consumePrompt, setConsumePrompt] = useState<{
+        ids: string[];
+        preview: PantryConsumptionPreview;
+    } | null>(null);
+    const [consumeBusy, setConsumeBusy] = useState(false);
+
+    // Asks which pantry products the meals used before moving them; without matching products they move at once
+    const moveToDiary = async (ids: string[]) => {
+        if (ids.length === 0) return;
+        setError('');
+        setSuccessMsg('');
+        setMarkingIds((prev) => [...prev, ...ids]);
+        let preview: PantryConsumptionPreview | null = null;
+        try {
+            const res = await axiosClient.post<PantryConsumptionPreview>('/pantry/consumption/preview', {
+                scheduledMealIds: ids,
+            });
+            preview = res.data;
+        } catch {
+            // Without a preview the meal is moved without the pantry step
+        } finally {
+            setMarkingIds((prev) => prev.filter((id) => !ids.includes(id)));
+        }
+
+        if (preview && hasPantryConsumption(preview)) {
+            setConsumePrompt({ ids, preview });
+        } else {
+            await setEatenFlag(ids, true);
+        }
+    };
+
+    const handleConsumeSkip = async () => {
+        if (!consumePrompt) return;
+        const { ids } = consumePrompt;
+        setConsumePrompt(null);
+        await setEatenFlag(ids, true);
+    };
+
+    const handleConsumeConfirm = async (skipped: PantryConsumeSkipped[]) => {
+        if (!consumePrompt) return;
+        setConsumeBusy(true);
+        try {
+            const moved = await setEatenFlag(consumePrompt.ids, true);
+            if (moved.length > 0) {
+                await axiosClient.post('/pantry/consumption', { scheduledMealIds: moved, skipped });
+            }
+        } catch {
+            setError(t('pantryConsume.error'));
+        } finally {
+            setConsumeBusy(false);
+            setConsumePrompt(null);
+        }
+    };
+
+    // Moving a meal back out of the diary returns its products to the pantry on the server
     const handleToggleEaten = (item: ScheduledMealResponse) =>
-        setEatenFlag([item.id], !isScheduledMealEaten(item));
+        isScheduledMealEaten(item) ? setEatenFlag([item.id], false) : moveToDiary([item.id]);
 
     const handleMarkDayEaten = (dateKey: string) =>
-        setEatenFlag(
+        moveToDiary(
             scheduledMeals
                 .filter((m) => m.scheduledDate === dateKey && !isScheduledMealEaten(m))
-                .map((m) => m.id),
-            true
+                .map((m) => m.id)
         );
 
     // --- Day totals (saved + draft) ---
@@ -1301,6 +1364,16 @@ export default function Calendar() {
                     activeBatches={activeBatches}
                     onClose={() => setShowMealPrepModal(false)}
                     onChanged={fetchSchedule}
+                />
+            )}
+
+            {consumePrompt && (
+                <PantryConsumeModal
+                    preview={consumePrompt.preview}
+                    busy={consumeBusy}
+                    onCancel={() => setConsumePrompt(null)}
+                    onSkip={handleConsumeSkip}
+                    onConfirm={handleConsumeConfirm}
                 />
             )}
 

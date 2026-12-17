@@ -46,6 +46,9 @@ class ScheduledMealServiceTest {
     @Mock
     private MealPrepBatchRepository mealPrepBatchRepository;
 
+    @Mock
+    private PantryConsumptionService pantryConsumptionService;
+
     @InjectMocks
     private ScheduledMealService scheduledMealService;
 
@@ -436,6 +439,59 @@ class ScheduledMealServiceTest {
         ScheduledMealResponse response = scheduledMealService.createScheduledMeal(request, user);
 
         assertThat(response.getMealId()).isEqualTo(privateMeal.getId());
+    }
+
+    /**
+     * Verifies that moving a meal back out of the diary returns its ingredients to the pantry,
+     * while moving it into the diary does not touch the pantry.
+     */
+    @Test
+    void shouldRestorePantry_onlyWhenMealLeavesTheDiary() {
+        User user = createUser();
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setId(UUID.randomUUID());
+        entry.setUser(user);
+        entry.setMeal(createMealWithRice(1, 100.0));
+        entry.setScheduledDate(LocalDate.of(2026, 12, 2));
+        entry.setMealType(MealTypeEnum.LUNCH);
+        entry.setServings(1);
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealUpdateRequest moveIn = new ScheduledMealUpdateRequest();
+        moveIn.setIsEaten(true);
+        scheduledMealService.updateScheduledMeal(entry.getId(), moveIn, user);
+        verify(pantryConsumptionService, never()).restore(any());
+
+        ScheduledMealUpdateRequest moveOut = new ScheduledMealUpdateRequest();
+        moveOut.setIsEaten(false);
+        ScheduledMealResponse response = scheduledMealService.updateScheduledMeal(entry.getId(), moveOut, user);
+
+        assertThat(response.isEaten()).isFalse();
+        verify(pantryConsumptionService).restore(entry);
+    }
+
+    /**
+     * Verifies that deleting a diary entry returns its ingredients to the pantry before removal.
+     */
+    @Test
+    void shouldRestorePantry_whenDeletingDiaryEntry() {
+        User user = createUser();
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setId(UUID.randomUUID());
+        entry.setUser(user);
+        entry.setIngredient(createIngredient("Apple", 52.0, 0.3, 0.2, 14.0));
+        entry.setServings(150);
+        entry.setEaten(true);
+        entry.setAddedInDiary(true);
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+
+        scheduledMealService.deleteScheduledMeal(entry.getId(), user);
+
+        verify(pantryConsumptionService).restore(entry);
+        verify(scheduledMealRepository).delete(entry);
     }
 
     private User createUser() {

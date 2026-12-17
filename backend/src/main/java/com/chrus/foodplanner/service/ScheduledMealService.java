@@ -26,6 +26,7 @@ public class ScheduledMealService {
     private final MealRepository mealRepository;
     private final IngredientRepository ingredientRepository;
     private final MealPrepBatchRepository mealPrepBatchRepository;
+    private final PantryConsumptionService pantryConsumptionService;
 
     @Transactional(readOnly = true)
     public List<ScheduledMealResponse> getScheduleForDate(LocalDate date, User currentUser) {
@@ -122,6 +123,10 @@ public class ScheduledMealService {
             if (entry.isAddedInDiary() && !request.getIsEaten()) {
                 throw new IllegalArgumentException("An entry added in the diary cannot be moved back to the calendar.");
             }
+            if (entry.isEaten() && !request.getIsEaten()) {
+                // Leaving the diary gives back what the meal took from the pantry
+                pantryConsumptionService.restore(entry);
+            }
             entry.setEaten(request.getIsEaten());
         }
         if (request.getMealType() != null) {
@@ -153,6 +158,7 @@ public class ScheduledMealService {
             mealPrepBatchRepository.save(batch);
         }
 
+        pantryConsumptionService.restore(entry);
         scheduledMealRepository.delete(entry);
     }
 

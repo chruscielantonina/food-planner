@@ -593,6 +593,24 @@
     "selectIngredientRequired": "Select an ingredient from the list.",
     "nameRequired": "Enter a product name."
   },
+  "pantryConsume": {
+    "title": "Take from the pantry",
+    "colIngredient": "Ingredient",
+    "colStock": "In the pantry",
+    "colDeduct": "To take",
+    "servings_one": "{{count}} portion",
+    "servings_other": "{{count}} portions",
+    "batch_one": "cooking: {{count}} portion",
+    "batch_other": "cooking: {{count}} portions",
+    "mealsCount_one": "{{count}} meal",
+    "mealsCount_other": "{{count}} meals",
+    "until": "until {{date}}",
+    "noDate": "no date",
+    "missing": "Not in the pantry: {{names}}",
+    "skip": "Skip",
+    "confirm": "Take ({{count}})",
+    "error": "Could not take the products out of the pantry."
+  },
   "calendar": {
     "viewWeek": "Week",
     "viewDay": "Day",
