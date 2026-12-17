@@ -17,6 +17,7 @@ export interface Ingredient {
     servingWeightG: number | null;
     pieceWeightG: number | null;
     verified: boolean;
+    userId: string | null;
 }
 
 export interface IngredientPayload {

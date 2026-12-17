@@ -7,9 +7,11 @@ import type { Ingredient } from '../types/ingredient';
 import IngredientFormModal from './IngredientFormModal';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
-// Admin-only list views: every visible ingredient, the ones still waiting for verification, or the hidden ones
-type AdminView = 'all' | 'unverified' | 'hidden';
-const ADMIN_VIEWS: AdminView[] = ['all', 'unverified', 'hidden'];
+// List views: users see every visible ingredient or only the ones they added,
+// admins see every visible ingredient, the ones still waiting for verification, or the hidden ones
+type ListView = 'all' | 'mine' | 'unverified' | 'hidden';
+const USER_VIEWS: ListView[] = ['all', 'mine'];
+const ADMIN_VIEWS: ListView[] = ['all', 'unverified', 'hidden'];
 
 function sortVerifiedFirst(list: Ingredient[], isEn: boolean): Ingredient[] {
     return [...list].sort((a, b) => {
@@ -33,6 +35,7 @@ export default function Ingredients() {
     const authContext = useContext(AuthContext);
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
+    const currentUserId = authContext?.user?.id ?? null;
 
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
     const [search, setSearch] = useState('');
@@ -44,7 +47,7 @@ export default function Ingredients() {
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [editingIngredient, setEditingIngredient] = useState<Ingredient | null>(null);
     const [hidingId, setHidingId] = useState<string | null>(null);
-    const [view, setView] = useState<AdminView>('all');
+    const [view, setView] = useState<ListView>('all');
     const [hiddenIngredients, setHiddenIngredients] = useState<Ingredient[]>([]);
 
     const fetchIngredients = async (query: string) => {
@@ -97,6 +100,14 @@ export default function Ingredients() {
         [sortedIngredients]
     );
 
+    const myIngredients = useMemo(
+        () =>
+            currentUserId
+                ? sortedIngredients.filter((item) => item.userId === currentUserId)
+                : [],
+        [sortedIngredients, currentUserId]
+    );
+
     // The hidden list is loaded once, so the search box filters it on the client
     const matchingHiddenIngredients = useMemo(
         () =>
@@ -107,16 +118,20 @@ export default function Ingredients() {
         [hiddenIngredients, search, isEn]
     );
 
-    const activeView: AdminView = isAdmin ? view : 'all';
+    const views = isAdmin ? ADMIN_VIEWS : USER_VIEWS;
+    const activeView: ListView = views.includes(view) ? view : 'all';
     const displayedIngredients =
         activeView === 'hidden'
             ? matchingHiddenIngredients
             : activeView === 'unverified'
                 ? unverifiedIngredients
-                : sortedIngredients;
+                : activeView === 'mine'
+                    ? myIngredients
+                    : sortedIngredients;
 
-    const viewCounts: Record<AdminView, number> = {
+    const viewCounts: Record<ListView, number> = {
         all: sortedIngredients.length,
+        mine: myIngredients.length,
         unverified: unverifiedIngredients.length,
         hidden: matchingHiddenIngredients.length,
     };
@@ -126,7 +141,9 @@ export default function Ingredients() {
             ? t('ingredients.emptyHidden')
             : activeView === 'unverified'
                 ? t('ingredients.emptyUnverified')
-                : t('ingredients.empty');
+                : activeView === 'mine'
+                    ? t('ingredients.emptyMine')
+                    : t('ingredients.empty');
 
     const handleSaved = (saved: Ingredient) => {
         const wasEdit = Boolean(editingIngredient);
@@ -283,27 +300,25 @@ export default function Ingredients() {
                 className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
             />
 
-            {isAdmin && (
-                <div className="flex flex-wrap gap-2 -mt-2">
-                    {ADMIN_VIEWS.map((v) => (
-                        <button
-                            key={v}
-                            type="button"
-                            onClick={() => {
-                                setView(v);
-                                setHidingId(null);
-                            }}
-                            className={`px-3 py-1.5 rounded text-xs font-semibold transition cursor-pointer ${
-                                activeView === v
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                            }`}
-                        >
-                            {t(`ingredients.view.${v}`)} ({viewCounts[v]})
-                        </button>
-                    ))}
-                </div>
-            )}
+            <div className="flex flex-wrap gap-2 -mt-2">
+                {views.map((v) => (
+                    <button
+                        key={v}
+                        type="button"
+                        onClick={() => {
+                            setView(v);
+                            setHidingId(null);
+                        }}
+                        className={`px-3 py-1.5 rounded text-xs font-semibold transition cursor-pointer ${
+                            activeView === v
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                    >
+                        {t(`ingredients.view.${v}`)} ({viewCounts[v]})
+                    </button>
+                ))}
+            </div>
 
             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
                 {loading && activeView !== 'hidden' ? (

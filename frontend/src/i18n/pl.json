@@ -53,7 +53,8 @@
     "registerLink": "Zarejestruj się",
     "errorInvalid": "Nieprawidłowy e-mail lub hasło.",
     "errorNetwork": "Nie można połączyć się z serwerem. Spróbuj ponownie później.",
-    "errorServer": "Wystąpił błąd serwera. Spróbuj ponownie później."
+    "errorServer": "Wystąpił błąd serwera. Spróbuj ponownie później.",
+    "errorRequired": "Podaj adres e-mail i hasło."
   },
   "common": {
     "cancel": "Anuluj",
@@ -329,9 +330,13 @@
     "confirmPassword": "Powtórz hasło",
     "errorPasswordMismatch": "Hasła nie są takie same.",
     "errorRequired": "Wypełnij wszystkie pola.",
-    "errorEmailInvalid": "Podaj poprawny adres e-mail.",
     "errorDateOfBirth": "Podaj poprawną datę urodzenia.",
-    "errorPasswordWeak": "Hasło musi przynajmniej 8 znaków oraz zawierać wielką literę, małą literę, cyfrę i znak specjalny (@$!%*?&._-#)."
+    "errorPasswordWeak": "Hasło musi mieć co najmniej 8 znaków oraz zawierać wielką literę, małą literę, cyfrę i znak specjalny (@$!%*?&._-#)."
+  },
+  "emailValidation": {
+    "missingAt": "Adres e-mail musi zawierać znak @.",
+    "missingDomain": "Po znaku @ brakuje kropki i końcówki domeny, np. @gmail.com.",
+    "invalid": "Podaj poprawny adres e-mail."
   },
   "tags": {
     "title": "Tagi",
@@ -438,7 +443,19 @@
     "pieceWeight": "Sztuka ma",
     "errorPositiveWeight": "Wagi miar muszą być większe od zera.",
     "unitPackage": "opak.",
-    "unitPiece": "szt."
+    "unitPiece": "szt.",
+    "view": {
+      "all": "Wszystkie",
+      "mine": "Moje",
+      "unverified": "Niezweryfikowane",
+      "hidden": "Usunięte"
+    },
+    "emptyMine": "Brak składników dodanych przez Ciebie.",
+    "emptyUnverified": "Wszystkie składniki są zweryfikowane.",
+    "emptyHidden": "Brak usuniętych składników.",
+    "restore": "Przywróć",
+    "restored": "Składnik został przywrócony.",
+    "restoreError": "Nie udało się przywrócić składnika."
   },
   "meals": {
     "title": "Baza posiłków",
@@ -494,7 +511,8 @@
       "all": "Wszystkie",
       "favorites": "Ulubione",
       "mine": "Moje",
-      "public": "Publiczne"
+      "public": "Publiczne",
+      "fromUsers": "Od użytkowników"
     },
     "addFavorite": "Dodaj do ulubionych",
     "removeFavorite": "Usuń z ulubionych",

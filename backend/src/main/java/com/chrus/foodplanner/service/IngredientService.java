@@ -215,6 +215,7 @@ public class IngredientService {
                 .servingWeightG(ingredient.getServingWeightG())
                 .pieceWeightG(ingredient.getPieceWeightG())
                 .verified(ingredient.isVerified())
+                .userId(ingredient.getUser() != null ? ingredient.getUser().getId() : null)
                 .build();
     }
 }

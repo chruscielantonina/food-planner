@@ -37,7 +37,7 @@ class IngredientServiceTest {
     private IngredientService ingredientService;
 
     /**
-     * Verifies that an ingredient created by a regular user is saved as unverified and visible.
+     * Verifies that an ingredient created by a regular user is saved as unverified and returned with its author's ID.
      */
     @Test
     void shouldCreateUnverifiedIngredient_whenCreatedByRegularUser() {
@@ -55,6 +55,7 @@ class IngredientServiceTest {
 
         assertThat(response.getName()).isEqualTo("Oats");
         assertThat(response.isVerified()).isFalse();
+        assertThat(response.getUserId()).isEqualTo(user.getId());
         verify(ingredientRepository).save(any(Ingredient.class));
     }
 

@@ -3,11 +3,11 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
+import { emailProblemKey, getEmailProblem } from '../utils/email';
 
 const INPUT_CLASS =
     'border border-gray-300 p-2 rounded focus:outline-none focus:border-emerald-500';
 
-const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&._\-#]).+$/;
 
 function todayKey(): string {
@@ -46,8 +46,9 @@ export default function Register() {
             return;
         }
 
-        if (!EMAIL_REGEX.test(email.trim())) {
-            setError(t('register.errorEmailInvalid'));
+        const emailProblem = getEmailProblem(email);
+        if (emailProblem) {
+            setError(t(emailProblemKey(emailProblem)));
             return;
         }
 
@@ -72,7 +73,7 @@ export default function Register() {
             await axiosClient.post('/auth/register', {
                 firstName,
                 lastName,
-                email,
+                email: email.trim(),
                 dateOfBirth,
                 password,
             });
