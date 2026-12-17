@@ -1,5 +1,7 @@
 package com.chrus.foodplanner.service;
 
+import com.chrus.foodplanner.dto.ScheduledMealIngredientRequest;
+import com.chrus.foodplanner.dto.ScheduledMealIngredientsResponse;
 import com.chrus.foodplanner.dto.ScheduledMealRequest;
 import com.chrus.foodplanner.dto.ScheduledMealResponse;
 import com.chrus.foodplanner.dto.ScheduledMealUpdateRequest;
@@ -492,6 +494,180 @@ class ScheduledMealServiceTest {
 
         verify(pantryConsumptionService).restore(entry);
         verify(scheduledMealRepository).delete(entry);
+    }
+
+    /**
+     * Verifies that ingredients changed for one entry are stored with that entry only
+     * and that its calories and macros are calculated from them instead of the recipe.
+     */
+    @Test
+    void shouldStoreChangedIngredientsAndRecalculateMacros() {
+        User user = createUser();
+        Meal meal = createMealWithRice(2, 200.0);
+        Ingredient chicken = createIngredient("Chicken", 200.0, 30.0, 8.0, 0.0);
+        ScheduledMeal entry = createEntry(user, meal, 1.5);
+
+        ScheduledMealUpdateRequest request = new ScheduledMealUpdateRequest();
+        request.setIngredients(List.of(
+                ingredientRequest(meal.getIngredients().get(0).getIngredient().getId(), 50.0),
+                ingredientRequest(chicken.getId(), 100.0)));
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+        when(ingredientRepository.findById(chicken.getId())).thenReturn(Optional.of(chicken));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealResponse response = scheduledMealService.updateScheduledMeal(entry.getId(), request, user);
+
+        assertThat(entry.getCustomIngredients()).hasSize(2);
+        assertThat(entry.getCustomIngredients().get(1).getIngredient()).isEqualTo(chicken);
+        assertThat(entry.getCustomIngredients().get(1).getPosition()).isEqualTo(1);
+        assertThat(meal.getIngredients().get(0).getWeightG()).isEqualTo(200.0);
+        assertThat(response.isIngredientsChanged()).isTrue();
+        // Rice 75 g (225 kcal) + chicken 150 g (300 kcal)
+        assertThat(response.getCalories()).isEqualTo(525L);
+        assertThat(response.getProtein()).isEqualTo(52.5);
+    }
+
+    /**
+     * Verifies that sending the recipe's own amounts does not store a changed list.
+     */
+    @Test
+    void shouldGoBackToRecipe_whenChangedIngredientsEqualRecipe() {
+        User user = createUser();
+        Meal meal = createMealWithRice(2, 200.0);
+        Ingredient rice = meal.getIngredients().get(0).getIngredient();
+        ScheduledMeal entry = createEntry(user, meal, 1.0);
+        addCustomIngredient(entry, rice, 40.0);
+
+        ScheduledMealUpdateRequest request = new ScheduledMealUpdateRequest();
+        request.setIngredients(List.of(ingredientRequest(rice.getId(), 100.0)));
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealResponse response = scheduledMealService.updateScheduledMeal(entry.getId(), request, user);
+
+        assertThat(entry.getCustomIngredients()).isEmpty();
+        assertThat(response.isIngredientsChanged()).isFalse();
+        assertThat(response.getCalories()).isEqualTo(300L);
+    }
+
+    /**
+     * Verifies that the reset flag brings the recipe back.
+     */
+    @Test
+    void shouldClearChangedIngredients_whenResetRequested() {
+        User user = createUser();
+        Meal meal = createMealWithRice(1, 100.0);
+        ScheduledMeal entry = createEntry(user, meal, 1.0);
+        addCustomIngredient(entry, meal.getIngredients().get(0).getIngredient(), 10.0);
+
+        ScheduledMealUpdateRequest request = new ScheduledMealUpdateRequest();
+        request.setResetIngredients(true);
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealResponse response = scheduledMealService.updateScheduledMeal(entry.getId(), request, user);
+
+        assertThat(entry.getCustomIngredients()).isEmpty();
+        assertThat(response.getCalories()).isEqualTo(300L);
+    }
+
+    /**
+     * Verifies that replacing the meal of an entry drops the ingredients changed for the old meal.
+     */
+    @Test
+    void shouldDropChangedIngredients_whenMealIsReplaced() {
+        User user = createUser();
+        Meal oldMeal = createMealWithRice(1, 100.0);
+        Meal newMeal = createMealWithRice(1, 50.0);
+        ScheduledMeal entry = createEntry(user, oldMeal, 1.0);
+        addCustomIngredient(entry, oldMeal.getIngredients().get(0).getIngredient(), 10.0);
+
+        ScheduledMealUpdateRequest request = new ScheduledMealUpdateRequest();
+        request.setMealId(newMeal.getId());
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+        when(mealRepository.findById(newMeal.getId())).thenReturn(Optional.of(newMeal));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealResponse response = scheduledMealService.updateScheduledMeal(entry.getId(), request, user);
+
+        assertThat(entry.getCustomIngredients()).isEmpty();
+        assertThat(response.getCalories()).isEqualTo(150L);
+    }
+
+    /**
+     * Verifies that a meal prep portion keeps the batch recipe.
+     */
+    @Test
+    void shouldRejectChangedIngredients_forMealPrepPortion() {
+        User user = createUser();
+        Meal meal = createMealWithRice(1, 100.0);
+        ScheduledMeal entry = createEntry(user, meal, 1.0);
+        MealPrepBatch batch = new MealPrepBatch();
+        batch.setId(UUID.randomUUID());
+        entry.setBatch(batch);
+
+        ScheduledMealUpdateRequest request = new ScheduledMealUpdateRequest();
+        request.setIngredients(List.of(ingredientRequest(meal.getIngredients().get(0).getIngredient().getId(), 20.0)));
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+
+        assertThatThrownBy(() -> scheduledMealService.updateScheduledMeal(entry.getId(), request, user))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(entry.getCustomIngredients()).isEmpty();
+    }
+
+    /**
+     * Verifies that the ingredient view returns both the entry's list and the recipe.
+     */
+    @Test
+    void shouldReturnEntryIngredientsTogetherWithRecipe() {
+        User user = createUser();
+        Meal meal = createMealWithRice(2, 200.0);
+        Ingredient rice = meal.getIngredients().get(0).getIngredient();
+        ScheduledMeal entry = createEntry(user, meal, 1.0);
+        addCustomIngredient(entry, rice, 60.0);
+
+        when(scheduledMealRepository.findByIdAndUserId(entry.getId(), user.getId())).thenReturn(Optional.of(entry));
+
+        ScheduledMealIngredientsResponse response = scheduledMealService.getIngredients(entry.getId(), user);
+
+        assertThat(response.isIngredientsChanged()).isTrue();
+        assertThat(response.isEditable()).isTrue();
+        assertThat(response.getIngredients()).singleElement()
+                .satisfies(i -> assertThat(i.getGramsPerServing()).isEqualTo(60.0));
+        assertThat(response.getRecipe()).singleElement()
+                .satisfies(i -> assertThat(i.getGramsPerServing()).isEqualTo(100.0));
+    }
+
+    private ScheduledMeal createEntry(User user, Meal meal, double servings) {
+        ScheduledMeal entry = new ScheduledMeal();
+        entry.setId(UUID.randomUUID());
+        entry.setUser(user);
+        entry.setMeal(meal);
+        entry.setServings(servings);
+        entry.setScheduledDate(LocalDate.of(2026, 12, 2));
+        entry.setMealType(MealTypeEnum.LUNCH);
+        return entry;
+    }
+
+    private void addCustomIngredient(ScheduledMeal entry, Ingredient ingredient, double gramsPerServing) {
+        ScheduledMealIngredient smi = new ScheduledMealIngredient();
+        smi.setScheduledMeal(entry);
+        smi.setIngredient(ingredient);
+        smi.setGramsPerServing(gramsPerServing);
+        smi.setPosition(entry.getCustomIngredients().size());
+        entry.getCustomIngredients().add(smi);
+    }
+
+    private ScheduledMealIngredientRequest ingredientRequest(UUID ingredientId, double gramsPerServing) {
+        ScheduledMealIngredientRequest request = new ScheduledMealIngredientRequest();
+        request.setIngredientId(ingredientId);
+        request.setGramsPerServing(gramsPerServing);
+        return request;
     }
 
     private User createUser() {

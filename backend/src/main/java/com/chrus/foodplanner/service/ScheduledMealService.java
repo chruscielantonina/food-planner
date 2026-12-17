@@ -1,5 +1,8 @@
 package com.chrus.foodplanner.service;
 
+import com.chrus.foodplanner.dto.ScheduledMealIngredientRequest;
+import com.chrus.foodplanner.dto.ScheduledMealIngredientResponse;
+import com.chrus.foodplanner.dto.ScheduledMealIngredientsResponse;
 import com.chrus.foodplanner.dto.ScheduledMealRequest;
 import com.chrus.foodplanner.dto.ScheduledMealResponse;
 import com.chrus.foodplanner.dto.ScheduledMealUpdateRequest;
@@ -9,18 +12,27 @@ import com.chrus.foodplanner.repository.IngredientRepository;
 import com.chrus.foodplanner.repository.MealPrepBatchRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.ScheduledMealRepository;
+import com.chrus.foodplanner.util.EntryIngredients;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class ScheduledMealService {
+
+    /** Amounts closer than this (in grams) are treated as equal when comparing with the recipe */
+    private static final double GRAMS_TOLERANCE = 0.05;
 
     private final ScheduledMealRepository scheduledMealRepository;
     private final MealRepository mealRepository;
@@ -44,6 +56,27 @@ public class ScheduledMealService {
                 .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the ingredients an entry uses together with its meal's recipe.
+     */
+    @Transactional(readOnly = true)
+    public ScheduledMealIngredientsResponse getIngredients(UUID id, User currentUser) {
+        ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Scheduled meal not found: " + id));
+        if (entry.getMeal() == null) {
+            throw new IllegalArgumentException("Only a meal entry has ingredients.");
+        }
+
+        return ScheduledMealIngredientsResponse.builder()
+                .scheduledMealId(entry.getId())
+                .servings(entry.getServings())
+                .ingredientsChanged(entry.hasCustomIngredients())
+                .editable(entry.getBatch() == null)
+                .ingredients(mapIngredients(EntryIngredients.forEntry(entry)))
+                .recipe(mapIngredients(EntryIngredients.forRecipe(entry.getMeal())))
+                .build();
     }
 
     @Transactional
@@ -96,6 +129,8 @@ public class ScheduledMealService {
                 entry.setOthersServings(0);
             }
 
+            // Changes made to the previous meal's ingredients do not apply to the new one
+            entry.getCustomIngredients().clear();
             if (request.getMealId() != null) {
                 entry.setMeal(findAccessibleMeal(request.getMealId(), currentUser));
                 entry.setIngredient(null);
@@ -117,6 +152,12 @@ public class ScheduledMealService {
                 mealPrepBatchRepository.save(batch);
             }
             entry.setServings(request.getServings());
+        }
+
+        if (Boolean.TRUE.equals(request.getResetIngredients())) {
+            entry.getCustomIngredients().clear();
+        } else if (request.getIngredients() != null) {
+            applyCustomIngredients(entry, request.getIngredients());
         }
 
         if (request.getIsEaten() != null) {
@@ -177,18 +218,13 @@ public class ScheduledMealService {
             nameEn = meal.getNameEn();
             unit = "portion";
 
-            int defaultServings = Math.max(1, meal.getDefaultServings());
-            double factor = entry.getServings() / defaultServings;
-
-            if (meal.getIngredients() != null) {
-                for (MealIngredient mi : meal.getIngredients()) {
-                    Ingredient ing = mi.getIngredient();
-                    double ingFactor = (mi.getWeightG() / 100.0) * factor;
-                    calories += safe(ing.getCalories100g()) * ingFactor;
-                    protein += safe(ing.getProtein100g()) * ingFactor;
-                    fats += safe(ing.getFats100g()) * ingFactor;
-                    carbs += safe(ing.getCarbs100g()) * ingFactor;
-                }
+            for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
+                Ingredient ing = item.ingredient();
+                double ingFactor = (item.gramsPerServing() / 100.0) * entry.getServings();
+                calories += safe(ing.getCalories100g()) * ingFactor;
+                protein += safe(ing.getProtein100g()) * ingFactor;
+                fats += safe(ing.getFats100g()) * ingFactor;
+                carbs += safe(ing.getCarbs100g()) * ingFactor;
             }
         } else {
             Ingredient ing = entry.getIngredient();
@@ -219,11 +255,102 @@ public class ScheduledMealService {
                 .isEaten(entry.isEaten())
                 .isPrepDay(entry.isPrepDay())
                 .addedInDiary(entry.isAddedInDiary())
+                .ingredientsChanged(entry.hasCustomIngredients())
                 .calories(Math.round(calories))
                 .protein(round1(protein))
                 .fats(round1(fats))
                 .carbs(round1(carbs))
                 .build();
+    }
+
+    /**
+     * Replaces the ingredients of one entry. A list equal to the recipe is not stored,
+     * so the entry simply goes back to using the recipe.
+     */
+    private void applyCustomIngredients(ScheduledMeal entry, List<ScheduledMealIngredientRequest> requested) {
+        if (entry.getMeal() == null) {
+            throw new IllegalArgumentException("Only a meal entry has ingredients.");
+        }
+        if (entry.getBatch() != null) {
+            throw new IllegalArgumentException("Ingredients of a meal prep portion cannot be changed.");
+        }
+        if (requested.isEmpty()) {
+            throw new IllegalArgumentException("A meal needs at least one ingredient.");
+        }
+
+        // Ingredients already used by the entry stay allowed even if they were hidden since
+        Map<UUID, Ingredient> knownIngredients = new HashMap<>();
+        for (EntryIngredients.Item item : EntryIngredients.forRecipe(entry.getMeal())) {
+            knownIngredients.put(item.ingredient().getId(), item.ingredient());
+        }
+        for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
+            knownIngredients.put(item.ingredient().getId(), item.ingredient());
+        }
+
+        Set<UUID> seen = new HashSet<>();
+        List<EntryIngredients.Item> items = new ArrayList<>();
+        for (ScheduledMealIngredientRequest req : requested) {
+            if (!seen.add(req.getIngredientId())) {
+                throw new IllegalArgumentException("Each ingredient can be listed only once.");
+            }
+            Ingredient ingredient = knownIngredients.get(req.getIngredientId());
+            if (ingredient == null) {
+                ingredient = findVisibleIngredient(req.getIngredientId());
+            }
+            items.add(new EntryIngredients.Item(ingredient, req.getGramsPerServing()));
+        }
+
+        entry.getCustomIngredients().clear();
+        if (sameAsRecipe(items, EntryIngredients.forRecipe(entry.getMeal()))) {
+            return;
+        }
+        int position = 0;
+        for (EntryIngredients.Item item : items) {
+            ScheduledMealIngredient smi = new ScheduledMealIngredient();
+            smi.setScheduledMeal(entry);
+            smi.setIngredient(item.ingredient());
+            smi.setGramsPerServing(item.gramsPerServing());
+            smi.setPosition(position++);
+            entry.getCustomIngredients().add(smi);
+        }
+    }
+
+    /**
+     * True when both lists have the same ingredients in the same amounts (order does not matter).
+     */
+    private boolean sameAsRecipe(List<EntryIngredients.Item> items, List<EntryIngredients.Item> recipe) {
+        Map<UUID, Double> recipeGrams = new HashMap<>();
+        for (EntryIngredients.Item item : recipe) {
+            recipeGrams.merge(item.ingredient().getId(), item.gramsPerServing(), Double::sum);
+        }
+        if (recipeGrams.size() != items.size()) {
+            return false;
+        }
+        for (EntryIngredients.Item item : items) {
+            Double grams = recipeGrams.get(item.ingredient().getId());
+            if (grams == null || Math.abs(grams - item.gramsPerServing()) > GRAMS_TOLERANCE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<ScheduledMealIngredientResponse> mapIngredients(List<EntryIngredients.Item> items) {
+        return items.stream()
+                .map(item -> {
+                    Ingredient ing = item.ingredient();
+                    return ScheduledMealIngredientResponse.builder()
+                            .ingredientId(ing.getId())
+                            .name(ing.getName())
+                            .nameEn(ing.getNameEn())
+                            .gramsPerServing(item.gramsPerServing())
+                            .calories100g(safe(ing.getCalories100g()))
+                            .protein100g(safe(ing.getProtein100g()))
+                            .fats100g(safe(ing.getFats100g()))
+                            .carbs100g(safe(ing.getCarbs100g()))
+                            .build();
+                })
+                .collect(Collectors.toList());
     }
 
     /**

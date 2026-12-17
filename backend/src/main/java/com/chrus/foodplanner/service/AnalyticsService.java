@@ -4,6 +4,7 @@ import com.chrus.foodplanner.dto.*;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.DieteticProfileRepository;
 import com.chrus.foodplanner.repository.ScheduledMealRepository;
+import com.chrus.foodplanner.util.EntryIngredients;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -460,23 +461,15 @@ public class AnalyticsService {
         double vitA = 0.0, vitC = 0.0, vitD = 0.0, vitE = 0.0, vitB12 = 0.0;
 
         if (entry.getMeal() != null) {
-            Meal meal = entry.getMeal();
-            int defaultServings = Math.max(1, meal.getDefaultServings());
-            double scale = entry.getServings() / defaultServings;
-
-            if (meal.getIngredients() != null) {
-                for (MealIngredient mi : meal.getIngredients()) {
-                    Ingredient ing = mi.getIngredient();
-                    if (ing == null) {
-                        continue;
-                    }
-                    double factor100g = (mi.getWeightG() / 100.0) * scale;
-                    vitA += safe(ing.getVitaminA100g()) * factor100g;
-                    vitC += safe(ing.getVitaminC100g()) * factor100g;
-                    vitD += safe(ing.getVitaminD100g()) * factor100g;
-                    vitE += safe(ing.getVitaminE100g()) * factor100g;
-                    vitB12 += safe(ing.getVitaminB12100g()) * factor100g;
-                }
+            // Uses the entry's own ingredients when they were changed for this day
+            for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
+                Ingredient ing = item.ingredient();
+                double factor100g = (item.gramsPerServing() / 100.0) * entry.getServings();
+                vitA += safe(ing.getVitaminA100g()) * factor100g;
+                vitC += safe(ing.getVitaminC100g()) * factor100g;
+                vitD += safe(ing.getVitaminD100g()) * factor100g;
+                vitE += safe(ing.getVitaminE100g()) * factor100g;
+                vitB12 += safe(ing.getVitaminB12100g()) * factor100g;
             }
         } else if (entry.getIngredient() != null) {
             Ingredient ing = entry.getIngredient();
@@ -524,22 +517,13 @@ public class AnalyticsService {
         double carbs = 0.0;
 
         if (entry.getMeal() != null) {
-            Meal meal = entry.getMeal();
-            int defaultServings = Math.max(1, meal.getDefaultServings());
-            double scale = entry.getServings() / defaultServings;
-
-            if (meal.getIngredients() != null) {
-                for (MealIngredient mi : meal.getIngredients()) {
-                    Ingredient ing = mi.getIngredient();
-                    if (ing == null) {
-                        continue;
-                    }
-                    double factor100g = (mi.getWeightG() / 100.0) * scale;
-                    calories += safe(ing.getCalories100g()) * factor100g;
-                    protein += safe(ing.getProtein100g()) * factor100g;
-                    fats += safe(ing.getFats100g()) * factor100g;
-                    carbs += safe(ing.getCarbs100g()) * factor100g;
-                }
+            for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
+                Ingredient ing = item.ingredient();
+                double factor100g = (item.gramsPerServing() / 100.0) * entry.getServings();
+                calories += safe(ing.getCalories100g()) * factor100g;
+                protein += safe(ing.getProtein100g()) * factor100g;
+                fats += safe(ing.getFats100g()) * factor100g;
+                carbs += safe(ing.getCarbs100g()) * factor100g;
             }
         } else if (entry.getIngredient() != null) {
             Ingredient ing = entry.getIngredient();

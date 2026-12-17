@@ -7,6 +7,7 @@ import com.chrus.foodplanner.model.enums.DieteticGoalEnum;
 import com.chrus.foodplanner.model.enums.MealSourceEnum;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
+import com.chrus.foodplanner.util.EntryIngredients;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -699,7 +700,20 @@ public class RecommendationService {
 
     private MacroSummary calculateScheduledEntryMacros(ScheduledMeal entry) {
         if (entry.getMeal() != null) {
-            return calculateScaledMacros(entry.getMeal(), entry.getServings());
+            // Uses the entry's own ingredients when they were changed for this day
+            double calories = 0.0;
+            double protein = 0.0;
+            double fats = 0.0;
+            double carbs = 0.0;
+            for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
+                Ingredient ing = item.ingredient();
+                double factor100g = (item.gramsPerServing() * entry.getServings()) / 100.0;
+                calories += safeDouble(ing.getCalories100g()) * factor100g;
+                protein += safeDouble(ing.getProtein100g()) * factor100g;
+                fats += safeDouble(ing.getFats100g()) * factor100g;
+                carbs += safeDouble(ing.getCarbs100g()) * factor100g;
+            }
+            return new MacroSummary(calories, protein, fats, carbs);
         }
         if (entry.getIngredient() != null) {
             Ingredient ing = entry.getIngredient();

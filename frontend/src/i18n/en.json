@@ -125,6 +125,17 @@
     "apply": "Apply",
     "addToMeal": "Add to meal"
   },
+  "entryIngredients": {
+    "title": "Ingredients",
+    "restore": "Restore recipe",
+    "add": "Add ingredient",
+    "inRecipe": "{{grams}} g in the recipe",
+    "searchPlaceholder": "Search ingredient or barcode",
+    "noResults": "No matching ingredients",
+    "remove": "Remove ingredient",
+    "changed": "changed ingredients",
+    "loadError": "Could not load the ingredients."
+  },
   "units": {
     "portion": "serving",
     "g": "g"

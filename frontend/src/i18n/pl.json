@@ -125,6 +125,17 @@
     "apply": "Zastosuj",
     "addToMeal": "Dodaj do posiłku"
   },
+  "entryIngredients": {
+    "title": "Składniki",
+    "restore": "Przywróć przepis",
+    "add": "Dodaj składnik",
+    "inRecipe": "w przepisie {{grams}} g",
+    "searchPlaceholder": "Szukaj składnika lub kodu kreskowego",
+    "noResults": "Brak pasujących składników",
+    "remove": "Usuń składnik",
+    "changed": "zmienione składniki",
+    "loadError": "Nie udało się wczytać składników."
+  },
   "units": {
     "portion": "porcja",
     "g": "g"

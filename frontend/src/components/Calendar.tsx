@@ -1052,6 +1052,15 @@ export default function Calendar() {
                                                                     {item.mealId
                                                                         ? t('units.portion')
                                                                         : item.unit || 'g'}
+                                                                    {item.ingredientsChanged && (
+                                                                        <span>
+                                                                            {' '}
+                                                                            ·{' '}
+                                                                            <span className="text-emerald-700">
+                                                                                {t('entryIngredients.changed')}
+                                                                            </span>
+                                                                        </span>
+                                                                    )}
                                                                     {(item.othersServings ?? 0) > 0 && (
                                                                         <span>
                                                                             {' '}

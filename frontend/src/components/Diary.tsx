@@ -9,12 +9,14 @@ import ProfileOnboardingModal from './ProfileOnboardingModal';
 import NutritionProgressBar from './NutritionProgressBar';
 import AmountPickerModal, { type NutritionValues } from './AmountPickerModal';
 import PantryConsumeModal from './PantryConsumeModal';
+import MealEntryModal, { type MealEntrySelection } from './MealEntryModal';
 import {
     hasPantryConsumption,
     type PantryConsumeSkipped,
     type PantryConsumptionPreview,
 } from '../types/pantry';
 import { localizedName } from '../utils/localizedName';
+import { entryIngredientsPayload } from '../utils/entryIngredients';
 import {
     bestUnitFor,
     ingredientUnitOptions,
@@ -35,6 +37,7 @@ import type {
 import {
     isScheduledMealEaten,
     type DailyBalanceResponse,
+    type ScheduledMealIngredients,
     type ScheduledMealResponse,
 } from '../types/calendar';
 
@@ -56,6 +59,8 @@ interface DiaryRow {
     carbs: number;
     /** True when added directly in the diary, false when moved here from the calendar */
     addedInDiary: boolean;
+    /** True when the meal's ingredients were changed for this entry only */
+    ingredientsChanged: boolean;
     /** Unrounded nutrition of one gram (ingredients) or one portion (meals) */
     perBase: NutritionValues;
 }
@@ -64,6 +69,12 @@ interface DiaryRow {
 interface EditingAmount {
     row: DiaryRow;
     options: AmountUnitOption[];
+}
+
+/** State of the meal editor opened for an existing diary entry with its ingredients */
+interface EditingMeal {
+    row: DiaryRow;
+    data: ScheduledMealIngredients;
 }
 
 function round1(val: number): number {
@@ -85,6 +96,7 @@ function toDiaryRow(item: ScheduledMealResponse, isEn: boolean): DiaryRow {
         fat: round1(item.fats),
         carbs: round1(item.carbs),
         addedInDiary: Boolean(item.addedInDiary),
+        ingredientsChanged: Boolean(item.ingredientsChanged),
         perBase: {
             calories: item.calories / base,
             protein: item.protein / base,
@@ -251,6 +263,7 @@ export default function Diary() {
     const [collapsedSections, setCollapsedSections] = useState<Partial<Record<MealType, boolean>>>({});
     const [modalMealType, setModalMealType] = useState<MealType | null>(null);
     const [editingAmount, setEditingAmount] = useState<EditingAmount | null>(null);
+    const [editingMeal, setEditingMeal] = useState<EditingMeal | null>(null);
 
     const dateKey = toDateKey(selectedDate);
     const isToday = dateKey === toDateKey(new Date());
@@ -454,8 +467,32 @@ export default function Diary() {
     };
 
     const startEdit = async (entry: DiaryRow) => {
+        if (entry.mealId) {
+            // A meal opens with its ingredients, which can be changed for this entry only
+            try {
+                const res = await axiosClient.get<ScheduledMealIngredients>(`/schedule/${entry.id}/ingredients`);
+                if (res.data.editable && res.data.ingredients.length > 0) {
+                    setEditingMeal({ row: entry, data: res.data });
+                    return;
+                }
+            } catch {
+                // Without the ingredients only the amount can be changed
+            }
+        }
         const options = await loadUnitOptions(entry);
         setEditingAmount({ row: entry, options });
+    };
+
+    const saveMealEdit = async (selection: MealEntrySelection) => {
+        if (!editingMeal) return;
+        const { row, data } = editingMeal;
+        setEditingMeal(null);
+        await runAction(() =>
+            axiosClient.patch(`/schedule/${row.id}`, {
+                servings: selection.servings,
+                ...entryIngredientsPayload(selection.ingredients, data.ingredients, data.recipe),
+            })
+        );
     };
 
     const saveEdit = async (selection: AmountSelection) => {
@@ -658,7 +695,16 @@ export default function Diary() {
                                                     {entry.name}
                                                 </div>
                                                 <div className="text-xs text-gray-500 mt-0.5">
-                                                    {entry.quantity} {unitLabel(entry.unit)} · {t('macros.proteinShort')} {entry.protein}g ·{' '}
+                                                    {entry.quantity} {unitLabel(entry.unit)} ·{' '}
+                                                    {entry.ingredientsChanged && (
+                                                        <>
+                                                            <span className="text-emerald-700">
+                                                                {t('entryIngredients.changed')}
+                                                            </span>{' '}
+                                                            ·{' '}
+                                                        </>
+                                                    )}
+                                                    {t('macros.proteinShort')} {entry.protein}g ·{' '}
                                                     {t('macros.fatShort')} {entry.fat}g · {t('macros.carbsShort')} {entry.carbs}g
                                                 </div>
                                             </div>
@@ -801,6 +847,19 @@ export default function Diary() {
                     onCancel={() => setPendingAdd(null)}
                     onSkip={handleConsumeSkip}
                     onConfirm={handleConsumeConfirm}
+                />
+            )}
+
+            {editingMeal && (
+                <MealEntryModal
+                    key={editingMeal.row.id}
+                    title={editingMeal.row.name}
+                    subtitle={t(`mealTypes.${editingMeal.row.mealType}`)}
+                    data={editingMeal.data}
+                    initialServings={editingMeal.row.quantity}
+                    confirmLabel={t('common.save')}
+                    onConfirm={saveMealEdit}
+                    onClose={() => setEditingMeal(null)}
                 />
             )}
 

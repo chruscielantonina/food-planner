@@ -1,5 +1,6 @@
 package com.chrus.foodplanner.controller;
 
+import com.chrus.foodplanner.dto.ScheduledMealIngredientsResponse;
 import com.chrus.foodplanner.dto.ScheduledMealRequest;
 import com.chrus.foodplanner.dto.ScheduledMealResponse;
 import com.chrus.foodplanner.dto.ScheduledMealUpdateRequest;
@@ -37,6 +38,13 @@ public class ScheduledMealController {
 
         LocalDate targetDate = date != null ? date : LocalDate.now();
         return ResponseEntity.ok(scheduledMealService.getScheduleForDate(targetDate, currentUser));
+    }
+
+    @GetMapping("/{id}/ingredients")
+    public ResponseEntity<ScheduledMealIngredientsResponse> getIngredients(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(scheduledMealService.getIngredients(id, currentUser));
     }
 
     @PostMapping

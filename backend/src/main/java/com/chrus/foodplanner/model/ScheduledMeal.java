@@ -12,6 +12,8 @@ import org.hibernate.annotations.OnDeleteAction;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -75,9 +77,23 @@ public class ScheduledMeal {
     @Column(name = "added_in_diary", nullable = false)
     private boolean addedInDiary = false;
 
+    /**
+     * Ingredients changed for this entry only. Empty means the entry uses its meal's recipe.
+     */
+    @OneToMany(mappedBy = "scheduledMeal", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC")
+    private List<ScheduledMealIngredient> customIngredients = new ArrayList<>();
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    /**
+     * True when the user changed the ingredients of this entry, so its recipe is not used.
+     */
+    public boolean hasCustomIngredients() {
+        return meal != null && batch == null && customIngredients != null && !customIngredients.isEmpty();
+    }
 
     @PrePersist
     @PreUpdate

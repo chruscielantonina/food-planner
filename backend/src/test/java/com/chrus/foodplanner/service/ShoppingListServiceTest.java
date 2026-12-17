@@ -195,6 +195,75 @@ class ShoppingListServiceTest {
      * Verifies that adding an unbought custom item that already exists on the list
      * merges the quantities instead of creating a duplicate entry.
      */
+    /**
+     * Verifies that a planned meal whose ingredients were changed for that day
+     * is bought by the changed amounts instead of the recipe.
+     */
+    @Test
+    void shouldUseChangedIngredients_whenEntryIngredientsWereEdited() {
+        User user = createUser();
+        LocalDate day = LocalDate.of(2026, 12, 2);
+
+        Ingredient rice = createIngredient("Rice");
+        Ingredient cheese = createIngredient("Cheese");
+        Ingredient tomato = createIngredient("Tomato");
+
+        Meal meal = new Meal();
+        meal.setId(UUID.randomUUID());
+        meal.setName("Rice with cheese");
+        meal.setDefaultServings(1);
+        MealIngredient miRice = new MealIngredient();
+        miRice.setMeal(meal);
+        miRice.setIngredient(rice);
+        miRice.setWeightG(100.0);
+        MealIngredient miCheese = new MealIngredient();
+        miCheese.setMeal(meal);
+        miCheese.setIngredient(cheese);
+        miCheese.setWeightG(40.0);
+        meal.setIngredients(List.of(miRice, miCheese));
+
+        ScheduledMeal planned = new ScheduledMeal();
+        planned.setUser(user);
+        planned.setMeal(meal);
+        planned.setServings(2.0);
+        // This day: less rice, no cheese, a tomato added
+        planned.getCustomIngredients().add(customIngredient(planned, rice, 80.0, 0));
+        planned.getCustomIngredients().add(customIngredient(planned, tomato, 50.0, 1));
+
+        ShoppingListGenerateRequest request = new ShoppingListGenerateRequest();
+        request.setDateFrom(day);
+        request.setDateTo(day);
+        request.setSubtractPantry(false);
+
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                user.getId(), day, day)).thenReturn(List.of(planned));
+        when(shoppingListRepository.saveAndFlush(any(ShoppingList.class))).thenAnswer(invocation -> {
+            ShoppingList list = invocation.getArgument(0);
+            list.setId(UUID.randomUUID());
+            return list;
+        });
+        when(shoppingListItemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ShoppingListResponse response = shoppingListService.generateShoppingList(request, user);
+
+        assertThat(response.getItems()).extracting(ShoppingListItemResponse::getName)
+                .containsExactlyInAnyOrder("Rice", "Tomato");
+        assertThat(response.getItems()).filteredOn(i -> i.getName().equals("Rice"))
+                .singleElement().satisfies(i -> assertThat(i.getAmount()).isEqualTo(160.0));
+        assertThat(response.getItems()).filteredOn(i -> i.getName().equals("Tomato"))
+                .singleElement().satisfies(i -> assertThat(i.getAmount()).isEqualTo(100.0));
+    }
+
+    private ScheduledMealIngredient customIngredient(ScheduledMeal entry, Ingredient ingredient,
+                                                     double gramsPerServing, int position) {
+        ScheduledMealIngredient smi = new ScheduledMealIngredient();
+        smi.setScheduledMeal(entry);
+        smi.setIngredient(ingredient);
+        smi.setGramsPerServing(gramsPerServing);
+        smi.setPosition(position);
+        return smi;
+    }
+
     @Test
     void shouldMergeQuantities_whenAddingMatchingUnboughtItem() {
         User user = createUser();

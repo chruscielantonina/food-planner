@@ -4,6 +4,7 @@ import com.chrus.foodplanner.dto.*;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.*;
+import com.chrus.foodplanner.util.EntryIngredients;
 import com.chrus.foodplanner.util.UnitConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -80,7 +81,12 @@ public class ShoppingListService {
                     accumulateMealIngredients(meal, batch.getTotalServings(), ingredientsById, requiredGramsByIngredient);
                 }
             } else if (entry.getMeal() != null) {
-                accumulateMealIngredients(entry.getMeal(), entry.getServings(), ingredientsById, requiredGramsByIngredient);
+                // Uses the entry's own ingredients when they were changed for this day
+                for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
+                    Ingredient ing = item.ingredient();
+                    ingredientsById.putIfAbsent(ing.getId(), ing);
+                    requiredGramsByIngredient.merge(ing.getId(), item.gramsPerServing() * entry.getServings(), Double::sum);
+                }
             } else if (entry.getIngredient() != null) {
                 Ingredient ing = entry.getIngredient();
                 ingredientsById.putIfAbsent(ing.getId(), ing);

@@ -30,6 +30,8 @@ public class ScheduledMealResponse {
     private boolean isPrepDay;
     private boolean addedInDiary;
 
+    private boolean ingredientsChanged;
+
     private double calories;
     private double protein;
     private double fats;

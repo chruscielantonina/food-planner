@@ -8,7 +8,9 @@ import type { Meal } from '../types/meal';
 import type {
     GeneratedMealSlotResponse,
     MealPrepBatchResponse,
+    EntryIngredient,
     MealSource,
+    ScheduledMealIngredients,
     ScheduledMealResponse,
     SingleMealRecommendationResponse,
 } from '../types/calendar';
@@ -20,9 +22,11 @@ import {
     translatePlanWarning,
 } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
+import { entryIngredientsPayload, entryNutrition, sameIngredients } from '../utils/entryIngredients';
 import MealFormModal from './MealFormModal';
 import IngredientFormModal from './IngredientFormModal';
 import AmountPickerModal from './AmountPickerModal';
+import MealEntryModal from './MealEntryModal';
 import OptionalTimeField from './OptionalTimeField';
 import {
     bestUnitFor,
@@ -175,6 +179,10 @@ export default function ScheduleSlotModal({
         editingScheduled?.mealId ? mealUnitOptions(null) : ingredientUnitOptions({})
     );
     const [showEditPicker, setShowEditPicker] = useState(false);
+    /** Ingredients of the edited meal entry and its recipe; null for ingredients and meal prep portions */
+    const [editIngredientsData, setEditIngredientsData] = useState<ScheduledMealIngredients | null>(null);
+    /** Ingredients chosen in this dialog; null while unchanged */
+    const [editRows, setEditRows] = useState<EntryIngredient[] | null>(null);
     const [editDate, setEditDate] = useState(editingScheduled?.scheduledDate ?? date);
     const [editMealType, setEditMealType] = useState<MealType>(
         editingScheduled?.mealType ?? mealType
@@ -271,8 +279,16 @@ export default function ScheduleSlotModal({
                     );
                     if (!cancelled) setEditOptions(ingredientUnitOptions(res.data));
                 } else if (editingScheduled.mealId) {
-                    const res = await axiosClient.get<Meal[]>('/meals');
-                    const meal = res.data.find((m) => m.id === editingScheduled.mealId);
+                    // A meal's ingredients can be changed for this entry only
+                    const res = await axiosClient.get<ScheduledMealIngredients>(
+                        `/schedule/${editingScheduled.id}/ingredients`
+                    );
+                    if (!cancelled && res.data.editable && res.data.ingredients.length > 0) {
+                        setEditIngredientsData(res.data);
+                        return;
+                    }
+                    const mealsRes = await axiosClient.get<Meal[]>('/meals');
+                    const meal = mealsRes.data.find((m) => m.id === editingScheduled.mealId);
                     if (!cancelled && meal) setEditOptions(mealOptions(meal));
                 }
             } catch {
@@ -526,6 +542,26 @@ export default function ScheduleSlotModal({
         }
     };
 
+    // Values shown for the edited entry follow the amount and ingredients chosen in this dialog
+    const editIngredientChanged = Boolean(
+        editIngredientsData &&
+        (editRows ? !sameIngredients(editRows, editIngredientsData.recipe) : editIngredientsData.ingredientsChanged)
+    );
+    const editSummary = useMemo(() => {
+        if (editIngredientsData) {
+            return entryNutrition(editRows ?? editIngredientsData.ingredients, editServings);
+        }
+        const base = editingScheduled?.servings || 1;
+        const factor = editServings / base;
+        return {
+            calories: (editingScheduled?.calories ?? 0) * factor,
+            protein: (editingScheduled?.protein ?? 0) * factor,
+            fat: (editingScheduled?.fats ?? 0) * factor,
+            carbs: (editingScheduled?.carbs ?? 0) * factor,
+            grams: 0,
+        };
+    }, [editIngredientsData, editRows, editServings, editingScheduled]);
+
     const handleEditSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!editingScheduled) return;
@@ -545,6 +581,13 @@ export default function ScheduleSlotModal({
                 mealType: editMealType,
                 scheduledTime: editTime || null,
                 clearScheduledTime: !editTime,
+                ...(editIngredientsData && editRows
+                    ? entryIngredientsPayload(
+                        editRows,
+                        editIngredientsData.ingredients,
+                        editIngredientsData.recipe
+                    )
+                    : {}),
             });
             onScheduleChanged();
         } catch {
@@ -656,10 +699,18 @@ export default function ScheduleSlotModal({
                                         {localizedName(editingScheduled.name, editingScheduled.nameEn, isEn)}
                                     </div>
                                     <div className="text-xs text-gray-500 mt-0.5">
-                                        {Math.round(editingScheduled.calories)} kcal ·{' '}
-                                        {t('macros.proteinShort')} {round1(editingScheduled.protein)}g ·{' '}
-                                        {t('macros.fatShort')} {round1(editingScheduled.fats)}g ·{' '}
-                                        {t('macros.carbsShort')} {round1(editingScheduled.carbs)}g
+                                        {Math.round(editSummary.calories)} kcal ·{' '}
+                                        {editIngredientChanged && (
+                                            <>
+                                            <span className="text-emerald-700">
+                                                {t('entryIngredients.changed')}
+                                            </span>{' '}
+                                                ·{' '}
+                                            </>
+                                        )}
+                                        {t('macros.proteinShort')} {round1(editSummary.protein)}g ·{' '}
+                                        {t('macros.fatShort')} {round1(editSummary.fat)}g ·{' '}
+                                        {t('macros.carbsShort')} {round1(editSummary.carbs)}g
                                     </div>
                                 </div>
 
@@ -1139,7 +1190,23 @@ export default function ScheduleSlotModal({
                 />
             )}
 
-            {isEditMode && editingScheduled && showEditPicker && (
+            {isEditMode && editingScheduled && showEditPicker && editIngredientsData && (
+                <MealEntryModal
+                    title={localizedName(editingScheduled.name, editingScheduled.nameEn, isEn)}
+                    data={editIngredientsData}
+                    initialServings={editServings}
+                    initialIngredients={editRows ?? undefined}
+                    confirmLabel={t('amountPicker.apply')}
+                    onConfirm={(selection) => {
+                        setEditServings(selection.servings);
+                        setEditRows(selection.ingredients);
+                        setShowEditPicker(false);
+                    }}
+                    onClose={() => setShowEditPicker(false)}
+                />
+            )}
+
+            {isEditMode && editingScheduled && showEditPicker && !editIngredientsData && (
                 <AmountPickerModal
                     title={localizedName(editingScheduled.name, editingScheduled.nameEn, isEn)}
                     options={editOptions}

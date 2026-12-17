@@ -9,6 +9,7 @@ import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
+import com.chrus.foodplanner.util.EntryIngredients;
 import com.chrus.foodplanner.util.UnitConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -332,7 +333,8 @@ public class PantryConsumptionService {
                     .filter(m -> m.isPublic()
                             || (m.getUser() != null && m.getUser().getId().equals(currentUser.getId())))
                     .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + request.getMealId()));
-            return PlannedUse.forMeal(null, meal, request.getServings(), null, null, null);
+            return PlannedUse.forMeal(null, meal, EntryIngredients.forRecipe(meal), request.getServings(),
+                    null, null, null);
         }
 
         Ingredient ingredient = ingredientRepository.findById(request.getIngredientId())
@@ -404,28 +406,27 @@ public class PantryConsumptionService {
                     return null;
                 }
                 Double batchServings = batch != null ? batch.getTotalServings() : null;
-                return forMeal(entry.getId(), entry.getMeal(), entry.getServings(), batchServings,
-                        entry.getMealType(), entry.getScheduledDate());
+                return forMeal(entry.getId(), entry.getMeal(), EntryIngredients.forEntry(entry),
+                        entry.getServings(), batchServings, entry.getMealType(), entry.getScheduledDate());
             }
             return forIngredient(entry.getId(), entry.getIngredient(), entry.getServings(),
                     entry.getMealType(), entry.getScheduledDate());
         }
 
-        static PlannedUse forMeal(UUID id, Meal meal, double servings, Double batchServings,
+        /*
+         * Ingredients are given for one serving: the recipe, or the entry's own list
+         * when its ingredients were changed.
+         */
+        static PlannedUse forMeal(UUID id, Meal meal, List<EntryIngredients.Item> ingredients,
+                                  double servings, Double batchServings,
                                   MealTypeEnum mealType, LocalDate date) {
             Map<UUID, IngredientNeed> needs = new LinkedHashMap<>();
             double cookedServings = batchServings != null ? batchServings : servings;
-            double factor = cookedServings / Math.max(1, meal.getDefaultServings());
-            if (meal.getIngredients() != null) {
-                for (MealIngredient mi : meal.getIngredients()) {
-                    Ingredient ingredient = mi.getIngredient();
-                    if (ingredient == null) {
-                        continue;
-                    }
-                    double grams = mi.getWeightG() * factor;
-                    needs.merge(ingredient.getId(), new IngredientNeed(ingredient, grams),
-                            (a, b) -> new IngredientNeed(a.ingredient(), a.grams() + b.grams()));
-                }
+            for (EntryIngredients.Item item : ingredients) {
+                Ingredient ingredient = item.ingredient();
+                double grams = item.gramsPerServing() * cookedServings;
+                needs.merge(ingredient.getId(), new IngredientNeed(ingredient, grams),
+                        (a, b) -> new IngredientNeed(a.ingredient(), a.grams() + b.grams()));
             }
             return new PlannedUse(id, meal.getName(), meal.getNameEn(), mealType, date,
                     servings, "portion", batchServings, needs);

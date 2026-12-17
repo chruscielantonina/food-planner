@@ -22,6 +22,8 @@ export interface ScheduledMealResponse {
     prepDay?: boolean;
     /** True for entries added directly in the diary; the calendar does not show them */
     addedInDiary?: boolean;
+    /** True when the meal's ingredients were changed for this entry only */
+    ingredientsChanged?: boolean;
     calories: number;
     protein: number;
     fats: number;
@@ -216,4 +218,27 @@ export interface DailyBalanceResponse {
     plannedPercent: MacroTotals;
     eatenPercent: MacroTotals;
     meals: ScheduledMealResponse[];
+}
+
+/** One ingredient of a scheduled meal, with its amount for one serving */
+export interface EntryIngredient {
+    ingredientId: string;
+    name: string;
+    nameEn?: string | null;
+    gramsPerServing: number;
+    calories100g: number;
+    protein100g: number;
+    fats100g: number;
+    carbs100g: number;
+}
+
+/** Ingredients a scheduled meal uses, together with its meal's recipe */
+export interface ScheduledMealIngredients {
+    scheduledMealId: string;
+    servings: number;
+    ingredientsChanged: boolean;
+    /** False for meal prep portions, which keep the recipe of the cooked pot */
+    editable: boolean;
+    ingredients: EntryIngredient[];
+    recipe: EntryIngredient[];
 }
