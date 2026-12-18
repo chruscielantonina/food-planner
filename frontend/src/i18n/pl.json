@@ -134,7 +134,12 @@
     "noResults": "Brak pasujących składników",
     "remove": "Usuń składnik",
     "changed": "zmienione składniki",
-    "loadError": "Nie udało się wczytać składników."
+    "loadError": "Nie udało się wczytać składników.",
+    "recipe": "Przepis",
+    "close": "Zamknij",
+    "edit": "Edytuj",
+    "show": "Pokaż składniki",
+    "hide": "Ukryj składniki"
   },
   "units": {
     "portion": "porcja",

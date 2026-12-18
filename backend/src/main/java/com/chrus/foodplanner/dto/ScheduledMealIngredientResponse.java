@@ -23,4 +23,7 @@ public class ScheduledMealIngredientResponse {
     private double protein100g;
     private double fats100g;
     private double carbs100g;
+
+    /** Weight of one piece in grams, so amounts can also be shown in pieces; null when unknown */
+    private Double pieceWeightG;
 }

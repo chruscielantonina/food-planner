@@ -76,6 +76,9 @@ public class ScheduledMealService {
                 .editable(entry.getBatch() == null)
                 .ingredients(mapIngredients(EntryIngredients.forEntry(entry)))
                 .recipe(mapIngredients(EntryIngredients.forRecipe(entry.getMeal())))
+                .recipeSteps(entry.getMeal().getRecipeSteps() != null
+                        ? List.copyOf(entry.getMeal().getRecipeSteps())
+                        : List.of())
                 .build();
     }
 
@@ -100,6 +103,9 @@ public class ScheduledMealService {
 
         if (hasMeal) {
             entry.setMeal(findAccessibleMeal(request.getMealId(), currentUser));
+            if (request.getIngredients() != null) {
+                applyCustomIngredients(entry, request.getIngredients());
+            }
         } else {
             entry.setIngredient(findVisibleIngredient(request.getIngredientId()));
         }
@@ -348,6 +354,7 @@ public class ScheduledMealService {
                             .protein100g(safe(ing.getProtein100g()))
                             .fats100g(safe(ing.getFats100g()))
                             .carbs100g(safe(ing.getCarbs100g()))
+                            .pieceWeightG(ing.getPieceWeightG())
                             .build();
                 })
                 .collect(Collectors.toList());

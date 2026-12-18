@@ -1,5 +1,6 @@
 package com.chrus.foodplanner.dto;
 
+import jakarta.validation.Valid;
 import lombok.Data;
 
 import java.util.List;
@@ -19,4 +20,11 @@ public class PantryConsumptionPreviewRequest {
     private UUID ingredientId;
     /** Portions of a meal, or grams of a single ingredient */
     private Double servings;
+
+    /**
+     * Ingredients of the meal changed for this entry, in grams for one serving.
+     * Null means the meal's recipe.
+     */
+    @Valid
+    private List<ScheduledMealIngredientRequest> ingredients;
 }

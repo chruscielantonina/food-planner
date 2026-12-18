@@ -553,6 +553,32 @@ class ScheduledMealServiceTest {
     }
 
     /**
+     * Verifies that a meal can be scheduled with its ingredients already changed.
+     */
+    @Test
+    void shouldCreateScheduledMealWithChangedIngredients() {
+        User user = createUser();
+        Meal meal = createMealWithRice(1, 100.0);
+        Ingredient rice = meal.getIngredients().get(0).getIngredient();
+
+        ScheduledMealRequest request = new ScheduledMealRequest();
+        request.setMealId(meal.getId());
+        request.setScheduledDate(LocalDate.of(2026, 12, 2));
+        request.setMealType(MealTypeEnum.LUNCH);
+        request.setServings(2.0);
+        request.setIngredients(List.of(ingredientRequest(rice.getId(), 50.0)));
+
+        when(mealRepository.findById(meal.getId())).thenReturn(Optional.of(meal));
+        when(scheduledMealRepository.save(any(ScheduledMeal.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScheduledMealResponse response = scheduledMealService.createScheduledMeal(request, user);
+
+        assertThat(response.isIngredientsChanged()).isTrue();
+        // 2 servings of 50 g rice at 300 kcal / 100 g
+        assertThat(response.getCalories()).isEqualTo(300L);
+    }
+
+    /**
      * Verifies that the reset flag brings the recipe back.
      */
     @Test

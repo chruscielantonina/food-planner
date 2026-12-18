@@ -24,6 +24,8 @@ export interface DiaryEntry {
     protein: number;
     fat: number;
     carbs: number;
+    /** Meal ingredients changed for this entry only, in grams for one serving */
+    ingredients?: { ingredientId: string; gramsPerServing: number }[];
 }
 
 export interface CatalogTag {

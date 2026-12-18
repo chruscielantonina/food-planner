@@ -24,4 +24,7 @@ public class ScheduledMealIngredientsResponse {
 
     private List<ScheduledMealIngredientResponse> ingredients;
     private List<ScheduledMealIngredientResponse> recipe;
+
+    /** Preparation steps of the meal, in order */
+    private List<String> recipeSteps;
 }

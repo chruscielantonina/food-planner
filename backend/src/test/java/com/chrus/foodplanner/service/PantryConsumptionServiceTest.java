@@ -5,6 +5,7 @@ import com.chrus.foodplanner.dto.PantryConsumeResponse;
 import com.chrus.foodplanner.dto.PantryConsumptionPreviewRequest;
 import com.chrus.foodplanner.dto.PantryConsumptionPreviewResponse;
 import com.chrus.foodplanner.dto.PantryItemRequest;
+import com.chrus.foodplanner.dto.ScheduledMealIngredientRequest;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
@@ -175,6 +176,37 @@ class PantryConsumptionServiceTest {
         assertThat(group.getScheduledMealId()).isNull();
         assertThat(group.getItems().get(0).getStockGrams()).isEqualTo(600.0);
         assertThat(group.getItems().get(0).getDeductGrams()).isEqualTo(150.0);
+    }
+
+    /**
+     * Verifies that a meal about to be added with changed ingredients is previewed
+     * from those ingredients instead of the recipe.
+     */
+    @Test
+    void shouldPreviewDraftMealWithChangedIngredients() {
+        Ingredient oats = createIngredient("Oats", null, null);
+        Ingredient honey = createIngredient("Honey", null, null);
+        Meal meal = createMeal(1, List.of(ingredientLine(oats, 60.0), ingredientLine(honey, 20.0)));
+        when(mealRepository.findById(meal.getId())).thenReturn(Optional.of(meal));
+        when(ingredientRepository.findById(oats.getId())).thenReturn(Optional.of(oats));
+        stubPantry(List.of(createPantryItem(oats, 500.0, "g", null), createPantryItem(honey, 300.0, "g", null)));
+
+        ScheduledMealIngredientRequest changedOats = new ScheduledMealIngredientRequest();
+        changedOats.setIngredientId(oats.getId());
+        changedOats.setGramsPerServing(40.0);
+
+        PantryConsumptionPreviewRequest request = new PantryConsumptionPreviewRequest();
+        request.setMealId(meal.getId());
+        request.setServings(2.0);
+        request.setIngredients(List.of(changedOats));
+
+        PantryConsumptionPreviewResponse.Group group = pantryConsumptionService.preview(request, user).getGroups().get(0);
+
+        // Honey was removed from this entry, so only 80 g of oats are taken
+        assertThat(group.getItems()).singleElement().satisfies(item -> {
+            assertThat(item.getName()).isEqualTo("Oats");
+            assertThat(item.getDeductGrams()).isEqualTo(80.0);
+        });
     }
 
     /**

@@ -1,4 +1,5 @@
-import type { EntryIngredient } from '../types/calendar';
+import type { EntryIngredient, ScheduledMealIngredients } from '../types/calendar';
+import type { Meal } from '../types/meal';
 
 /** Amounts closer than this (grams for one serving) are treated as equal */
 const GRAMS_TOLERANCE = 0.05;
@@ -62,4 +63,60 @@ export function entryIngredientsPayload(
             gramsPerServing: Math.round(item.gramsPerServing * 1000) / 1000,
         })),
     };
+}
+
+/** Ingredients of one serving of a meal's recipe. */
+export function recipeFromMeal(meal: Pick<Meal, 'defaultServings' | 'ingredients'>): EntryIngredient[] {
+    const servings = Math.max(1, meal.defaultServings || 1);
+    return (meal.ingredients ?? [])
+        .filter((mi) => mi.ingredient && mi.weightG > 0)
+        .map((mi) => ({
+            ingredientId: mi.ingredient.id,
+            name: mi.ingredient.name,
+            nameEn: mi.ingredient.nameEn,
+            gramsPerServing: mi.weightG / servings,
+            calories100g: mi.ingredient.calories100g ?? 0,
+            protein100g: mi.ingredient.protein100g ?? 0,
+            fats100g: mi.ingredient.fats100g ?? 0,
+            carbs100g: mi.ingredient.carbs100g ?? 0,
+            pieceWeightG: mi.ingredient.pieceWeightG ?? null,
+        }));
+}
+
+/** Ingredient data for a meal that is about to be added, so it can be changed before saving. */
+export function draftIngredientsData(
+    meal: Pick<Meal, 'defaultServings' | 'ingredients' | 'recipeSteps'>
+): ScheduledMealIngredients {
+    const recipe = recipeFromMeal(meal);
+    return {
+        scheduledMealId: '',
+        servings: 1,
+        ingredientsChanged: false,
+        editable: true,
+        ingredients: recipe,
+        recipe,
+        recipeSteps: meal.recipeSteps ?? [],
+    };
+}
+
+/**
+ * Approximate number of pieces in a gram amount, rounded to halves.
+ * Null when the ingredient has no piece weight, or the amount is under half a piece or over 20 pieces.
+ */
+export function approxPieces(grams: number, pieceWeightG: number | null | undefined): number | null {
+    if (!pieceWeightG || pieceWeightG <= 0 || grams <= 0) return null;
+    const pieces = Math.round((grams / pieceWeightG) * 2) / 2;
+    return pieces >= 0.5 && pieces <= 20 ? pieces : null;
+}
+
+/** Writes 0.5 as ½ and 1.5 as 1½. */
+export function formatHalves(value: number): string {
+    const whole = Math.floor(value);
+    if (value - whole < 0.25) return String(whole);
+    return whole > 0 ? `${whole}½` : '½';
+}
+
+/** Gram amounts are shown whole, small ones with one decimal. */
+export function formatGrams(value: number): string {
+    return value >= 10 ? String(Math.round(value)) : String(Math.round(value * 10) / 10);
 }

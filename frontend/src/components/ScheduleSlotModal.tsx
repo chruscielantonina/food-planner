@@ -22,11 +22,17 @@ import {
     translatePlanWarning,
 } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
-import { entryIngredientsPayload, entryNutrition, sameIngredients } from '../utils/entryIngredients';
+import {
+    draftIngredientsData,
+    entryIngredientsPayload,
+    entryNutrition,
+    sameIngredients,
+    type EntryIngredientsPayload,
+} from '../utils/entryIngredients';
 import MealFormModal from './MealFormModal';
 import IngredientFormModal from './IngredientFormModal';
 import AmountPickerModal from './AmountPickerModal';
-import MealEntryModal from './MealEntryModal';
+import MealEntryModal, { type MealEntrySelection } from './MealEntryModal';
 import OptionalTimeField from './OptionalTimeField';
 import {
     bestUnitFor,
@@ -421,7 +427,17 @@ export default function ScheduleSlotModal({
         setSelectedIngredient(null);
     };
 
-    const handleManualSubmit = async (selection: AmountSelection) => {
+    /** A meal picked to add with its ingredients changed in the meal dialog */
+    const handleManualMealSubmit = (selection: MealEntrySelection) => {
+        if (!selectedMeal) return;
+        const data = draftIngredientsData(selectedMeal);
+        handleManualSubmit(
+            { unit: 'portion', amount: selection.servings, baseQty: selection.servings },
+            entryIngredientsPayload(selection.ingredients, data.recipe, data.recipe)
+        );
+    };
+
+    const handleManualSubmit = async (selection: AmountSelection, ingredientsPayload: EntryIngredientsPayload = {}) => {
         setError('');
 
         const parsedAmount = toServings(selection, manualSource === 'MEAL');
@@ -466,6 +482,7 @@ export default function ScheduleSlotModal({
                         mealId: selectedMeal.id,
                         servings: parsedAmount,
                         ...replaceTimeFields,
+                        ...ingredientsPayload,
                     });
                 } else {
                     await axiosClient.post('/schedule', {
@@ -474,6 +491,7 @@ export default function ScheduleSlotModal({
                         scheduledTime: slotTime || null,
                         mealType,
                         servings: parsedAmount,
+                        ...ingredientsPayload,
                     });
                 }
                 onScheduleChanged();
@@ -1146,7 +1164,23 @@ export default function ScheduleSlotModal({
             </div>
 
             {/* Rendered outside the slot modal so clicks inside do not close it */}
-            {!isEditMode && selectedMeal && (
+            {/* A saved meal can get its ingredients changed right away; a plan preview keeps the recipe */}
+            {!isEditMode && selectedMeal && !isDraftMode && selectedMeal.ingredients.length > 0 && (
+                <MealEntryModal
+                    key={selectedMeal.id}
+                    title={localizedName(selectedMeal.name, selectedMeal.nameEn, isEn)}
+                    subtitle={t(`mealTypes.${mealType}`)}
+                    data={draftIngredientsData(selectedMeal)}
+                    initialServings={1}
+                    warnings={getMealWarnings(selectedMeal)}
+                    confirmLabel={t('common.save')}
+                    saving={saving}
+                    onConfirm={handleManualMealSubmit}
+                    onClose={closeManualPicker}
+                />
+            )}
+
+            {!isEditMode && selectedMeal && (isDraftMode || selectedMeal.ingredients.length === 0) && (
                 <AmountPickerModal
                     key={selectedMeal.id}
                     title={localizedName(selectedMeal.name, selectedMeal.nameEn, isEn)}

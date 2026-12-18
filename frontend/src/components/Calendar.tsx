@@ -16,6 +16,7 @@ import GeneratePlanModal, { type GenerationOptionsSnapshot } from './GeneratePla
 import ScheduleSlotModal, { type SlotModalMode } from './ScheduleSlotModal';
 import MealPrepModal from './MealPrepModal';
 import PantryConsumeModal from './PantryConsumeModal';
+import MealDetailsModal from './MealDetailsModal';
 import {
     hasPantryConsumption,
     type PantryConsumeSkipped,
@@ -125,6 +126,8 @@ export default function Calendar() {
     const [showGenerateModal, setShowGenerateModal] = useState(false);
     const [showMealPrepModal, setShowMealPrepModal] = useState(false);
     const [slotModal, setSlotModal] = useState<SlotModalState | null>(null);
+    /** Planned meal whose ingredients and recipe are shown */
+    const [detailsItem, setDetailsItem] = useState<ScheduledMealResponse | null>(null);
 
     const todayKey = toDateKey(new Date());
 
@@ -1029,7 +1032,18 @@ export default function Calendar() {
                                                                                 <PotIcon className="w-3.5 h-3.5" />
                                                                             </span>
                                                                         )}
-                                                                        {localizedName(item.name, item.nameEn, isEn)}
+                                                                        {item.mealId ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setDetailsItem(item)}
+                                                                                title={t('entryIngredients.show')}
+                                                                                className="text-left hover:text-emerald-700 hover:underline cursor-pointer"
+                                                                            >
+                                                                                {localizedName(item.name, item.nameEn, isEn)}
+                                                                            </button>
+                                                                        ) : (
+                                                                            localizedName(item.name, item.nameEn, isEn)
+                                                                        )}
                                                                     </span>
                                                                     {eaten && (
                                                                         <span
@@ -1383,6 +1397,31 @@ export default function Calendar() {
                     onCancel={() => setConsumePrompt(null)}
                     onSkip={handleConsumeSkip}
                     onConfirm={handleConsumeConfirm}
+                />
+            )}
+
+            {detailsItem && (
+                <MealDetailsModal
+                    entry={detailsItem}
+                    subtitle={`${new Intl.DateTimeFormat(locale, {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                    }).format(new Date(`${detailsItem.scheduledDate}T00:00:00`))} · ${t(`mealTypes.${detailsItem.mealType}`)}`}
+                    onEdit={
+                        isScheduledMealEaten(detailsItem)
+                            ? undefined
+                            : () => {
+                                setSlotModal({
+                                    date: detailsItem.scheduledDate,
+                                    mealType: detailsItem.mealType,
+                                    initialTab: 'edit',
+                                    editingScheduled: detailsItem,
+                                });
+                                setDetailsItem(null);
+                            }
+                    }
+                    onClose={() => setDetailsItem(null)}
                 />
             )}
 

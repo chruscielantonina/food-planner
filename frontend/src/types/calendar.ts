@@ -230,6 +230,8 @@ export interface EntryIngredient {
     protein100g: number;
     fats100g: number;
     carbs100g: number;
+    /** Weight of one piece in grams; null when the ingredient is not counted in pieces */
+    pieceWeightG?: number | null;
 }
 
 /** Ingredients a scheduled meal uses, together with its meal's recipe */
@@ -241,4 +243,6 @@ export interface ScheduledMealIngredients {
     editable: boolean;
     ingredients: EntryIngredient[];
     recipe: EntryIngredient[];
+    /** Preparation steps of the meal, in order */
+    recipeSteps?: string[];
 }

@@ -12,7 +12,13 @@ import {
     round2,
     type AmountSelection,
 } from '../utils/amountUnits';
-import { entryNutrition, sameIngredients } from '../utils/entryIngredients';
+import {
+    approxPieces,
+    entryNutrition,
+    formatGrams,
+    formatHalves,
+    sameIngredients,
+} from '../utils/entryIngredients';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 import { localizedName } from '../utils/localizedName';
 
@@ -31,6 +37,8 @@ interface MealEntryModalProps {
     initialServings: number;
     /** Ingredients to start from when they were already changed in this dialog before */
     initialIngredients?: EntryIngredient[];
+    /** Exclusion warnings shown above the form, e.g. for a meal being added */
+    warnings?: string[];
     confirmLabel: string;
     saving?: boolean;
     onConfirm: (selection: MealEntrySelection) => void;
@@ -45,11 +53,6 @@ function formatAmount(value: number): string {
     return Number.isInteger(value) ? String(value) : String(round2(value));
 }
 
-/** Gram amounts are shown whole, small ones with one decimal */
-function formatGrams(value: number): string {
-    return value >= 10 ? String(Math.round(value)) : String(round1(value));
-}
-
 /**
  * Edits a meal entry: the number of portions (or grams) and, for this entry only,
  * the amounts of its ingredients. The meal's recipe itself is never changed here.
@@ -60,6 +63,7 @@ export default function MealEntryModal({
                                            data,
                                            initialServings,
                                            initialIngredients,
+                                           warnings = [],
                                            confirmLabel,
                                            saving = false,
                                            onConfirm,
@@ -167,6 +171,7 @@ export default function MealEntryModal({
                 protein100g: ingredient.protein100g ?? 0,
                 fats100g: ingredient.fats100g ?? 0,
                 carbs100g: ingredient.carbs100g ?? 0,
+                pieceWeightG: ingredient.pieceWeightG,
             },
         ]);
         setSearchOpen(false);
@@ -212,6 +217,13 @@ export default function MealEntryModal({
                     </div>
 
                     <div className="px-5 py-4 flex flex-col gap-4 overflow-y-auto">
+                        {warnings.length > 0 && (
+                            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+                                <span className="font-bold">{t('addEntry.warningPrefix')}</span>{' '}
+                                {warnings.join(', ')}.
+                            </div>
+                        )}
+
                         {portionWeight > 0 && (
                             <div>
                                 <span className="block text-xs font-bold text-gray-600 mb-1.5">
@@ -316,6 +328,7 @@ export default function MealEntryModal({
                                         !recipeItem ||
                                         Math.abs(recipeItem.gramsPerServing - row.gramsPerServing) > 0.05;
                                     const kcal = Math.round((row.calories100g * total) / 100);
+                                    const pieces = approxPieces(total, row.pieceWeightG);
                                     const name = localizedName(row.name, row.nameEn, isEn);
                                     return (
                                         <div key={row.ingredientId} className="flex items-center gap-2 px-3 py-2">
@@ -323,6 +336,12 @@ export default function MealEntryModal({
                                                 <div className="text-sm text-gray-800 truncate">{name}</div>
                                                 <div className="text-xs text-gray-500">
                                                     {kcal} kcal
+                                                    {pieces !== null && (
+                                                        <span>
+                                                            {' '}
+                                                            · ≈ {formatHalves(pieces)} {t('ingredients.unitPiece')}
+                                                        </span>
+                                                    )}
                                                     {changed && recipeItem && (
                                                         <span>
                                                             {' '}

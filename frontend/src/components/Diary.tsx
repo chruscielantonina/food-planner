@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
@@ -16,7 +16,12 @@ import {
     type PantryConsumptionPreview,
 } from '../types/pantry';
 import { localizedName } from '../utils/localizedName';
-import { entryIngredientsPayload } from '../utils/entryIngredients';
+import {
+    approxPieces,
+    entryIngredientsPayload,
+    formatGrams,
+    formatHalves,
+} from '../utils/entryIngredients';
 import {
     bestUnitFor,
     ingredientUnitOptions,
@@ -264,6 +269,10 @@ export default function Diary() {
     const [modalMealType, setModalMealType] = useState<MealType | null>(null);
     const [editingAmount, setEditingAmount] = useState<EditingAmount | null>(null);
     const [editingMeal, setEditingMeal] = useState<EditingMeal | null>(null);
+    /** Meal entries whose ingredient list is unfolded, and the loaded lists (null when loading failed) */
+    const [expandedIds, setExpandedIds] = useState<string[]>([]);
+    const [ingredientCache, setIngredientCache] = useState<Record<string, ScheduledMealIngredients | null>>({});
+    const expandedRef = useRef<string[]>([]);
 
     const dateKey = toDateKey(selectedDate);
     const isToday = dateKey === toDateKey(new Date());
@@ -311,12 +320,36 @@ export default function Diary() {
         fetchUserContext();
     }, []);
 
+    const loadIngredients = useCallback(async (id: string) => {
+        try {
+            const res = await axiosClient.get<ScheduledMealIngredients>(`/schedule/${id}/ingredients`);
+            setIngredientCache((prev) => ({ ...prev, [id]: res.data }));
+        } catch {
+            setIngredientCache((prev) => ({ ...prev, [id]: null }));
+        }
+    }, []);
+
+    const toggleIngredients = (id: string) => {
+        const next = expandedIds.includes(id) ? expandedIds.filter((x) => x !== id) : [...expandedIds, id];
+        expandedRef.current = next;
+        setExpandedIds(next);
+        if (!expandedIds.includes(id) && !(id in ingredientCache)) {
+            loadIngredients(id);
+        }
+    };
+
     const applyDay = useCallback(
         (meals: ScheduledMealResponse[] | null) => {
             setDayMeals(meals ?? []);
             setActionError(meals ? '' : t('diary.loadError'));
+            // Unfolded lists are loaded again, since an edit may have changed them
+            setIngredientCache({});
+            const present = new Set((meals ?? []).map((m) => m.id));
+            expandedRef.current = expandedRef.current.filter((id) => present.has(id));
+            setExpandedIds(expandedRef.current);
+            expandedRef.current.forEach((id) => loadIngredients(id));
         },
-        [t]
+        [t, loadIngredients]
     );
 
     const loadDay = useCallback(
@@ -415,6 +448,8 @@ export default function Diary() {
             mealType: entry.mealType,
             servings: entry.quantity,
             addedInDiary: true,
+            // Meal ingredients changed while adding; left out when the recipe is kept
+            ingredients: entry.ingredients,
         };
 
         let preview: PantryConsumptionPreview | null = null;
@@ -423,6 +458,7 @@ export default function Diary() {
                 mealId: payload.mealId,
                 ingredientId: payload.ingredientId,
                 servings: payload.servings,
+                ingredients: payload.ingredients,
             });
             preview = res.data;
         } catch {
@@ -685,11 +721,10 @@ export default function Diary() {
 
                             {hasEntries && !isCollapsed && (
                                 <div className="border-t border-gray-100 divide-y divide-gray-100 px-5">
-                                    {sectionEntries.map((entry) => (
-                                        <div
-                                            key={entry.id}
-                                            className="flex items-center justify-between gap-3 py-3"
-                                        >
+                                    {sectionEntries.map((entry) => {
+                                        const isExpanded = expandedIds.includes(entry.id);
+                                        const details = ingredientCache[entry.id];
+                                        const texts = (
                                             <div className="min-w-0">
                                                 <div className="text-sm font-medium text-gray-800 truncate">
                                                     {entry.name}
@@ -708,56 +743,127 @@ export default function Diary() {
                                                     {t('macros.fatShort')} {entry.fat}g · {t('macros.carbsShort')} {entry.carbs}g
                                                 </div>
                                             </div>
+                                        );
+                                        return (
+                                            <div key={entry.id} className="py-3">
+                                                <div className="flex items-center justify-between gap-3">
+                                                    {entry.mealId ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleIngredients(entry.id)}
+                                                            aria-expanded={isExpanded}
+                                                            title={t(isExpanded ? 'entryIngredients.hide' : 'entryIngredients.show')}
+                                                            className="min-w-0 flex items-start gap-2 text-left cursor-pointer group"
+                                                        >
+                                                            <svg
+                                                                className={`w-4 h-4 mt-0.5 shrink-0 text-gray-400 group-hover:text-emerald-700 transition-transform ${
+                                                                    isExpanded ? 'rotate-90' : ''
+                                                                }`}
+                                                                fill="none"
+                                                                stroke="currentColor"
+                                                                strokeWidth={2}
+                                                                viewBox="0 0 24 24"
+                                                            >
+                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                                                            </svg>
+                                                            {texts}
+                                                        </button>
+                                                    ) : (
+                                                        <div className="min-w-0 flex items-start gap-2">
+                                                            <span className="w-4 shrink-0" />
+                                                            {texts}
+                                                        </div>
+                                                    )}
 
-                                            <div className="flex items-center gap-2 shrink-0">
-                                                <span className="text-sm font-semibold text-gray-700 mr-1">
-                                                    {entry.calories} kcal
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => startEdit(entry)}
-                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
-                                                    title={t('diary.editQuantity')}
-                                                    aria-label={t('diary.editQuantity')}
-                                                >
-                                                    <svg
-                                                        className="w-4 h-4"
-                                                        fill="none"
-                                                        stroke="currentColor"
-                                                        strokeWidth={1.8}
-                                                        viewBox="0 0 24 24"
-                                                    >
-                                                        <path
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                            d="M16.862 4.487a2.1 2.1 0 1 1 2.97 2.97L8.25 19.04 4 20l.96-4.25L16.862 4.487Z"
-                                                        />
-                                                    </svg>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleDelete(entry)}
-                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                                                    title={t('diary.deleteEntry')}
-                                                    aria-label={t('diary.deleteEntry')}
-                                                >
-                                                    <svg
-                                                        className="w-4 h-4"
-                                                        fill="none"
-                                                        stroke="currentColor"
-                                                        strokeWidth={1.8}
-                                                        viewBox="0 0 24 24"
-                                                    >
-                                                        <path
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                            d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"
-                                                        />
-                                                    </svg>
-                                                </button>
+                                                    <div className="flex items-center gap-2 shrink-0">
+                                                        <span className="text-sm font-semibold text-gray-700 mr-1">
+                                                            {entry.calories} kcal
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => startEdit(entry)}
+                                                            className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
+                                                            title={t('diary.editQuantity')}
+                                                            aria-label={t('diary.editQuantity')}
+                                                        >
+                                                            <svg
+                                                                className="w-4 h-4"
+                                                                fill="none"
+                                                                stroke="currentColor"
+                                                                strokeWidth={1.8}
+                                                                viewBox="0 0 24 24"
+                                                            >
+                                                                <path
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                    d="M16.862 4.487a2.1 2.1 0 1 1 2.97 2.97L8.25 19.04 4 20l.96-4.25L16.862 4.487Z"
+                                                                />
+                                                            </svg>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDelete(entry)}
+                                                            className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                                                            title={t('diary.deleteEntry')}
+                                                            aria-label={t('diary.deleteEntry')}
+                                                        >
+                                                            <svg
+                                                                className="w-4 h-4"
+                                                                fill="none"
+                                                                stroke="currentColor"
+                                                                strokeWidth={1.8}
+                                                                viewBox="0 0 24 24"
+                                                            >
+                                                                <path
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                    d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"
+                                                                />
+                                                            </svg>
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {isExpanded && (
+                                                    <div className="mt-2 ml-6 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
+                                                        {details === undefined ? (
+                                                            <p className="text-xs text-gray-500">{t('common.loading')}</p>
+                                                        ) : details === null ? (
+                                                            <p className="text-xs text-red-600">{t('entryIngredients.loadError')}</p>
+                                                        ) : (
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                                                                {details.ingredients.map((item) => {
+                                                                    const total = item.gramsPerServing * entry.quantity;
+                                                                    const pieces = approxPieces(total, item.pieceWeightG);
+                                                                    return (
+                                                                        <div
+                                                                            key={item.ingredientId}
+                                                                            className="flex items-center justify-between gap-2 text-xs"
+                                                                        >
+                                                                            <span className="text-gray-700 min-w-0">
+                                                                                {localizedName(item.name, item.nameEn, isEn)}
+                                                                            </span>
+                                                                            <span className="whitespace-nowrap">
+                                                                                <span className="font-semibold text-gray-800">
+                                                                                    {formatGrams(total)} {t('units.g')}
+                                                                                </span>
+                                                                                {pieces !== null && (
+                                                                                    <span className="text-gray-500 ml-1">
+                                                                                        ≈ {formatHalves(pieces)}{' '}
+                                                                                        {t('ingredients.unitPiece')}
+                                                                                    </span>
+                                                                                )}
+                                                                            </span>
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </div>
-                                        </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             )}
                         </section>

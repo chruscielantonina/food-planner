@@ -134,7 +134,12 @@
     "noResults": "No matching ingredients",
     "remove": "Remove ingredient",
     "changed": "changed ingredients",
-    "loadError": "Could not load the ingredients."
+    "loadError": "Could not load the ingredients.",
+    "recipe": "Recipe",
+    "close": "Close",
+    "edit": "Edit",
+    "show": "Show ingredients",
+    "hide": "Hide ingredients"
   },
   "units": {
     "portion": "serving",

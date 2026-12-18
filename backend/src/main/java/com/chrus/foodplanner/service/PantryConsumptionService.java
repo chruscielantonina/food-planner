@@ -5,6 +5,7 @@ import com.chrus.foodplanner.dto.PantryConsumeResponse;
 import com.chrus.foodplanner.dto.PantryConsumptionPreviewRequest;
 import com.chrus.foodplanner.dto.PantryConsumptionPreviewResponse;
 import com.chrus.foodplanner.dto.PantryItemRequest;
+import com.chrus.foodplanner.dto.ScheduledMealIngredientRequest;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
@@ -316,6 +317,19 @@ public class PantryConsumptionService {
     }
 
     /*
+     * Ingredients changed for an entry that is not saved yet, in grams for one serving.
+     */
+    private List<EntryIngredients.Item> draftIngredients(List<ScheduledMealIngredientRequest> requested) {
+        List<EntryIngredients.Item> items = new ArrayList<>();
+        for (ScheduledMealIngredientRequest req : requested) {
+            Ingredient ingredient = ingredientRepository.findById(req.getIngredientId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + req.getIngredientId()));
+            items.add(new EntryIngredients.Item(ingredient, req.getGramsPerServing()));
+        }
+        return items;
+    }
+
+    /*
      * Describes an entry that is about to be added in the diary and has no id yet.
      */
     private PlannedUse buildDraftUse(PantryConsumptionPreviewRequest request, User currentUser) {
@@ -333,8 +347,10 @@ public class PantryConsumptionService {
                     .filter(m -> m.isPublic()
                             || (m.getUser() != null && m.getUser().getId().equals(currentUser.getId())))
                     .orElseThrow(() -> new ResourceNotFoundException("Meal not found: " + request.getMealId()));
-            return PlannedUse.forMeal(null, meal, EntryIngredients.forRecipe(meal), request.getServings(),
-                    null, null, null);
+            List<EntryIngredients.Item> ingredients = request.getIngredients() == null
+                    ? EntryIngredients.forRecipe(meal)
+                    : draftIngredients(request.getIngredients());
+            return PlannedUse.forMeal(null, meal, ingredients, request.getServings(), null, null, null);
         }
 
         Ingredient ingredient = ingredientRepository.findById(request.getIngredientId())

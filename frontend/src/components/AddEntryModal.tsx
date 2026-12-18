@@ -15,6 +15,8 @@ import type { Meal } from '../types/meal';
 import IngredientFormModal from './IngredientFormModal';
 import MealFormModal from './MealFormModal';
 import AmountPickerModal from './AmountPickerModal';
+import MealEntryModal, { type MealEntrySelection } from './MealEntryModal';
+import type { ScheduledMealIngredients } from '../types/calendar';
 import { localizedName } from '../utils/localizedName';
 import {
     defaultIngredientSelection,
@@ -26,6 +28,7 @@ import {
     type AmountSelection,
 } from '../utils/amountUnits';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
+import { draftIngredientsData, entryIngredientsPayload, entryNutrition } from '../utils/entryIngredients';
 
 interface AddEntryModalProps {
     mealType: MealType;
@@ -48,6 +51,8 @@ type ModalIngredient = CatalogIngredient & {
 type ModalMeal = CatalogMeal & {
     /** Weight of one portion in grams, null when the meal has no ingredient weights */
     portionWeightG: number | null;
+    /** Recipe of the meal, so its ingredients can be changed before adding */
+    ingredientsData: ScheduledMealIngredients;
 };
 
 function optionalNumber(value: unknown): number | null {
@@ -133,6 +138,7 @@ function normalizeMeal(raw: Record<string, unknown>): ModalMeal {
         tags: normalizeTags(raw.tags),
         ingredientIds,
         portionWeightG,
+        ingredientsData: draftIngredientsData(raw as unknown as Meal),
     };
 }
 
@@ -300,6 +306,35 @@ export default function AddEntryModal({
     const pickerStart = selectedIngredient
         ? defaultIngredientSelection(pickerOptions)
         : { unit: 'portion' as const, amount: 1 };
+
+    /** A meal added with its ingredients, possibly changed for this entry */
+    const handleMealConfirm = (selection: MealEntrySelection) => {
+        if (!selectedMeal) return;
+        const nutrition = entryNutrition(selection.ingredients, selection.servings);
+        const payload = entryIngredientsPayload(
+            selection.ingredients,
+            selectedMeal.ingredientsData.recipe,
+            selectedMeal.ingredientsData.recipe
+        );
+        onAdd({
+            mealType,
+            sourceType: 'MEAL',
+            sourceId: selectedMeal.id,
+            name: localizedName(selectedMeal.name, selectedMeal.nameEn, isEn),
+            quantity: selection.servings,
+            unit: 'portion',
+            baseQuantity: 1,
+            baseCalories: selectedMeal.calories,
+            baseProtein: selectedMeal.protein,
+            baseFat: selectedMeal.fat,
+            baseCarbs: selectedMeal.carbs,
+            calories: Math.round(nutrition.calories),
+            protein: round1(nutrition.protein),
+            fat: round1(nutrition.fat),
+            carbs: round1(nutrition.carbs),
+            ingredients: payload.ingredients,
+        });
+    };
 
     const handleConfirm = (selection: AmountSelection) => {
         if (!activeItem || selection.baseQty <= 0) return;
@@ -511,7 +546,21 @@ export default function AddEntryModal({
 
             </div>
 
-            {activeItem && (
+            {activeTab === 'MEAL' && selectedMeal && selectedMeal.ingredientsData.recipe.length > 0 && (
+                <MealEntryModal
+                    key={selectedMeal.id}
+                    title={localizedName(selectedMeal.name, selectedMeal.nameEn, isEn)}
+                    subtitle={mealLabel}
+                    data={selectedMeal.ingredientsData}
+                    initialServings={1}
+                    warnings={activeWarnings}
+                    confirmLabel={t('addEntry.submit')}
+                    onConfirm={handleMealConfirm}
+                    onClose={closePicker}
+                />
+            )}
+
+            {activeItem && !(activeTab === 'MEAL' && selectedMeal && selectedMeal.ingredientsData.recipe.length > 0) && (
                 <AmountPickerModal
                     key={activeItem.id}
                     title={localizedName(activeItem.name, activeItem.nameEn, isEn)}
