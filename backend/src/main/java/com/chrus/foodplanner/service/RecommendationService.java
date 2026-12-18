@@ -8,6 +8,7 @@ import com.chrus.foodplanner.model.enums.MealSourceEnum;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
 import com.chrus.foodplanner.util.EntryIngredients;
+import com.chrus.foodplanner.util.UnitConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,7 +58,8 @@ public class RecommendationService {
     private static final double CALORIE_PENALTY_WEIGHT = 50.0;
     private static final double CALORIE_PENALTY_AGAINST_GOAL_WEIGHT = 100.0;
 
-    private static final String GRAM_UNIT = "g";
+    // Share of the needed amount that counts as "enough"; absorbs rounding of scaled servings
+    private static final double FULL_COVERAGE_RATIO = 0.999;
 
     private static final List<MealTypeEnum> DEFAULT_MEAL_TYPES = List.of(
             MealTypeEnum.BREAKFAST,
@@ -214,6 +216,7 @@ public class RecommendationService {
                     dailyTargets,
                     dieteticGoal,
                     calorieTolerance,
+                    simulatedPantry,
                     currentDate,
                     warnings
             );
@@ -236,7 +239,7 @@ public class RecommendationService {
                 // Update recency map and simulated pantry stock using the actual scaled servings
                 lastScheduledByMealId.put(meal.getId(), currentDate);
                 if (prioritizePantry && !simulatedPantry.isEmpty()) {
-                    consumeSimulatedPantry(meal, chosen.servings(), simulatedPantry);
+                    consumeSimulatedPantry(chosen, simulatedPantry);
                 }
 
                 slotResponses.add(mapToSlotResponse(chosen));
@@ -993,44 +996,11 @@ public class RecommendationService {
         double macroScore = macroCount > 0 ? (macroRatioSum / macroCount) * MAX_MACRO_SCORE : MAX_MACRO_SCORE;
         double nutritionScore = kcalScore + macroScore;
 
-        double pantryScore = 0.0;
-        List<String> matchedPantry = new ArrayList<>();
-        List<String> expiringSoon = new ArrayList<>();
-
-        if (prioritizePantry && !simulatedPantry.isEmpty()
-                && meal.getIngredients() != null && !meal.getIngredients().isEmpty()) {
-            int totalIngredients = 0;
-            int matchedCount = 0;
-            double urgencyPoints = 0.0;
-
-            for (MealIngredient mi : meal.getIngredients()) {
-                Ingredient ing = mi.getIngredient();
-                if (ing == null) {
-                    continue;
-                }
-                totalIngredients++;
-                PantryStockInfo stock = simulatedPantry.get(ing.getId());
-                if (stock != null && stock.isAvailable()) {
-                    matchedCount++;
-                    matchedPantry.add(ing.getName());
-
-                    if (stock.minDaysUntilExpiration != null) {
-                        if (stock.minDaysUntilExpiration <= EXPIRING_SOON_DAYS) {
-                            urgencyPoints += 10.0;
-                            expiringSoon.add(ing.getName());
-                        } else if (stock.minDaysUntilExpiration <= EXPIRING_WEEK_DAYS) {
-                            urgencyPoints += 5.0;
-                        }
-                    }
-                }
-            }
-
-            if (totalIngredients > 0) {
-                double coverageScore = ((double) matchedCount / totalIngredients) * MAX_PANTRY_COVERAGE_SCORE;
-                double cappedUrgency = Math.min(MAX_PANTRY_URGENCY_SCORE, urgencyPoints);
-                pantryScore = coverageScore + cappedUrgency;
-            }
-        }
+        List<PantryNeed> pantryNeeds = prioritizePantry ? buildPantryNeeds(meal, servings) : List.of();
+        PantryOutcome pantry = evaluatePantry(pantryNeeds, simulatedPantry, Map.of());
+        double pantryScore = pantry.score();
+        List<String> matchedPantry = pantry.matched();
+        List<String> expiringSoon = pantry.expiringSoon();
 
         double recencyScore;
         LocalDate lastUsed = lastScheduledByMealId.get(meal.getId());
@@ -1057,8 +1027,141 @@ public class RecommendationService {
                 pantryScore,
                 recencyScore,
                 matchedPantry,
-                expiringSoon
+                expiringSoon,
+                pantryNeeds
         );
+    }
+
+    /*
+     * Grams of every recipe ingredient needed for the planned servings.
+     */
+    private List<PantryNeed> buildPantryNeeds(Meal meal, double servings) {
+        if (meal.getIngredients() == null || meal.getIngredients().isEmpty()) {
+            return List.of();
+        }
+        double scaleFactor = servings / Math.max(1, meal.getDefaultServings());
+        List<PantryNeed> needs = new ArrayList<>();
+        for (MealIngredient mi : meal.getIngredients()) {
+            Ingredient ing = mi.getIngredient();
+            if (ing == null) {
+                continue;
+            }
+            needs.add(new PantryNeed(ing.getId(), ing.getName(), mi.getWeightG() * scaleFactor));
+        }
+        return needs;
+    }
+
+    /*
+     * Scores how well the pantry covers a meal. Each ingredient counts by the share of its needed amount
+     * that is in stock (stock already claimed by earlier meals of the same day is left out), and is listed
+     * as matched or expiring only when the stock covers the whole amount.
+     */
+    private PantryOutcome evaluatePantry(
+            List<PantryNeed> needs,
+            Map<UUID, PantryStockInfo> pantry,
+            Map<UUID, Double> claimedGrams) {
+        if (needs.isEmpty() || pantry.isEmpty()) {
+            return new PantryOutcome(0.0, new ArrayList<>(), new ArrayList<>());
+        }
+
+        double coverageSum = 0.0;
+        double urgencyPoints = 0.0;
+        List<String> matched = new ArrayList<>();
+        List<String> expiringSoon = new ArrayList<>();
+
+        for (PantryNeed need : needs) {
+            PantryStockInfo stock = pantry.get(need.ingredientId());
+            if (stock == null || !stock.isAvailable()) {
+                continue;
+            }
+            double coverage;
+            if (stock.hasUnknownWeight) {
+                // Stock without a known weight cannot be measured, so it is treated as enough
+                coverage = 1.0;
+            } else {
+                double available = stock.remainingGrams - claimedGrams.getOrDefault(need.ingredientId(), 0.0);
+                if (available <= 0.0) {
+                    continue;
+                }
+                coverage = need.grams() > 0.0 ? Math.min(1.0, available / need.grams()) : 1.0;
+            }
+            coverageSum += coverage;
+            boolean enough = coverage >= FULL_COVERAGE_RATIO;
+            if (enough) {
+                matched.add(need.name());
+            }
+
+            if (stock.minDaysUntilExpiration != null) {
+                if (stock.minDaysUntilExpiration <= EXPIRING_SOON_DAYS) {
+                    urgencyPoints += 10.0 * coverage;
+                    if (enough) {
+                        expiringSoon.add(need.name());
+                    }
+                } else if (stock.minDaysUntilExpiration <= EXPIRING_WEEK_DAYS) {
+                    urgencyPoints += 5.0 * coverage;
+                }
+            }
+        }
+
+        double coverageScore = (coverageSum / needs.size()) * MAX_PANTRY_COVERAGE_SCORE;
+        double score = coverageScore + Math.min(MAX_PANTRY_URGENCY_SCORE, urgencyPoints);
+        return new PantryOutcome(score, matched, expiringSoon);
+    }
+
+    /*
+     * Rescores the pantry part of a day's meals in slot order, so meals of the same day
+     * do not count on the same stock twice. Returns the candidates with adjusted scores.
+     */
+    private List<ScoredCandidate> applySharedPantry(List<ScoredCandidate> combo, Map<UUID, PantryStockInfo> pantry) {
+        if (pantry.isEmpty()) {
+            return combo;
+        }
+        Map<UUID, Double> claimed = new HashMap<>();
+        List<ScoredCandidate> adjusted = new ArrayList<>(combo.size());
+        for (ScoredCandidate candidate : combo) {
+            if (claimed.isEmpty()) {
+                adjusted.add(candidate);
+            } else {
+                PantryOutcome outcome = evaluatePantry(candidate.pantryNeeds(), pantry, claimed);
+                adjusted.add(new ScoredCandidate(
+                        candidate.meal(),
+                        candidate.slotType(),
+                        candidate.servings(),
+                        candidate.macros(),
+                        candidate.leadingIngredient(),
+                        candidate.totalScore() - candidate.pantryScore() + outcome.score(),
+                        candidate.nutritionScore(),
+                        outcome.score(),
+                        candidate.recencyScore(),
+                        outcome.matched(),
+                        outcome.expiringSoon(),
+                        candidate.pantryNeeds()
+                ));
+            }
+            for (PantryNeed need : candidate.pantryNeeds()) {
+                if (pantry.containsKey(need.ingredientId())) {
+                    claimed.merge(need.ingredientId(), need.grams(), Double::sum);
+                }
+            }
+        }
+        return adjusted;
+    }
+
+    /*
+     * Pantry score lost by a combination because its meals share the same stock.
+     */
+    private double sharedPantryLoss(List<ScoredCandidate> combo, Map<UUID, PantryStockInfo> pantry) {
+        if (pantry.isEmpty()) {
+            return 0.0;
+        }
+        double before = 0.0;
+        double after = 0.0;
+        List<ScoredCandidate> adjusted = applySharedPantry(combo, pantry);
+        for (int i = 0; i < combo.size(); i++) {
+            before += combo.get(i).pantryScore();
+            after += adjusted.get(i).pantryScore();
+        }
+        return before - after;
     }
 
     private DaySelectionResult findBestDayCombination(
@@ -1066,6 +1169,7 @@ public class RecommendationService {
             MacroSummary dailyTargets,
             DieteticGoalEnum goal,
             double calorieTolerance,
+            Map<UUID, PantryStockInfo> pantry,
             LocalDate date,
             List<String> warnings) {
 
@@ -1079,7 +1183,7 @@ public class RecommendationService {
         double minCalories = dailyTargetCalories * (1.0 - toleranceBelow);
         double maxCalories = dailyTargetCalories * (1.0 + toleranceAbove);
 
-        CombinationSearchState state = new CombinationSearchState(dailyTargets, goal, minCalories, maxCalories);
+        CombinationSearchState state = new CombinationSearchState(dailyTargets, goal, minCalories, maxCalories, pantry);
         searchCombinationsRecursive(
                 0,
                 topKPerSlot,
@@ -1093,6 +1197,16 @@ public class RecommendationService {
                 state
         );
 
+        DaySelectionResult best = pickBestResult(state, calorieTolerance, date, warnings);
+        // Meals later in the day get pantry matches only for stock left by earlier meals
+        return new DaySelectionResult(applySharedPantry(best.chosenCandidates(), pantry), best.totalScore());
+    }
+
+    private DaySelectionResult pickBestResult(
+            CombinationSearchState state,
+            double calorieTolerance,
+            LocalDate date,
+            List<String> warnings) {
         if (state.bestStrict != null) {
             return state.bestStrict;
         }
@@ -1125,8 +1239,10 @@ public class RecommendationService {
             boolean withinCalorieTolerance = currentCalories >= state.minCalories
                     && currentCalories <= state.maxCalories;
             double caloriePenalty = calorieDeviationPenalty(currentCalories, state.targetCalories, state.goal);
-            // Meal scores only check macros per slot, so the day total is balanced here
-            double balancedScore = currentScore - dayMacroPenalty(currentCombo, state.targetMacros);
+            // Meal scores only check macros per slot, so the day total is balanced here,
+            // and pantry stock shared by several meals of the day is counted once
+            double balancedScore = currentScore - dayMacroPenalty(currentCombo, state.targetMacros)
+                    - sharedPantryLoss(currentCombo, state.pantry);
             double adjustedScore = balancedScore - caloriePenalty;
 
             if (allUniqueMeals && allUniqueLeading && withinCalorieTolerance) {
@@ -1211,10 +1327,11 @@ public class RecommendationService {
                     : null;
 
             PantryStockInfo info = stockMap.computeIfAbsent(ingId, k -> new PantryStockInfo());
-            if (GRAM_UNIT.equalsIgnoreCase(pi.getUnit())) {
-                info.remainingGrams += pi.getAmount();
+            Double grams = UnitConverter.toGrams(pi.getAmount(), pi.getUnit(), pi.getIngredient());
+            if (grams != null) {
+                info.remainingGrams += grams;
             } else {
-                info.hasNonGramUnits = true;
+                info.hasUnknownWeight = true;
             }
             if (daysLeft != null && (info.minDaysUntilExpiration == null || daysLeft < info.minDaysUntilExpiration)) {
                 info.minDaysUntilExpiration = daysLeft;
@@ -1223,23 +1340,11 @@ public class RecommendationService {
         return stockMap;
     }
 
-    private void consumeSimulatedPantry(
-            Meal meal,
-            double plannedServings,
-            Map<UUID, PantryStockInfo> simulatedPantry) {
-        if (meal.getIngredients() == null) {
-            return;
-        }
-        int defaultServings = Math.max(1, meal.getDefaultServings());
-        double scaleFactor = plannedServings / defaultServings;
-
-        for (MealIngredient mi : meal.getIngredients()) {
-            if (mi.getIngredient() == null) {
-                continue;
-            }
-            PantryStockInfo stock = simulatedPantry.get(mi.getIngredient().getId());
+    private void consumeSimulatedPantry(ScoredCandidate chosen, Map<UUID, PantryStockInfo> simulatedPantry) {
+        for (PantryNeed need : chosen.pantryNeeds()) {
+            PantryStockInfo stock = simulatedPantry.get(need.ingredientId());
             if (stock != null && stock.remainingGrams > 0) {
-                stock.remainingGrams = Math.max(0.0, stock.remainingGrams - (mi.getWeightG() * scaleFactor));
+                stock.remainingGrams = Math.max(0.0, stock.remainingGrams - need.grams());
             }
         }
     }
@@ -1383,8 +1488,15 @@ public class RecommendationService {
             double pantryScore,
             double recencyScore,
             List<String> matchedPantryIngredients,
-            List<String> expiringSoonIngredients
+            List<String> expiringSoonIngredients,
+            List<PantryNeed> pantryNeeds
     ) {
+    }
+
+    private record PantryNeed(UUID ingredientId, String name, double grams) {
+    }
+
+    private record PantryOutcome(double score, List<String> matched, List<String> expiringSoon) {
     }
 
     private record DaySelectionResult(List<ScoredCandidate> chosenCandidates, double totalScore) {
@@ -1405,11 +1517,12 @@ public class RecommendationService {
 
     private static class PantryStockInfo {
         double remainingGrams = 0.0;
-        boolean hasNonGramUnits = false;
+        // Stock in a unit with no known weight (e.g. pieces of a product without a piece weight)
+        boolean hasUnknownWeight = false;
         Long minDaysUntilExpiration = null;
 
         boolean isAvailable() {
-            return remainingGrams > 0.0 || hasNonGramUnits;
+            return remainingGrams > 0.0 || hasUnknownWeight;
         }
     }
 
@@ -1419,6 +1532,7 @@ public class RecommendationService {
         final DieteticGoalEnum goal;
         final double minCalories;
         final double maxCalories;
+        final Map<UUID, PantryStockInfo> pantry;
 
         DaySelectionResult bestStrict;
         double bestStrictScore = Double.NEGATIVE_INFINITY;
@@ -1429,12 +1543,18 @@ public class RecommendationService {
         DaySelectionResult bestAny;
         double bestAnyScore = Double.NEGATIVE_INFINITY;
 
-        CombinationSearchState(MacroSummary targetMacros, DieteticGoalEnum goal, double minCalories, double maxCalories) {
+        CombinationSearchState(
+                MacroSummary targetMacros,
+                DieteticGoalEnum goal,
+                double minCalories,
+                double maxCalories,
+                Map<UUID, PantryStockInfo> pantry) {
             this.targetCalories = targetMacros.calories();
             this.targetMacros = targetMacros;
             this.goal = goal;
             this.minCalories = minCalories;
             this.maxCalories = maxCalories;
+            this.pantry = pantry;
         }
     }
 }

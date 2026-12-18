@@ -449,6 +449,112 @@ class RecommendationServiceTest {
         return recommendationService.generatePlanPreview(request, user);
     }
 
+    /**
+     * Verifies that a pantry product covering only part of the needed amount gives partial pantry points
+     * and no Zero Waste match.
+     */
+    @Test
+    void shouldNotMatchPantryProduct_whenStockIsTooSmallForMeal() {
+        User user = createUser();
+        LocalDate date = LocalDate.now();
+        Ingredient basil = createIngredient("Basil", 25.0, 3.0, 0.5, 3.0);
+        Meal salad = createMeal("Basil Salad", basil, 20.0);
+        mockPantry(user, pantryItem(basil, 5.0, "g", date.plusDays(1)));
+
+        GeneratedPlanResponse response = generateWithPantry(user, date, List.of(salad), List.of(MealTypeEnum.BREAKFAST));
+
+        GeneratedMealSlotResponse slot = response.getDays().get(0).getMeals().get(0);
+        assertThat(slot.getMatchedPantryIngredients()).isEmpty();
+        assertThat(slot.getExpiringSoonIngredients()).isEmpty();
+        // 5 g of 20 g: a quarter of coverage (15) and a quarter of urgency (10)
+        assertThat(slot.getPantryScore()).isEqualTo(6.3);
+    }
+
+    /**
+     * Verifies that two meals of the same day do not both count on the same pantry stock:
+     * only the earlier meal gets the Zero Waste match when the stock is enough for one of them.
+     */
+    @Test
+    void shouldMatchSharedPantryProductOnlyOnce_whenStockIsEnoughForOneMeal() {
+        User user = createUser();
+        LocalDate date = LocalDate.now();
+        Ingredient basil = createIngredient("Basil", 25.0, 3.0, 0.5, 3.0);
+        Meal toast = createMeal("Basil Toast", basil, 5.0);
+        Meal caprese = createMeal("Caprese", basil, 5.0);
+        mockPantry(user, pantryItem(basil, 6.0, "g", date.plusDays(1)));
+
+        GeneratedPlanResponse response = generateWithPantry(user, date, List.of(toast, caprese),
+                List.of(MealTypeEnum.BREAKFAST, MealTypeEnum.DINNER));
+
+        List<GeneratedMealSlotResponse> meals = response.getDays().get(0).getMeals();
+        assertThat(meals).hasSize(2);
+        assertThat(meals.get(0).getExpiringSoonIngredients()).containsExactly("Basil");
+        assertThat(meals.get(1).getExpiringSoonIngredients()).isEmpty();
+        assertThat(meals.get(1).getMatchedPantryIngredients()).isEmpty();
+    }
+
+    /**
+     * Verifies that pantry stock kept in pieces is converted to grams with the product's piece weight.
+     */
+    @Test
+    void shouldConvertPantryPiecesToGrams_whenCheckingStock() {
+        User user = createUser();
+        LocalDate date = LocalDate.now();
+        Ingredient egg = createIngredient("Egg", 140.0, 12.5, 10.0, 0.5);
+        egg.setPieceWeightG(50.0);
+        Meal omelette = createMeal("Omelette", egg, 150.0);
+
+        mockPantry(user, pantryItem(egg, 2.0, "szt.", null));
+        GeneratedMealSlotResponse tooFew = generateWithPantry(user, date, List.of(omelette),
+                List.of(MealTypeEnum.BREAKFAST)).getDays().get(0).getMeals().get(0);
+
+        mockPantry(user, pantryItem(egg, 3.0, "szt.", null));
+        GeneratedMealSlotResponse enough = generateWithPantry(user, date, List.of(omelette),
+                List.of(MealTypeEnum.BREAKFAST)).getDays().get(0).getMeals().get(0);
+
+        assertThat(tooFew.getMatchedPantryIngredients()).isEmpty();
+        assertThat(enough.getMatchedPantryIngredients()).containsExactly("Egg");
+    }
+
+    private GeneratedPlanResponse generateWithPantry(
+            User user,
+            LocalDate date,
+            List<Meal> meals,
+            List<MealTypeEnum> slots) {
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(meals);
+        when(userExclusionRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(dieteticProfileRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                eq(user.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+
+        MealPlanGenerateRequest request = new MealPlanGenerateRequest();
+        request.setDateFrom(date);
+        request.setDateTo(date);
+        request.setMealTypes(slots);
+        request.setPrioritizePantry(true);
+        request.setAutoScaleServings(false);
+        request.setServingsPerMeal(1.0);
+        return recommendationService.generatePlanPreview(request, user);
+    }
+
+    private void mockPantry(User user, PantryItem... items) {
+        Pantry pantry = new Pantry();
+        pantry.setId(UUID.randomUUID());
+        pantry.setUser(user);
+        when(pantryRepository.findByUserId(user.getId())).thenReturn(Optional.of(pantry));
+        when(pantryItemRepository.findAllByPantryIdOrderByExpirationDate(pantry.getId())).thenReturn(List.of(items));
+    }
+
+    private PantryItem pantryItem(Ingredient ingredient, double amount, String unit, LocalDate expirationDate) {
+        PantryItem item = new PantryItem();
+        item.setId(UUID.randomUUID());
+        item.setIngredient(ingredient);
+        item.setAmount(amount);
+        item.setUnit(unit);
+        item.setExpirationDate(expirationDate);
+        return item;
+    }
+
     private User createUser() {
         User user = new User();
         user.setId(UUID.randomUUID());
