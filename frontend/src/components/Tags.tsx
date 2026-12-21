@@ -47,7 +47,7 @@ export default function Tags() {
 
         const payload = toNamePayload(newNames);
         if (!payload) {
-            setError(t('tags.createError'));
+            setError(t('tags.nameRequired'));
             return;
         }
 
@@ -75,7 +75,7 @@ export default function Tags() {
 
         const payload = toNamePayload(editingNames);
         if (!payload) {
-            setError(t('tags.updateError'));
+            setError(t('tags.nameRequired'));
             return;
         }
 
@@ -104,9 +104,10 @@ export default function Tags() {
         }
     };
 
-    // The name in the interface language comes first and is required; the other one is optional
+    // The name in the interface language comes first; one of the two names is enough
     const nameOrder: Array<keyof NameFieldValues> = isEn ? ['en', 'pl'] : ['pl', 'en'];
-    const secondaryPlaceholder = isEn ? t('tags.namePlPlaceholder') : t('tags.nameEnPlaceholder');
+    const namePlaceholder = (lang: keyof NameFieldValues) =>
+        lang === 'pl' ? t('tags.namePlPlaceholder') : t('tags.nameEnPlaceholder');
 
     // The other language's name, or a note that the tag has only one name
     const otherLanguageName = (tag: Tag) => {
@@ -132,17 +133,16 @@ export default function Tags() {
             <h2 className="text-2xl font-bold text-emerald-600">{t('tags.title')}</h2>
 
             <form onSubmit={handleCreate} className="flex flex-wrap gap-3">
-                {nameOrder.map((lang, index) => (
+                {nameOrder.map((lang) => (
                     <input
                         key={lang}
                         type="text"
-                        placeholder={index === 0 ? t('tags.newPlaceholder') : secondaryPlaceholder}
+                        placeholder={namePlaceholder(lang)}
                         value={newNames[lang]}
                         onChange={(e) => setNewNames({ ...newNames, [lang]: e.target.value })}
                         minLength={2}
                         maxLength={30}
                         className="flex-1 min-w-48 border border-gray-300 p-2 rounded focus:outline-none focus:border-emerald-500"
-                        required={index === 0}
                     />
                 ))}
                 <button
@@ -175,7 +175,7 @@ export default function Tags() {
                         >
                             {editingId === tag.id ? (
                                 <div className="flex flex-1 flex-wrap items-center gap-2">
-                                    {nameOrder.map((lang, index) => (
+                                    {nameOrder.map((lang) => (
                                         <input
                                             key={lang}
                                             type="text"
@@ -183,7 +183,8 @@ export default function Tags() {
                                             onChange={(e) =>
                                                 setEditingNames({ ...editingNames, [lang]: e.target.value })
                                             }
-                                            placeholder={index === 0 ? undefined : secondaryPlaceholder}
+                                            placeholder={namePlaceholder(lang)}
+
                                             minLength={2}
                                             maxLength={30}
                                             className="flex-1 min-w-36 border border-gray-300 p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"

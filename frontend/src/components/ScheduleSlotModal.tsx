@@ -45,7 +45,7 @@ import {
     type AmountSelection,
     type AmountUnitOption,
 } from '../utils/amountUnits';
-import { DiceIcon, PotIcon } from './Icons';
+import { DiceIcon } from './Icons';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
@@ -686,10 +686,7 @@ export default function ScheduleSlotModal({
                                                 : 'text-gray-600 hover:text-gray-800'
                                         }`}
                                     >
-                                    <span className="inline-flex items-center justify-center gap-1.5">
-                                        <PotIcon />
                                         {t('calendar.slot.tabBatch')} ({activeBatches.length})
-                                    </span>
                                     </button>
                                 )}
                             </div>

@@ -12,8 +12,8 @@ interface BilingualNameFieldsProps {
 }
 
 /**
- * Polish and English name inputs. The field in the interface language comes first and is
- * marked as required; the other one is optional (the backend falls back to the given name).
+ * Polish and English name inputs. The field in the interface language comes first. One of the
+ * two names is enough: the backend uses it for the missing one.
  */
 export default function BilingualNameFields({
                                                 values,
@@ -29,14 +29,13 @@ export default function BilingualNameFields({
 
     return (
         <div className="flex flex-col gap-3">
-            {order.map((lang, index) => {
-                const primary = index === 0;
+            {order.map((lang) => {
                 return (
                     <div key={lang} className="flex flex-col gap-1">
                         <label className={labelClassName}>
-                            {t(lang === 'pl' ? 'nameFields.pl' : 'nameFields.en')}{' '}
-                            {primary ? '*' : t('nameFields.optional')}
+                            {t(lang === 'pl' ? 'nameFields.pl' : 'nameFields.en')}
                         </label>
+
                         <input
                             type="text"
                             value={values[lang]}

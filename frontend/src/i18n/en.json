@@ -356,7 +356,6 @@
   },
   "tags": {
     "title": "Tags",
-    "newPlaceholder": "New tag name (2–30 characters)",
     "add": "Add tag",
     "filterPlaceholder": "Filter available tags...",
     "empty": "No tags to display.",
@@ -372,10 +371,11 @@
     "no": "No",
     "edit": "Edit",
     "delete": "Delete",
-    "nameEnPlaceholder": "English name (optional)",
+    "nameEnPlaceholder": "English name (2–30 characters)",
     "nameEnMissing": "no English name",
-    "namePlPlaceholder": "Polish name (optional)",
-    "namePlMissing": "no Polish name"
+    "namePlPlaceholder": "Polish name (2–30 characters)",
+    "namePlMissing": "no Polish name",
+    "nameRequired": "Enter the tag name in Polish or English."
   },
   "tagSelector": {
     "defaultLabel": "Select tags",
@@ -384,12 +384,12 @@
     "loadError": "Failed to load the tag list.",
     "empty": "No matching tags.",
     "add": "Add tag",
-    "newPlaceholder": "New tag name (2–30 characters)",
     "create": "Add",
     "invalidLength": "Tag name must be between 2 and 30 characters.",
     "createError": "Failed to add the tag. It may already exist.",
-    "newEnPlaceholder": "English name (optional)",
-    "newPlPlaceholder": "Polish name (optional)"
+    "newEnPlaceholder": "English name",
+    "newPlPlaceholder": "Polish name",
+    "nameRequired": "Enter the tag name in Polish or English."
   },
   "userMenu": {
     "ariaLabel": "User menu",
@@ -543,7 +543,7 @@
     "delete": "Delete",
     "confirmDelete": "Delete meal?",
     "vitaminsTitle": "Vitamins",
-    "vitaminsHint": "Vitamin content and % of the recommended daily intake (RDI) based on your profile.",
+    "vitaminsHint": "Vitamin content and % of the reference daily intake (RDI) based on your profile.",
     "rws": "RDI",
     "vitaminNoData": "no data",
     "vitaminsPartial": "Some ingredients have no vitamin data, so the actual content may be higher.",
@@ -923,7 +923,7 @@
     "noPlannedData": "No planned meals in this period.",
     "noProfile": "Your dietetic profile is not set up, so the targets are default values.",
     "vitaminsTitle": "Vitamins (% RDI)",
-    "vitaminsHint": "Average daily intake compared with the recommended daily intake. Below 80% means a deficiency.",
+    "vitaminsHint": "Average daily intake compared with the reference daily intake (RDI). Below 80% means a deficiency.",
     "vitaminNames": {
       "VITAMIN_A": "Vitamin A",
       "VITAMIN_C": "Vitamin C",
@@ -947,7 +947,6 @@
   },
   "nameFields": {
     "pl": "Polish name",
-    "en": "English name",
-    "optional": "(optional)"
+    "en": "English name"
   }
 }

@@ -80,8 +80,12 @@ export default function TagSelector({
 
     const handleCreateTag = async () => {
         const payload = toNamePayload(newNames);
+        if (!payload) {
+            setCreateError(t('tagSelector.nameRequired'));
+            return;
+        }
         const lengths = [newNames.pl.trim(), newNames.en.trim()].filter(Boolean).map((n) => n.length);
-        if (!payload || lengths.some((len) => len < TAG_MIN_LENGTH || len > TAG_MAX_LENGTH)) {
+        if (lengths.some((len) => len < TAG_MIN_LENGTH || len > TAG_MAX_LENGTH)) {
             setCreateError(t('tagSelector.invalidLength'));
             return;
         }
@@ -183,7 +187,7 @@ export default function TagSelector({
             {allowCreate && creating && (
                 <div className="flex flex-col gap-1 bg-gray-50 border border-gray-200 rounded p-2">
                     <div className="flex flex-wrap gap-2">
-                        {/* The name in the interface language comes first; the other one is optional */}
+                        {/* The name in the interface language comes first; one of the two names is enough */}
                         {(isEn ? (['en', 'pl'] as const) : (['pl', 'en'] as const)).map((lang, index) => (
                             <input
                                 key={lang}
@@ -192,10 +196,9 @@ export default function TagSelector({
                                 value={newNames[lang]}
                                 maxLength={TAG_MAX_LENGTH}
                                 placeholder={
-                                    index === 0
-                                        ? t('tagSelector.newPlaceholder')
-                                        : t(isEn ? 'tagSelector.newPlPlaceholder' : 'tagSelector.newEnPlaceholder')
+                                    lang === 'pl' ? t('tagSelector.newPlPlaceholder') : t('tagSelector.newEnPlaceholder')
                                 }
+
                                 onChange={(e) => setNewNames({ ...newNames, [lang]: e.target.value })}
                                 onKeyDown={handleCreateKeyDown}
                                 className="flex-1 min-w-36 border border-gray-300 bg-white p-1.5 rounded text-sm focus:outline-none focus:border-emerald-500"

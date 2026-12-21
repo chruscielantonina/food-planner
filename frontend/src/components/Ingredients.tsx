@@ -13,9 +13,10 @@ type ListView = 'all' | 'mine' | 'unverified' | 'hidden';
 const USER_VIEWS: ListView[] = ['all', 'mine'];
 const ADMIN_VIEWS: ListView[] = ['all', 'unverified', 'hidden'];
 
-function sortVerifiedFirst(list: Ingredient[], isEn: boolean): Ingredient[] {
+// Lists are alphabetical; only search results put verified ingredients first
+function sortIngredients(list: Ingredient[], isEn: boolean, verifiedFirst: boolean): Ingredient[] {
     return [...list].sort((a, b) => {
-        if (a.verified !== b.verified) {
+        if (verifiedFirst && a.verified !== b.verified) {
             return Number(b.verified) - Number(a.verified);
         }
         const nameA = isEn && a.nameEn ? a.nameEn : a.name;
@@ -90,9 +91,11 @@ export default function Ingredients() {
         loadHiddenIngredients();
     }, [isAdmin, t]);
 
+    const isSearching = search.trim() !== '';
+
     const sortedIngredients = useMemo(
-        () => sortVerifiedFirst(ingredients, isEn),
-        [ingredients, isEn]
+        () => sortIngredients(ingredients, isEn, isSearching),
+        [ingredients, isEn, isSearching]
     );
 
     const unverifiedIngredients = useMemo(
@@ -111,12 +114,18 @@ export default function Ingredients() {
     // The hidden list is loaded once, so the search box filters it on the client
     const matchingHiddenIngredients = useMemo(
         () =>
-            sortVerifiedFirst(
+            sortIngredients(
                 hiddenIngredients.filter((item) => matchesIngredientQuery(item, search)),
-                isEn
+                isEn,
+                isSearching
             ),
-        [hiddenIngredients, search, isEn]
+        [hiddenIngredients, search, isEn, isSearching]
     );
+
+    // Users may hide only their own unverified ingredients, admins may hide any
+    const canHide = (ingredient: Ingredient) =>
+        isAdmin ||
+        (!ingredient.verified && currentUserId !== null && ingredient.userId === currentUserId);
 
     const views = isAdmin ? ADMIN_VIEWS : USER_VIEWS;
     const activeView: ListView = views.includes(view) ? view : 'all';
@@ -128,13 +137,6 @@ export default function Ingredients() {
                 : activeView === 'mine'
                     ? myIngredients
                     : sortedIngredients;
-
-    const viewCounts: Record<ListView, number> = {
-        all: sortedIngredients.length,
-        mine: myIngredients.length,
-        unverified: unverifiedIngredients.length,
-        hidden: matchingHiddenIngredients.length,
-    };
 
     const emptyMessage =
         activeView === 'hidden'
@@ -315,7 +317,7 @@ export default function Ingredients() {
                                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                         }`}
                     >
-                        {t(`ingredients.view.${v}`)} ({viewCounts[v]})
+                        {t(`ingredients.view.${v}`)}
                     </button>
                 ))}
             </div>
@@ -421,7 +423,7 @@ export default function Ingredients() {
                                             </button>
                                         )}
 
-                                        {(!ingredient.verified || isAdmin) && (
+                                        {canHide(ingredient) && (
                                             <button
                                                 type="button"
                                                 onClick={() => setHidingId(ingredient.id)}

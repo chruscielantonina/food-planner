@@ -4,7 +4,6 @@ import axiosClient from '../api/axiosClient';
 import type { DietProfileSummary, MealType } from '../types/diary';
 import {
     isScheduledMealEaten,
-    isScheduledMealPrepDay,
     type ApplyMealPlanRequest,
     type GeneratedDayPlanResponse,
     type GeneratedMealSlotResponse,
@@ -26,7 +25,7 @@ import { translatePlanWarning } from '../utils/mealSource';
 import { localizedName } from '../utils/localizedName';
 import { loadCalendarDraft, saveCalendarDraft } from '../utils/calendarDraft';
 import { isOverTarget, progressPercent } from '../utils/nutrition';
-import { DiceIcon, PotIcon } from './Icons';
+import { DiceIcon } from './Icons';
 
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
@@ -992,9 +991,6 @@ export default function Calendar() {
                                                     {/* Saved meals */}
                                                     {savedItems.map((item) => {
                                                         const eaten = isScheduledMealEaten(item);
-                                                        const isPrep =
-                                                            isScheduledMealPrepDay(item) ||
-                                                            Boolean(item.batchId);
 
                                                         return (
                                                             <div
@@ -1022,14 +1018,6 @@ export default function Calendar() {
                                                                                     0,
                                                                                     5
                                                                                 )}
-                                                                            </span>
-                                                                        )}
-                                                                        {isPrep && (
-                                                                            <span
-                                                                                title="Meal Prep"
-                                                                                className="mr-1 inline-block align-[-2px] text-gray-500"
-                                                                            >
-                                                                                <PotIcon className="w-3.5 h-3.5" />
                                                                             </span>
                                                                         )}
                                                                         {item.mealId ? (
