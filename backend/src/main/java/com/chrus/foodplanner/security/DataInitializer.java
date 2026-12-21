@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import javax.sql.DataSource;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -32,24 +33,12 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String @NonNull ... args) {
-        if (userRepository.findByEmail(adminEmail).isEmpty()) {
-            User admin = new User();
-            admin.setEmail(adminEmail);
-            admin.setPasswordHash(passwordEncoder.encode(adminPassword));
-            admin.setRole(RoleEnum.ADMIN);
-            admin.setFirstName("System");
-            admin.setLastName("Admin");
-            admin.setDateOfBirth(LocalDate.of(1990, 1, 1));
-
-            userRepository.save(admin);
-            System.out.println(">> Created default admin: " + adminEmail);
-        }
+        ensureAdminAccount();
 
         List<String> scripts = List.of(
                 "init-ingredients.sql",
                 "init-tags.sql",
                 "init-meals.sql"
-
         );
 
         for (String scriptName : scripts) {
@@ -60,6 +49,53 @@ public class DataInitializer implements CommandLineRunner {
                 populator.execute(dataSource);
                 System.out.println(">> Executed " + scriptName);
             }
+        }
+    }
+
+    /**
+     * Creates the default admin account, or brings an existing one in line with the configuration.
+     * ADMIN_EMAIL and ADMIN_PASSWORD from the environment are the source of truth: when the password
+     * was changed after the database had been created, the stored hash is replaced on the next startup,
+     * so the admin can always log in with the currently configured credentials.
+     */
+    private void ensureAdminAccount() {
+        if (adminPassword == null || adminPassword.isBlank()) {
+            System.out.println(">> ADMIN_PASSWORD is not set, default admin account was not created or updated");
+            return;
+        }
+
+        Optional<User> existing = userRepository.findByEmail(adminEmail);
+
+        if (existing.isEmpty()) {
+            User admin = new User();
+            admin.setEmail(adminEmail);
+            admin.setPasswordHash(passwordEncoder.encode(adminPassword));
+            admin.setRole(RoleEnum.ADMIN);
+            admin.setFirstName("System");
+            admin.setLastName("Admin");
+            admin.setDateOfBirth(LocalDate.of(1990, 1, 1));
+
+            userRepository.save(admin);
+            System.out.println(">> Created default admin: " + adminEmail);
+            return;
+        }
+
+        User admin = existing.get();
+        boolean changed = false;
+
+        if (!passwordEncoder.matches(adminPassword, admin.getPasswordHash())) {
+            admin.setPasswordHash(passwordEncoder.encode(adminPassword));
+            changed = true;
+        }
+
+        if (admin.getRole() != RoleEnum.ADMIN) {
+            admin.setRole(RoleEnum.ADMIN);
+            changed = true;
+        }
+
+        if (changed) {
+            userRepository.save(admin);
+            System.out.println(">> Updated default admin to match configuration: " + adminEmail);
         }
     }
 }
