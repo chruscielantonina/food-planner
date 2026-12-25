@@ -12,10 +12,18 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /**
  * Global REST exception handler extending Spring's {@link ResponseEntityExceptionHandler}
  * to return consistent RFC 9457 {@link ProblemDetail} error responses.
+ * It translates exceptions thrown by the application into HTTP statuses, so controllers do not have to handle errors
+ * themselves. The {@code detail} field of the response contains the message for the client.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+    /**
+     * Handles requests for a resource that does not exist or is not available to the user.
+     *
+     * @param ex the exception with a message describing the missing resource
+     * @return a {@link ProblemDetail} with status 404 (Not Found)
+     */
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleResourceNotFound(ResourceNotFoundException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
@@ -23,6 +31,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /**
+     * Handles invalid input data and operations that are not allowed in the current state.
+     *
+     * @param ex the exception with a message describing the problem
+     * @return a {@link ProblemDetail} with status 400 (Bad Request)
+     */
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
     public ProblemDetail handleBadRequest(RuntimeException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
@@ -30,6 +44,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /**
+     * Handles failed login attempts. The message does not reveal whether the email or the password was wrong.
+     *
+     * @param ex the exception thrown when the credentials are invalid
+     * @return a {@link ProblemDetail} with status 401 (Unauthorized)
+     */
     @ExceptionHandler(BadCredentialsException.class)
     public ProblemDetail handleBadCredentials(BadCredentialsException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
@@ -40,6 +60,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /**
+     * Handles attempts to perform an operation without the required permissions.
+     * A default message is used when the exception does not contain one.
+     *
+     * @param ex the exception thrown when access is denied
+     * @return a {@link ProblemDetail} with status 403 (Forbidden)
+     */
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         String detail = (ex.getMessage() != null && !ex.getMessage().isBlank())
@@ -50,6 +77,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /**
+     * Handles violations of database constraints, for example a duplicate value
+     * or an attempt to delete a record that is still in use.
+     *
+     * @param ex the exception thrown when a database constraint is violated
+     * @return a {@link ProblemDetail} with status 409 (Conflict)
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
