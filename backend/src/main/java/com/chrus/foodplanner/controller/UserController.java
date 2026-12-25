@@ -14,21 +14,23 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * REST controller for managing the currently authenticated user's account.
- * Provides endpoints for retrieving user details and account deletion.
+ * REST controller for managing user accounts.
+ * Authenticated users can view, update and delete their own account.
+ * Administrators can also browse all accounts and delete accounts of other users.
  */
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 public class UserController {
 
+    /** Service that handles the user account logic. */
     private final UserService userService;
 
     /**
      * Returns basic information about the currently authenticated user.
      *
      * @param currentUser the currently logged-in user, injected by Spring Security
-     * @return a simple string containing the user's data
+     * @return a {@link ResponseEntity} containing the user's data as a {@link UserResponse}
      */
     @GetMapping("/me")
     public ResponseEntity<UserResponse> me(@AuthenticationPrincipal User currentUser) {
@@ -43,7 +45,7 @@ public class UserController {
     }
 
     /**
-     * Updates the profile details of the currently authenticated user.
+     * Updates the first name, last name and date of birth of the currently authenticated user.
      * Requires all fields to be provided.
      *
      * @param currentUser the currently logged-in user
@@ -59,6 +61,12 @@ public class UserController {
         return ResponseEntity.ok("Account updated successfully.");
     }
 
+    /**
+     * Returns all user accounts sorted by email address. Requires ADMIN privileges.
+     *
+     * @param currentUser the currently logged-in administrator
+     * @return a {@link ResponseEntity} containing a list of {@link UserResponse} objects
+     */
     @GetMapping
     public ResponseEntity<List<UserResponse>> getAllUsers(@AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(userService.getAllUsers(currentUser));
@@ -78,10 +86,11 @@ public class UserController {
 
     /**
      * Deletes a specific user by their ID. Requires ADMIN privileges.
+     * Administrator accounts cannot be deleted.
      *
-     * @param currentUser the currently logged-in user
+     * @param currentUser the currently logged-in administrator
      * @param id the UUID of the user to delete
-     * @return a {@link ResponseEntity} with a success message
+     * @return a {@link ResponseEntity} with status 204 (No Content) upon successful deletion
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deleteUserByAdmin(

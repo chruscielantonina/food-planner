@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class DieteticProfileController {
 
+    /** Service that handles the dietetic profile logic and target calculations. */
     private final DieteticProfileService dieteticProfileService;
 
     /**
@@ -43,7 +44,8 @@ public class DieteticProfileController {
      * Gets the dietetic profile of the currently authenticated user.
      *
      * @param currentUser the currently logged-in user
-     * @return a {@link ResponseEntity} containing the user's {@link DieteticProfileResponse}
+     * @return a {@link ResponseEntity} containing the user's {@link DieteticProfileResponse},
+     *         or status 404 (Not Found) if the profile could not be retrieved
      */
     @GetMapping("/me")
     public ResponseEntity<DieteticProfileResponse> getMyProfile(@AuthenticationPrincipal User currentUser) {

@@ -14,19 +14,20 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * REST controller for managing food ingredients.
- * Provides endpoints to create, read, update, and delete ingredients in the shared community database.
- * It enforces security rules for editing unverified entries and soft-deleting user-owned records.
+ * REST controller for managing food ingredients in the shared community database.
+ * Provides endpoints to create, browse, search, update and delete ingredients.
+ * Administrators can additionally verify ingredients and restore the hidden ones.
  */
 @RestController
 @RequestMapping("/api/ingredients")
 @RequiredArgsConstructor
 public class IngredientController {
 
+    /** Service that handles the ingredient logic and permission checks. */
     private final IngredientService ingredientService;
 
     /**
-     * Creates a new ingredient.
+     * Creates a new ingredient. Ingredients added by administrators are verified automatically.
      *
      * @param currentUser the currently authenticated user
      * @param request the details of the ingredient to be created
@@ -64,9 +65,10 @@ public class IngredientController {
     }
 
     /**
-     * Searches for ingredients by their name.
+     * Searches visible ingredients by Polish name, English name, brand or barcode.
+     * Verified ingredients are listed first.
      *
-     * @param name the text to search for within ingredient names
+     * @param name the text to search for
      * @return a {@link ResponseEntity} containing a list of matching {@link IngredientResponse} objects
      */
     @GetMapping("/search")
@@ -78,6 +80,7 @@ public class IngredientController {
 
     /**
      * Gets a specific ingredient by its unique identifier.
+     * A hidden ingredient is available only to its author and administrators.
      *
      * @param currentUser the currently authenticated user requesting access
      * @param id the unique identifier of the ingredient
@@ -92,7 +95,7 @@ public class IngredientController {
     }
 
     /**
-     * Updates an existing ingredient.
+     * Updates an existing ingredient. Verified ingredients can be edited only by administrators.
      *
      * @param currentUser the currently authenticated user attempting the update
      * @param id the unique identifier of the ingredient to update
@@ -109,7 +112,8 @@ public class IngredientController {
     }
 
     /**
-     * Deletes a specific ingredient.
+     * Soft-deletes an ingredient by hiding it from users. Regular users can delete only their own
+     * unverified ingredients, while administrators can delete any ingredient.
      *
      * @param currentUser the currently authenticated user attempting the deletion
      * @param id the unique identifier of the ingredient to delete
@@ -125,9 +129,10 @@ public class IngredientController {
     }
 
     /**
-     * Verifies a specific ingredient to ensure community quality control.
+     * Verifies a specific ingredient, which protects it from being edited by regular users.
+     * Available to administrators only.
      *
-     * @param currentUser the currently authenticated user attempting the moderation
+     * @param currentUser the currently authenticated administrator
      * @param id the unique identifier of the ingredient to verify
      * @return a {@link ResponseEntity} containing the verified {@link IngredientResponse}
      */

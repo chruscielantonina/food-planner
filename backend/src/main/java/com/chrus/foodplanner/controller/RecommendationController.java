@@ -14,14 +14,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller exposing meal plan generation, plan application,
- * and single-meal recommendation endpoints.
+ * REST controller exposing meal plan generation, plan application, and single-meal recommendation endpoints.
+ * The generated plan is only a preview, so nothing is saved until the user approves it.
+ * All recommendations take into account the dietetic profile, exclusions and pantry of the authenticated user.
  */
 @RestController
 @RequestMapping("/api/recommendations")
 @RequiredArgsConstructor
 public class RecommendationController {
 
+    /** Service that generates meal plans and recommendations. */
     private final RecommendationService recommendationService;
 
     /**

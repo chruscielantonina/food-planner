@@ -27,6 +27,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PantryController {
 
+    /** Service that handles the pantry logic. */
     private final PantryService pantryService;
 
     /**

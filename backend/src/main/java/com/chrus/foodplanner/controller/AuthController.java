@@ -14,14 +14,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller responsible for handling authentication endpoints.
- * Provides APIs for user registration and login.
+ * REST controller responsible for handling authentication endpoints. Provides APIs for user registration, login
+ * and logout. After a successful login the client receives a JWT token, which must be sent with every request to
+ * secured endpoints.
  */
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
+    /** Service that handles registration and login. */
     private final UserService userService;
 
     /**

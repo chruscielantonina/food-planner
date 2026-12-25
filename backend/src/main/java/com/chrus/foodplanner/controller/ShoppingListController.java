@@ -23,6 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ShoppingListController {
 
+    /** Service that handles the shopping list logic. */
     private final ShoppingListService shoppingListService;
 
     /**

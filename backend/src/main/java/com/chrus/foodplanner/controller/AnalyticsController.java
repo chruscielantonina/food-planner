@@ -17,19 +17,21 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 /**
- * REST controller exposing daily nutritional balance, vitamin analytics,
- * and period summary endpoints.
+ * REST controller exposing daily nutritional balance, vitamin analytics, and period summary endpoints. All values
+ * are calculated from the entries in the user's meal schedule and compared with the targets from the dietetic
+ * profile. The endpoints only read data and never change the schedule.
  */
 @RestController
 @RequestMapping("/api/analytics")
 @RequiredArgsConstructor
 public class AnalyticsController {
 
+    /** Service that calculates the nutritional statistics. */
     private final AnalyticsService analyticsService;
 
     /**
      * Retrieves the daily caloric and macronutrient balance for the specified date
-     * (or today if omitted), including eaten/planned totals, targets, and remaining values (UC-6.1).
+     * (or today if omitted), including eaten/planned totals, targets, and remaining values.
      *
      * @param date        optional date in ISO format (YYYY-MM-DD); defaults to current date
      * @param currentUser the currently authenticated user
@@ -44,9 +46,9 @@ public class AnalyticsController {
 
     /**
      * Retrieves cumulative vitamin intake (A, C, D, E, B12), daily averages, RWS realization
-     * percentages, and deficiency flags for a single day or date range (UC-6.2).
+     * percentages, and deficiency flags for a single day or date range.
      *
-     * @param dateFrom    optional start date (YYYY-MM-DD); defaults to today if both dates are omitted
+     * @param dateFrom    optional start date (YYYY-MM-DD); defaults to {@code dateTo}, or to today if both are omitted
      * @param dateTo      optional end date (YYYY-MM-DD); defaults to {@code dateFrom} for single-day analysis
      * @param currentUser the currently authenticated user
      * @return HTTP 200 OK containing {@link VitaminAnalyticsResponse}
@@ -61,7 +63,7 @@ public class AnalyticsController {
 
     /**
      * Retrieves a period summary containing average daily calories, macronutrients, vitamin RWS
-     * coverage, deficiency alerts, and a day-by-day breakdown for the selected date range (UC-6.3).
+     * coverage, deficiency alerts, and a day-by-day breakdown for the selected date range.
      * Defaults to the last 7 days ending today when both dates are omitted.
      *
      * @param dateFrom    optional start date (YYYY-MM-DD)
