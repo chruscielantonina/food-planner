@@ -9,38 +9,64 @@ import {
     getValidStoredToken,
 } from '../utils/authToken';
 
+/** Data of the logged-in user, available in the whole application. */
 export interface AuthUser {
+    /** Unique identifier of the user. */
     id: string;
+    /** Email address used to log in. */
     email: string;
+    /** First name of the user. */
     firstName: string;
+    /** Last name of the user. */
     lastName: string;
+    /** Role of the user. */
     role?: string;
 }
 
+/** Login state and actions shared through the context. */
 interface AuthContextType {
+    /** True when the user is logged in. */
     isAuthenticated: boolean;
+    /** Role of the logged-in user, or null when nobody is logged in. */
     role: string | null;
+    /** Data of the logged-in user, or null until it is loaded. */
     user: AuthUser | null;
+    /** Stores the token and role received from the backend and marks the user as logged in. */
     login: (token: string, userRole: string) => void;
+    /** Logs the user out and clears the stored login data. */
     logout: () => void;
+    /** Loads the current data of the user from the backend. */
     refreshUser: () => Promise<void>;
 }
 
-// Longest delay accepted by setTimeout (about 24.8 days)
+/** Longest delay accepted by `setTimeout`, in milliseconds (about 24.8 days). */
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
-// The context is exported next to its provider on purpose; this file only loses fast refresh
+/**
+ * Context with the login state of the user. Its value is null outside of `AuthProvider`.
+ * It is exported next to its provider on purpose; the only cost is no fast refresh for this file.
+ */
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthContextType | null>(null);
 
+/**
+ * Provides the login state to the whole application. It keeps the token and role in `localStorage`, so the user
+ * stays logged in after the page is refreshed, and loads the user's data from the backend. The user is logged
+ * out automatically when the token expires or is rejected by the backend.
+ *
+ * @param children - the part of the application that uses the login state
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
-    // An expired token left from an earlier visit is dropped here, so the app starts on the welcome screen
+    /** Login state. An expired token from an earlier visit is dropped, so the app starts on the welcome screen. */
     const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => !!getValidStoredToken());
+    /** Role of the logged-in user, restored from the browser at the start. */
     const [role, setRole] = useState<string | null>(() =>
         getValidStoredToken() ? localStorage.getItem(ROLE_KEY) : null
     );
+    /** Data of the logged-in user, loaded after login. */
     const [user, setUser] = useState<AuthUser | null>(null);
 
+    /** Loads the data of the user and updates the stored role. */
     const refreshUser = useCallback(async () => {
         try {
             const res = await axiosClient.get<AuthUser>('/users/me');
@@ -50,10 +76,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setRole(res.data.role);
             }
         } catch {
-            // 401 is handled by the axiosClient interceptor
+            /** A 401 response is handled by the `axiosClient` interceptor. */
         }
     }, []);
 
+    /** Clears the stored login data and the state of the user. */
     const logout = useCallback(() => {
         clearStoredAuth();
 
@@ -62,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
     }, []);
 
-    // The user is cleared in logout(), so the effect only loads it after login
+    /** Loads the data of the user after login; it is cleared in `logout`. */
     useEffect(() => {
         if (!isAuthenticated) return;
 
@@ -72,13 +99,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loadUser();
     }, [isAuthenticated, refreshUser]);
 
-    // The backend rejected the token (401): log out so the router shows the welcome screen
+    /** Logs the user out when the backend rejects the token (401), so the welcome screen is shown. */
     useEffect(() => {
         window.addEventListener(AUTH_EXPIRED_EVENT, logout);
         return () => window.removeEventListener(AUTH_EXPIRED_EVENT, logout);
     }, [logout]);
 
-    // Log out on its own when the token expires while the app is open
+    /** Logs the user out when the token expires while the application is open. */
     useEffect(() => {
         if (!isAuthenticated) return;
 
@@ -93,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => window.clearTimeout(timer);
     }, [isAuthenticated, logout]);
 
+    /** Stores the token and role, and marks the user as logged in. */
     const login = (token: string, userRole: string) => {
         localStorage.setItem(TOKEN_KEY, token);
         localStorage.setItem(ROLE_KEY, userRole);
