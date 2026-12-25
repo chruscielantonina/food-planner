@@ -175,7 +175,6 @@ public class DieteticProfile {
                 ? 10 * weightKg + 6.25 * heightCm - 5 * age + 5
                 : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
 
-        // Physical activity level (PAL) values used in the Polish population nutrition norms
         double activityMultiplier = switch (activityLevel) {
             case SEDENTARY -> 1.4;
             case LIGHT -> 1.6;
