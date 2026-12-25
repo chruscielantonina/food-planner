@@ -10,5 +10,7 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public class AuthResponse {
+
+    /** Signed JWT token that the client sends with requests to secured endpoints. */
     private String token;
 }

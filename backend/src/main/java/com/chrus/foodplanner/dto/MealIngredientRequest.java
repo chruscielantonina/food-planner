@@ -13,9 +13,12 @@ import java.util.UUID;
  */
 @Data
 public class MealIngredientRequest {
+
+    /** ID of the ingredient used in the meal. */
     @NotNull(message = "Ingredient ID is required")
     private UUID ingredientId;
 
+    /** Weight of the ingredient in grams for the whole recipe. */
     @Positive(message = "Weight must be greater than zero")
     private double weightG;
 }

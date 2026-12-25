@@ -7,26 +7,32 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Response DTO representing a user's daily energy and macronutrient balance,
- * comparing eaten and planned meals against dietetic profile targets along with
- * remaining-to-consume indicators.
+ * Response DTO representing a user's daily energy and macronutrient balance. It compares eaten and planned meals
+ * against the dietetic profile targets and shows how much is left to consume or plan.
  */
 @Data
 @Builder
 public class DailyBalanceResponse {
+
+    /** Day to which the balance refers. */
     private LocalDate date;
+
+    /** True when the targets come from the user's dietetic profile, false when default values are used. */
     private boolean profileConfigured;
 
     /** Daily targets taken from DieteticProfile (or fallback defaults if unconfigured). */
     private MacroTotalsDto targets;
 
-    /** Sum of all scheduled meals for the day (both eaten and not yet eaten). */
+    /**
+     * Sum of all planned meals for the day, whether or not they were eaten. Entries added directly in the diary
+     * are left out.
+     */
     private MacroTotalsDto planned;
 
     /** Sum of meals marked as eaten (isEaten = true). */
     private MacroTotalsDto eaten;
 
-    /** Remaining values to consume today (targets - eaten). Negative means target exceeded. */
+    /** Values remaining to be eaten on that day (targets - eaten). Negative means target exceeded. */
     private MacroTotalsDto remainingToEat;
 
     /** Unallocated daily budget relative to all planned meals (targets - planned). */

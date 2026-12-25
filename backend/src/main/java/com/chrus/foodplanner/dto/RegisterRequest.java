@@ -15,12 +15,15 @@ import java.time.LocalDate;
 @Setter
 public class RegisterRequest {
 
+    /** First name of the user. */
     @NotBlank(message = "First name is required")
     private String firstName;
 
+    /** Last name of the user. */
     @NotBlank(message = "Last name is required")
     private String lastName;
 
+    /** Email address used to log in. It must not belong to an existing account. */
     @NotBlank(message = "Email is required")
     @Email(
             regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
@@ -28,10 +31,12 @@ public class RegisterRequest {
     )
     private String email;
 
+    /** Date of birth of the user. It must be in the past. */
     @NotNull(message = "Date of birth is required")
     @Past(message = "Date of birth must be in the past")
     private LocalDate dateOfBirth;
 
+    /** Plain text password. It is hashed before being saved. */
     @NotBlank(message = "Password is required")
     @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters long")
     @Pattern(

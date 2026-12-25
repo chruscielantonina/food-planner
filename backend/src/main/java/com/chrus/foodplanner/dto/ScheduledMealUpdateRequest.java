@@ -10,17 +10,34 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Data Transfer Object (DTO) representing the request payload for a partial update of a schedule entry.
+ * Fields that are null are left unchanged.
+ * It is also used to replace the meal and to move the entry between the calendar and the diary.
+ */
 @Data
 public class ScheduledMealUpdateRequest {
+
+    /** ID of the meal that replaces the current one. Cannot be combined with ingredientId. */
     private UUID mealId;
+
+    /** ID of the ingredient that replaces the current one. Cannot be combined with mealId. */
     private UUID ingredientId;
 
+    /** New number of servings of a meal, or grams of a standalone ingredient. */
     @Positive(message = "Servings / quantity must be positive")
     private Double servings;
 
+    /** True moves the entry to the diary, false moves it back to the calendar. */
     private Boolean isEaten;
+
+    /** New type of the meal during the day. */
     private MealTypeEnum mealType;
+
+    /** New date of the entry. */
     private LocalDate scheduledDate;
+
+    /** New time of the meal. */
     private LocalTime scheduledTime;
 
     /**
@@ -36,8 +53,6 @@ public class ScheduledMealUpdateRequest {
     @Valid
     private List<ScheduledMealIngredientRequest> ingredients;
 
-    /**
-     * When true, the entry goes back to its meal's recipe.
-     */
+    /** When true, the entry goes back to its meal's recipe. */
     private Boolean resetIngredients;
 }

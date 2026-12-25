@@ -13,9 +13,13 @@ import java.time.LocalDate;
 @Data
 public class ShoppingListCreateRequest {
 
+    /** Optional name of the list. */
     @Size(max = 100, message = "Shopping list name cannot exceed 100 characters")
     private String name;
 
+    /** Optional start of the date range. */
     private LocalDate dateFrom;
+
+    /** Optional end of the date range. */
     private LocalDate dateTo;
 }

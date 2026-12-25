@@ -17,7 +17,13 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 public class MealIngredientResponse {
+
+    /** Unique identifier of the meal ingredient entry. */
     private UUID id;
+
+    /** Full details of the ingredient. */
     private IngredientResponse ingredient;
+
+    /** Weight of the ingredient in grams for the whole recipe. */
     private double weightG;
 }

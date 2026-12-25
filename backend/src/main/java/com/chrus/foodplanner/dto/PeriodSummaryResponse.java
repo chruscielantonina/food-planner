@@ -7,17 +7,30 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Response DTO providing a period nutritional summary (UC-6.3), including average daily
- * calories and macronutrients, vitamin RWS coverage, deficiency alerts, and a day-by-day breakdown.
+ * Response DTO providing a period nutritional summary, including average daily calories and macronutrients,
+ * vitamin RWS coverage, deficiency alerts, and a day-by-day breakdown.
+ * The values are given separately for planned and eaten meals.
  */
 @Data
 @Builder
 public class PeriodSummaryResponse {
+
+    /** First day of the period. */
     private LocalDate dateFrom;
+
+    /** Last day of the period. */
     private LocalDate dateTo;
+
+    /** Number of days in the period. */
     private int totalDays;
+
+    /** Number of days with at least one planned meal. */
     private int daysWithPlannedMeals;
+
+    /** Number of days with at least one eaten meal. */
     private int daysWithEatenMeals;
+
+    /** True when the targets come from the user's dietetic profile, false when default values are used. */
     private boolean profileConfigured;
 
     /** Daily calorie and macro targets from DieteticProfile (or defaults). */

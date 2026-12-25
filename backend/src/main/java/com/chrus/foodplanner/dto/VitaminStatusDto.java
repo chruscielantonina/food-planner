@@ -6,12 +6,19 @@ import lombok.Data;
 /**
  * Represents intake metrics, RWS realization percentage, and deficiency status
  * for a single tracked vitamin over a day or date range.
+ * Planned and eaten meals are evaluated separately.
  */
 @Data
 @Builder
 public class VitaminStatusDto {
+
+    /** Technical code of the vitamin, for example VITAMIN_A. */
     private String code;
+
+    /** Polish name of the vitamin. */
     private String name;
+
+    /** Unit of the amounts: mg or mcg. */
     private String unit;
 
     /** Daily reference intake target (from DieteticProfile or fallback RWS). */
@@ -20,7 +27,9 @@ public class VitaminStatusDto {
     /** Cumulative target across the analyzed period (dailyTarget * totalDays). */
     private double periodTarget;
 
-    /** Total vitamin amount across all scheduled meals in the period. */
+    /**
+     * Total vitamin amount across all planned meals in the period. Entries added directly in the diary are left out.
+     */
     private double plannedTotal;
 
     /** Total vitamin amount across meals marked as eaten (isEaten = true). */
