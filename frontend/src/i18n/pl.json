@@ -954,5 +954,8 @@
   "nameFields": {
     "pl": "Nazwa po polsku",
     "en": "Nazwa po angielsku"
+  },
+  "notFound": {
+    "title": "404 - Nie znaleziono strony"
   }
 }

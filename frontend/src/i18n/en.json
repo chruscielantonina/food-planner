@@ -948,5 +948,8 @@
   "nameFields": {
     "pl": "Polish name",
     "en": "English name"
+  },
+  "notFound": {
+    "title": "404 - Page not found"
   }
 }
