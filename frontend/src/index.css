@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
-/*
+/**
  * App color palette.
  * Components use the emerald scale as the accent color and the gray scale for neutrals,
  * so the palette is changed here instead of in every component:
  * - emerald is redefined as a muted sage green,
  * - gray is redefined with the warm stone tones.
- * Macronutrients have their own colors (mustard protein, terracotta fat, steel blue carbs).
+ * Macronutrients have their own colors (mustard protein, terracotta fat, steel blue carbs):
+ * the 500 shade is used for progress bars and the 700 shade for text.
  * The dark theme below builds on these values.
  */
 @theme {
@@ -34,7 +35,6 @@
     --color-gray-900: oklch(21.6% 0.006 56.043);
     --color-gray-950: oklch(14.7% 0.004 49.25);
 
-    /* Macronutrient colors: 500 for progress bars, 700 for text */
     --color-protein-500: oklch(74% 0.12 85);
     --color-protein-700: oklch(55% 0.1 80);
     --color-fat-500: oklch(60% 0.11 35);
@@ -43,13 +43,13 @@
     --color-carbs-700: oklch(48% 0.07 245);
 }
 
-/*
+/**
  * Lets components use dark: variants when the dark theme is on.
  * :is() gives them a higher selector weight than the palette overrides below, so an explicit dark: class always wins.
  */
 @custom-variant dark (&:is(.dark, .dark *));
 
-/*
+/**
  * Dark theme.
  * The app is styled with the default Tailwind palette, so instead of adding
  * dark: variants to every component, the dark theme swaps the palette itself:
@@ -74,7 +74,6 @@
     --color-gray-800: #dde2e8;
     --color-gray-900: #eef1f4;
 
-    /* Dark tints of the accent: the sage 500 shade mixed into the dark background */
     --color-emerald-50: color-mix(in oklch, var(--color-emerald-500) 14%, #11161c);
     --color-emerald-100: color-mix(in oklch, var(--color-emerald-500) 20%, #11161c);
     --color-emerald-200: color-mix(in oklch, var(--color-emerald-500) 30%, #11161c);
@@ -99,18 +98,16 @@
     --color-blue-200: #1e3a6e;
 }
 
-/*
+/**
  * Utilities that share a palette variable with other utilities and need their own dark value.
  * :where() keeps the selector weight equal to a plain utility, so hover: and focus: variants still win.
  * Light text shades come from the default Tailwind palette, except emerald, which uses the sage scale.
  */
 @layer utilities {
-    /* Cards and dialogs: white surfaces become a dark surface, white text stays white */
     :where(.dark) .bg-white {
         background-color: #171c23;
     }
 
-    /* Accent text on dark surfaces: dark shades become light shades of the same hue */
     :where(.dark) .text-emerald-600 { color: oklch(76.5% 0.088 150); }
     :where(.dark) .text-emerald-700 { color: oklch(84.5% 0.071 150); }
     :where(.dark) .text-emerald-800 { color: oklch(90.5% 0.046 150); }
@@ -135,11 +132,9 @@
     :where(.dark) .text-fat-700 { color: oklch(76% 0.09 35); }
     :where(.dark) .text-carbs-700 { color: oklch(76% 0.06 245); }
 
-    /* Light text on the green top bar keeps its light sage shades */
     :where(.dark) .text-emerald-100 { color: oklch(95.0% 0.026 150); }
     :where(.dark) .text-emerald-200 { color: oklch(90.5% 0.046 150); }
 
-    /* Hover states that use the shades above */
     @media (hover: hover) {
         :where(.dark) .hover\:text-emerald-600:hover { color: oklch(76.5% 0.088 150); }
         :where(.dark) .hover\:text-emerald-700:hover { color: oklch(84.5% 0.071 150); }
@@ -158,7 +153,7 @@
     }
 }
 
-/*
+/**
  * Phones: iOS Safari zooms the page in when a field with text smaller than 16px gets focus,
  * so form fields use 16px text on small touch screens.
  */
