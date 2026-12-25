@@ -19,20 +19,28 @@ import java.util.Date;
 @Service
 public class JwtService {
 
+    /** Secret key used to sign tokens and verify their signatures. */
     @Value("${jwt.secret}")
     private String secret;
 
+    /** Token lifetime in milliseconds. */
     @Value("${jwt.expiration}")
     private long expirationMs;
 
+    /**
+     * Converts the configured secret into a key for the HMAC algorithm.
+     *
+     * @return the key used to sign and verify tokens
+     */
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
-     * Generates a secure JWT fot the authenticated user.
+     * Generates a signed JWT for the authenticated user.
+     * The token contains the user's email as the subject, the role and the expiration date.
      *
-     * @param user the user's email used as the token subject
+     * @param user the user for whom the token is generated
      * @return a signed JWT string
      */
     public String generateToken(User user) {
@@ -73,9 +81,12 @@ public class JwtService {
         }
     }
 
-    /*
-    Helper method: Verifies the token's cryptographic signature
-    using a secret key and extracts data from it (Claims)
+    /**
+     * Verifies the token's signature using the secret key and extracts the data (claims) from it.
+     * An exception is thrown if the token is malformed, expired or has an invalid signature.
+     *
+     * @param token the JWT string
+     * @return the claims stored in the token
      */
     private Claims parseClaims(String token) {
         return Jwts.parser()

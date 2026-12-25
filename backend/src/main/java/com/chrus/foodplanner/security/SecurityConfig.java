@@ -18,20 +18,22 @@ import java.util.List;
 
 /**
  * Main security configuration class for the application.
- * It defines the security filter chain, disables CSRF (since JWT is used),
- * configures CORS policies, sets up stateless session management,
- * answers requests without a valid token with 401 Unauthorized
- * and exposes the Swagger UI / OpenAPI documentation without authentication.
+ * It defines which endpoints are public, adds JWT authentication without server-side sessions
+ * and allows requests from the frontend application (CORS).
+ * Only the authentication endpoints and the Swagger UI / OpenAPI documentation are available without a token.
  */
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    /** Authenticates requests based on the JWT sent in the header. */
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     /**
      * Configures the security filter chain that handles HTTP security rules.
+     * CSRF protection is disabled, because the token is sent in a header and not in a cookie.
+     * Requests to protected endpoints without a valid token are answered with 401 Unauthorized.
      *
      * @param http the {@link HttpSecurity} to modify
      * @return the built {@link SecurityFilterChain}
@@ -58,7 +60,7 @@ public class SecurityConfig {
 
     /**
      * Configures Cross-Origin Resource Sharing (CORS) settings
-     * to allow communication with the frontend application.
+     * to allow communication with the frontend application running at {@code http://localhost:3000}.
      *
      * @return the CORS configuration source
      */

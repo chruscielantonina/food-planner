@@ -19,15 +19,30 @@ import java.util.Collections;
 /**
  * Filter responsible for intercepting incoming HTTP requests to validate JWT tokens.
  * If a valid token is found in the request header, it authenticates the user
- * within the Spring Security context.
+ * within the Spring Security context. Requests without a valid token are passed on unauthenticated,
+ * and {@link SecurityConfig} decides whether they are allowed.
  */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** Validates the token and reads the user's email from it. */
     private final JwtService jwtService;
+
+    /** Used to load the user to whom the token belongs. */
     private final UserRepository userRepository;
 
+    /**
+     * Reads the token from the {@code Authorization: Bearer} header and authenticates its owner.
+     * The {@link User} entity is stored as the principal, without any authorities.
+     * The request is always passed on to the next filter.
+     *
+     * @param request     the incoming HTTP request
+     * @param response    the HTTP response
+     * @param filterChain the remaining filters to execute
+     * @throws ServletException if one of the next filters fails
+     * @throws IOException      if an input or output error occurs
+     */
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,

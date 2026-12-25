@@ -7,12 +7,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * Configuration class responsible for the password encoding mechanism in the application.
+ * Passwords are never stored in plain text, only as hashes created by the encoder defined here.
+ * The same encoder is used to check the password during login.
  */
 @Configuration
 public class PasswordEncoderConfig {
 
     /**
-     * Provides the PasswordEncoder for the rest of the application to use.
+     * Provides the {@link PasswordEncoder} for the rest of the application to use.
      * Utilizes the BCrypt algorithm, which is an industry standard
      * for secure user password hashing.
      *
