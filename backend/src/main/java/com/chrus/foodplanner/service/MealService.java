@@ -15,16 +15,36 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Service responsible for managing meals, including creating, editing, publishing and deleting them.
+ * Users can browse public meals and their own private ones, filter them by tags and exclusions,
+ * mark them as favorites and create their own variants of existing meals.
+ */
 @Service
 @RequiredArgsConstructor
 public class MealService {
 
+    /** Provides access to the meals stored in the database. */
     private final MealRepository mealRepository;
+
+    /** Used to link ingredients to meals. */
     private final IngredientRepository ingredientRepository;
+
+    /** Used to link tags to meals. */
     private final TagRepository tagRepository;
+
+    /** Provides the exclusions of the user when meals are filtered. */
     private final UserExclusionRepository userExclusionRepository;
+
+    /** Provides access to the favorite meals of users. */
     private final UserFavoriteMealRepository userFavoriteMealRepository;
 
+    /**
+     * Retrieves all meals available to the user: public ones and their own.
+     *
+     * @param currentUser the currently authenticated user
+     * @return a list of available meals with the favorite ones marked
+     */
     @Transactional(readOnly = true)
     public List<MealResponse> getAllMeals(User currentUser) {
         List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
@@ -35,6 +55,14 @@ public class MealService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Creates a new meal together with its ingredients, tags and recipe steps.
+     * Meals created by an administrator are public right away, others are private.
+     *
+     * @param request     the data of the new meal
+     * @param currentUser the currently authenticated user
+     * @return the created meal
+     */
     @Transactional
     public MealResponse createMeal(MealRequest request, User currentUser) {
         Meal meal = new Meal();
@@ -86,6 +114,15 @@ public class MealService {
         return mapToResponse(savedMeal, false);
     }
 
+    /**
+     * Adds a meal to the user's favorites. Nothing changes if it has already been added.
+     *
+     * @param mealId      the unique identifier of the meal
+     * @param currentUser the currently authenticated user
+     * @return the meal marked as a favorite
+     * @throws ResourceNotFoundException if the meal does not exist
+     * @throws AccessDeniedException     if the meal is private and belongs to another user
+     */
     @Transactional
     public MealResponse addFavorite(UUID mealId, User currentUser) {
         Meal meal = mealRepository.findById(mealId)
@@ -105,6 +142,14 @@ public class MealService {
         return mapToResponse(meal, true);
     }
 
+    /**
+     * Removes a meal from the user's favorites.
+     *
+     * @param mealId      the unique identifier of the meal
+     * @param currentUser the currently authenticated user
+     * @return the meal no longer marked as a favorite
+     * @throws ResourceNotFoundException if the meal does not exist
+     */
     @Transactional
     public MealResponse removeFavorite(UUID mealId, User currentUser) {
         Meal meal = mealRepository.findById(mealId)
@@ -114,6 +159,7 @@ public class MealService {
         return mapToResponse(meal, false);
     }
 
+    /** Converts a {@link Meal} entity with its ingredients, tags and recipe steps to the response DTO. */
     private MealResponse mapToResponse(Meal meal, boolean isFavorite) {
         return MealResponse.builder()
                 .id(meal.getId())
@@ -187,6 +233,17 @@ public class MealService {
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
+    /**
+     * Replaces the data of an existing meal, including its ingredients, tags and recipe steps.
+     * Only the owner of the meal and administrators can edit it.
+     *
+     * @param id          the unique identifier of the meal to update
+     * @param request     the new data of the meal
+     * @param currentUser the currently authenticated user
+     * @return the updated meal
+     * @throws ResourceNotFoundException if the meal does not exist
+     * @throws AccessDeniedException     if the user is not allowed to edit the meal
+     */
     @Transactional
     public MealResponse updateMeal(java.util.UUID id, MealRequest request, User currentUser) {
         Meal meal = mealRepository.findById(id)
@@ -266,6 +323,15 @@ public class MealService {
         return mapToResponse(updatedMeal, isFav);
     }
 
+    /**
+     * Permanently deletes a meal and removes it from the favorites of all users.
+     * Its variants stay in the database as regular meals. Only the owner and administrators can delete it.
+     *
+     * @param id          the unique identifier of the meal to delete
+     * @param currentUser the currently authenticated user
+     * @throws ResourceNotFoundException if the meal does not exist
+     * @throws AccessDeniedException     if the user is not allowed to delete the meal
+     */
     @Transactional
     public void deleteMeal(UUID id, User currentUser) {
         Meal meal = mealRepository.findById(id)
@@ -277,12 +343,19 @@ public class MealService {
         }
 
         userFavoriteMealRepository.deleteAllByMealId(meal.getId());
-        // Variants of this meal stay as regular meals; detach them explicitly so the delete
-        // also works on databases created before parent_meal_id had ON DELETE SET NULL
         mealRepository.detachVariants(meal);
         mealRepository.delete(meal);
     }
 
+    /**
+     * Makes a private meal public, so that all users can see it. Only the owner can publish it.
+     *
+     * @param id          the unique identifier of the meal to publish
+     * @param currentUser the currently authenticated user
+     * @return the published meal
+     * @throws ResourceNotFoundException if the meal does not exist
+     * @throws AccessDeniedException     if the meal belongs to another user
+     */
     @Transactional
     public MealResponse publishMeal(UUID id, User currentUser) {
         Meal meal = mealRepository.findById(id)
@@ -299,6 +372,13 @@ public class MealService {
         return mapToResponse(savedMeal, isFav);
     }
 
+    /**
+     * Searches the meals available to the user by name.
+     *
+     * @param name        the text to search for
+     * @param currentUser the currently authenticated user
+     * @return a list of matching meals
+     */
     @Transactional(readOnly = true)
     public List<MealResponse> searchMealsByName(String name, User currentUser) {
         List<Meal> foundMeals = mealRepository.searchAvailableByName(name, currentUser);
@@ -309,6 +389,14 @@ public class MealService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Filters the meals available to the user by tags and, optionally, by their dietary exclusions.
+     *
+     * @param tagIds           the tags a meal must have (all of them), or null to skip this filter
+     * @param filterExclusions whether to leave out meals with excluded ingredients or tags
+     * @param currentUser      the currently authenticated user
+     * @return a list of matching meals
+     */
     @Transactional(readOnly = true)
     public List<MealResponse> filterMeals(List<UUID> tagIds, boolean filterExclusions, User currentUser) {
         List<Meal> meals = mealRepository.findAllAvailableForUser(currentUser);
@@ -349,6 +437,7 @@ public class MealService {
                 .collect(Collectors.toList());
     }
 
+    /** Checks that a meal contains none of the excluded tags or ingredients, including its leading ingredient. */
     private boolean isMealAllowed(Meal meal, Set<UUID> excludedIngredientIds, Set<UUID> excludedTagIds) {
         if (meal.getTags() != null) {
             boolean hasExcludedTag = meal.getTags().stream()
@@ -366,6 +455,16 @@ public class MealService {
         return true;
     }
 
+    /**
+     * Creates a private variant of an existing meal, which the user can then edit.
+     * The copy contains the same ingredients, tags and recipe steps and stays linked to the original meal.
+     *
+     * @param baseMealId  the unique identifier of the meal to copy
+     * @param currentUser the currently authenticated user
+     * @return the created variant
+     * @throws ResourceNotFoundException if the meal does not exist
+     * @throws AccessDeniedException     if the meal is private and belongs to another user
+     */
     @Transactional
     public MealResponse cloneMeal(UUID baseMealId, User currentUser) {
         Meal baseMeal = mealRepository.findById(baseMealId)
@@ -376,7 +475,6 @@ public class MealService {
         }
 
         Meal clonedMeal = new Meal();
-        // The variant keeps the original names; the "Variant" badge marks it and the user can rename it
         clonedMeal.setName(baseMeal.getName());
         clonedMeal.setNameEn(baseMeal.getNameEn());
         clonedMeal.setRecipeSteps(baseMeal.getRecipeSteps() != null

@@ -18,11 +18,25 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Service responsible for managing the tags used to categorize meals and define dietary exclusions.
+ * Tags are shared by all users: anyone can add one, but only administrators can edit or delete them.
+ * Names are stored in lowercase and must be unique across both the Polish and English versions.
+ */
 @Service
 @RequiredArgsConstructor
 public class TagService {
+
+    /** Provides access to the tags stored in the database. */
     private final TagRepository tagRepository;
 
+    /**
+     * Creates a new tag after checking that none of its names is already used.
+     *
+     * @param request the Polish and/or English name of the tag
+     * @return the created tag
+     * @throws IllegalArgumentException if another tag already uses one of the names
+     */
     @Transactional
     public TagResponse create(TagRequest request) {
         String normalizedName = request.resolveName().toLowerCase();
@@ -40,6 +54,11 @@ public class TagService {
         return mapToResponse(savedTag);
     }
 
+    /**
+     * Retrieves all tags sorted alphabetically by their main name.
+     *
+     * @return a sorted list of tags
+     */
     @Transactional(readOnly = true)
     public List<TagResponse> findAllByOrderByNameAsc() {
         return tagRepository.findAllByOrderByNameAsc()
@@ -48,6 +67,17 @@ public class TagService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Changes the names of an existing tag. Only administrators can perform this action.
+     *
+     * @param currentUser the currently authenticated user
+     * @param id          the unique identifier of the tag to update
+     * @param request     the new names of the tag
+     * @return the updated tag
+     * @throws AccessDeniedException     if the user is not an administrator
+     * @throws ResourceNotFoundException if the tag does not exist
+     * @throws IllegalArgumentException  if another tag already uses one of the names
+     */
     @Transactional
     public TagResponse update(User currentUser, UUID id, TagRequest request) {
         if (currentUser.getRole() != RoleEnum.ADMIN) {
@@ -70,6 +100,14 @@ public class TagService {
         return mapToResponse(tag);
     }
 
+    /**
+     * Permanently deletes a tag. Only administrators can perform this action.
+     *
+     * @param currentUser the currently authenticated user
+     * @param id          the unique identifier of the tag to delete
+     * @throws AccessDeniedException     if the user is not an administrator
+     * @throws ResourceNotFoundException if the tag does not exist
+     */
     @Transactional
     public void delete(User currentUser, UUID id) {
         if (currentUser.getRole() != RoleEnum.ADMIN) {
@@ -95,6 +133,7 @@ public class TagService {
         return names;
     }
 
+    /** Converts a {@link Tag} entity to its response DTO. */
     private TagResponse mapToResponse(Tag tag) {
         return new TagResponse(tag.getId(), tag.getName(), tag.getNameEn());
     }

@@ -19,54 +19,95 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Service responsible for generating automatic meal plan previews, persisting approved plans
- * to the user's schedule, and recommending single meals or replacements tailored to remaining
- * daily calories, Zero Waste pantry stock, dietary constraints, and goal-aware portion scaling.
+ * Service responsible for generating meal plans and recommending single meals or replacements.
+ * Meals are scored by how well they match the nutritional targets, how much they use products from the pantry
+ * (Zero Waste) and how recently they were planned. User exclusions are always respected, and servings can be
+ * scaled to the dietetic goal. A generated plan is only a preview until the user approves it.
  */
 @Service
 @RequiredArgsConstructor
 public class RecommendationService {
 
+    /** Maximum number of days that can be planned at once. */
     private static final int MAX_PLAN_DAYS = 31;
+
+    /** Number of best meals per slot considered when combining a whole day. */
     private static final int TOP_K_PER_SLOT = 6;
+
+    /** Number of past days checked for recently planned meals. */
     private static final int RECENCY_LOOKBACK_DAYS = 7;
+
+    /** Number of days after which a repeated meal gets the full recency score again. */
     private static final double RECENCY_FULL_RECOVERY_DAYS = 7.0;
+
+    /** Products with at most this many days left get the most urgency points. */
     private static final long EXPIRING_SOON_DAYS = 3;
+
+    /** Products with at most this many days left get half of the urgency points. */
     private static final long EXPIRING_WEEK_DAYS = 7;
 
+    /** Smallest number of servings that automatic scaling can choose. */
     private static final double MIN_AUTO_SERVINGS = 0.5;
+
+    /** Largest number of servings that automatic scaling can choose. */
     private static final double MAX_AUTO_SERVINGS = 2.5;
 
+    /** Maximum points for matching the calorie target of a slot. */
     private static final double MAX_CALORIE_SCORE = 30.0;
+
+    /** Maximum points for matching the macronutrient targets of a slot. */
     private static final double MAX_MACRO_SCORE = 20.0;
+
+    /** Maximum points for having the ingredients of a meal in the pantry. */
     private static final double MAX_PANTRY_COVERAGE_SCORE = 15.0;
+
+    /** Maximum points for using pantry products that expire soon. */
     private static final double MAX_PANTRY_URGENCY_SCORE = 15.0;
+
+    /** Maximum points for a meal that has not been planned recently. */
     private static final double MAX_RECENCY_SCORE = 20.0;
 
-    // Day-level macro balance: penalty points per 100% relative deviation of the day's total from its target.
-    // Excess fat is penalised the most; extra protein the least, because it is the least harmful deviation.
+    /** Day-level macro balance: penalty points per 100% relative deviation of the day's total from its target. */
     private static final double DAY_MACRO_PENALTY_WEIGHT = 60.0;
+
+    /** Weight of exceeding the fat target; it is penalized the most. */
     private static final double FAT_EXCESS_WEIGHT = 1.0;
+
+    /** Weight of not reaching the fat target. */
     private static final double FAT_DEFICIT_WEIGHT = 0.5;
+
+    /** Weight of exceeding the protein target; it is penalized the least, as the least harmful deviation. */
     private static final double PROTEIN_EXCESS_WEIGHT = 0.25;
+
+    /** Weight of not reaching the protein target. */
     private static final double PROTEIN_DEFICIT_WEIGHT = 0.5;
+
+    /** Weight of any deviation from the carbohydrate target. */
     private static final double CARBS_DEVIATION_WEIGHT = 0.5;
 
-    // Goal-aware calorie window: when losing weight the day may go only slightly over the target,
-    // when gaining weight only slightly under it. Maintenance keeps the symmetric tolerance.
+    /**
+     * Largest calorie deviation allowed against the goal: over the target when losing weight,
+     * under it when gaining weight. Maintenance uses the same tolerance on both sides.
+     */
     private static final double GOAL_OPPOSITE_SIDE_TOLERANCE = 0.03;
+
+    /** Penalty points per 100% deviation from the calorie target. */
     private static final double CALORIE_PENALTY_WEIGHT = 50.0;
+
+    /** Penalty points per 100% deviation from the calorie target in the direction opposite to the goal. */
     private static final double CALORIE_PENALTY_AGAINST_GOAL_WEIGHT = 100.0;
 
-    // Share of the needed amount that counts as "enough"; absorbs rounding of scaled servings
+    /** Share of the needed amount that counts as "enough"; absorbs rounding of scaled servings. */
     private static final double FULL_COVERAGE_RATIO = 0.999;
 
+    /** Meals of the day planned when neither the request nor the profile specifies them. */
     private static final List<MealTypeEnum> DEFAULT_MEAL_TYPES = List.of(
             MealTypeEnum.BREAKFAST,
             MealTypeEnum.LUNCH,
             MealTypeEnum.DINNER
     );
 
+    /** Share of the daily targets assigned to each meal of the day. */
     private static final Map<MealTypeEnum, Double> DEFAULT_SLOT_WEIGHTS = Map.of(
             MealTypeEnum.BREAKFAST, 0.25,
             MealTypeEnum.SECOND_BREAKFAST, 0.10,
@@ -75,6 +116,7 @@ public class RecommendationService {
             MealTypeEnum.DINNER, 0.20
     );
 
+    /** Tag names (Polish and English) that assign a meal to a specific meal of the day. */
     private static final Map<MealTypeEnum, Set<String>> MEAL_TYPE_TAG_ALIASES = Map.of(
             MealTypeEnum.BREAKFAST, Set.of("breakfast", "śniadanie", "sniadanie"),
             MealTypeEnum.SECOND_BREAKFAST, Set.of("second_breakfast", "second breakfast", "drugie śniadanie", "drugie sniadanie"),
@@ -83,14 +125,38 @@ public class RecommendationService {
             MealTypeEnum.DINNER, Set.of("dinner", "kolacja")
     );
 
+    /** Provides the meals available to the user. */
     private final MealRepository mealRepository;
+
+    /** Provides the nutritional targets, goal and preferred meals of the day. */
     private final DieteticProfileRepository dieteticProfileRepository;
+
+    /** Provides the ingredients and tags excluded by the user. */
     private final UserExclusionRepository userExclusionRepository;
+
+    /** Provides the user's favorite meals. */
     private final UserFavoriteMealRepository userFavoriteMealRepository;
+
+    /** Used to find the user's pantry. */
     private final PantryRepository pantryRepository;
+
+    /** Provides the products stored in the pantry. */
     private final PantryItemRepository pantryItemRepository;
+
+    /** Provides the meals already planned and saves the approved plan. */
     private final ScheduledMealRepository scheduledMealRepository;
 
+    /**
+     * Generates a plan preview for the given date range without saving it.
+     * Days are built one after another: meals are scored for each slot, and then the best combination
+     * for the whole day is chosen, preferably within the calorie tolerance and with different leading ingredients.
+     * The pantry stock used and the meals chosen on earlier days are taken into account on the next ones.
+     *
+     * @param request     the date range, meal source, slots and other generation settings
+     * @param currentUser the currently authenticated user
+     * @return the generated days with warnings about conditions that could not be met
+     * @throws IllegalArgumentException if the date range is invalid or no meals meet the requirements
+     */
     @Transactional(readOnly = true)
     public GeneratedPlanResponse generatePlanPreview(MealPlanGenerateRequest request, User currentUser) {
         LocalDate dateFrom = request.getDateFrom();
@@ -107,7 +173,6 @@ public class RecommendationService {
 
         List<String> warnings = new ArrayList<>();
 
-        // Step 1: Hard filtering by meal source, excluded ingredients, and excluded tags
         List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
         if (availableMeals.isEmpty()) {
             throw new IllegalArgumentException("No available meals found to generate a plan.");
@@ -123,7 +188,6 @@ public class RecommendationService {
             throw new IllegalArgumentException("No eligible meals remain after applying user exclusions.");
         }
 
-        // Step 2: Load daily targets, goal, and meal slots from DieteticProfile
         Optional<DieteticProfile> profileOpt = dieteticProfileRepository.findByUserId(currentUser.getId());
         DieteticGoalEnum dieteticGoal = resolveDieteticGoal(profileOpt);
         List<MealTypeEnum> targetSlots = resolveMealTypes(request.getMealTypes(), profileOpt);
@@ -137,7 +201,6 @@ public class RecommendationService {
                 ? request.getCalorieTolerancePercent()
                 : 5) / 100.0;
 
-        // Precompute single-serving base macros, effective leading ingredient, and allowed meal types from tags
         Map<UUID, MacroSummary> baseMacrosByMealId = new HashMap<>();
         Map<UUID, Ingredient> leadingByMealId = new HashMap<>();
         Map<UUID, Set<MealTypeEnum>> allowedSlotsByMealId = new HashMap<>();
@@ -147,7 +210,6 @@ public class RecommendationService {
             allowedSlotsByMealId.put(meal.getId(), resolveAllowedMealTypesFromTags(meal));
         }
 
-        // Build per-slot candidate pools based on meal-type tags (with safe fallback)
         Map<MealTypeEnum, List<Meal>> eligibleMealsBySlot = buildEligibleMealsBySlot(
                 eligibleMeals,
                 allowedSlotsByMealId,
@@ -155,24 +217,18 @@ public class RecommendationService {
                 warnings
         );
 
-        // Skip meals the user has already seen for this day (single-day regeneration), per slot
         applyRequestedExclusions(eligibleMealsBySlot, request.getExcludeMealIds(), warnings);
 
-        // Load non-expired pantry snapshot (working copy updated across simulated days)
         Map<UUID, PantryStockInfo> simulatedPantry = prioritizePantry
                 ? loadActivePantryStock(currentUser)
                 : new HashMap<>();
 
-        // Load recent schedule history (past 7 days) so meals eaten recently start with lower recency scores
         Map<UUID, LocalDate> lastScheduledByMealId = loadRecentMealHistory(currentUser, dateFrom);
-        // Meals from other days of the unsaved preview also count as recently used
         mergePreviewContext(lastScheduledByMealId, request.getContextMeals(), dateFrom);
 
         List<GeneratedDayPlanResponse> generatedDays = new ArrayList<>();
 
-        // Step 6: Build days sequentially, updating recency history and simulated pantry stock after each day
         for (LocalDate currentDate = dateFrom; !currentDate.isAfter(dateTo); currentDate = currentDate.plusDays(1)) {
-            // Steps 3 & 4: Scale servings per slot, score eligible meals, and keep Top-K
             List<List<ScoredCandidate>> topKPerSlot = new ArrayList<>();
             for (MealTypeEnum slotType : targetSlots) {
                 MacroSummary slotTarget = slotTargets.get(slotType);
@@ -210,7 +266,6 @@ public class RecommendationService {
                 topKPerSlot.add(new ArrayList<>(scoredForSlot.subList(0, limit)));
             }
 
-            // Step 5: Search combinations of Top-K candidates to find the optimal valid day
             DaySelectionResult dayResult = findBestDayCombination(
                     topKPerSlot,
                     dailyTargets,
@@ -236,7 +291,6 @@ public class RecommendationService {
                 dayFats += m.fats();
                 dayCarbs += m.carbs();
 
-                // Update recency map and simulated pantry stock using the actual scaled servings
                 lastScheduledByMealId.put(meal.getId(), currentDate);
                 if (prioritizePantry && !simulatedPantry.isEmpty()) {
                     consumeSimulatedPantry(chosen, simulatedPantry);
@@ -266,6 +320,17 @@ public class RecommendationService {
                 .build();
     }
 
+    /**
+     * Saves an approved plan to the user's schedule.
+     * Slots that are already filled are skipped or, if the user chose so, replaced.
+     * Entries added directly in the diary are not affected.
+     *
+     * @param request     the meals to save and the overwrite setting
+     * @param currentUser the currently authenticated user
+     * @return the saved entries with the number of replaced and skipped ones
+     * @throws IllegalArgumentException  if the plan is empty
+     * @throws ResourceNotFoundException if a meal does not exist or is not available to the user
+     */
     @Transactional
     public ApplyMealPlanResponse applyGeneratedPlan(ApplyMealPlanRequest request, User currentUser) {
         List<ApplyMealPlanRequest.PlannedMealItem> items = request.getItems();
@@ -293,7 +358,6 @@ public class RecommendationService {
 
         Map<SlotKey, List<ScheduledMeal>> existingBySlot = new HashMap<>();
         for (ScheduledMeal entry : existingEntries) {
-            // Diary-only entries are not part of the plan: they neither block nor get replaced
             if (entry.isAddedInDiary()) {
                 continue;
             }
@@ -365,6 +429,17 @@ public class RecommendationService {
                 .build();
     }
 
+    /**
+     * Recommends meals for a single slot, or replacements for a meal that is already planned.
+     * The suggestions are matched to the calories remaining on that day and to the pantry stock.
+     * Meals and leading ingredients already used on that day are avoided if possible.
+     *
+     * @param request     the date, slot and recommendation settings
+     * @param currentUser the currently authenticated user
+     * @return the best matching meals, starting with the highest score, with possible warnings
+     * @throws ResourceNotFoundException if the entry to replace does not exist or belongs to another user
+     * @throws IllegalArgumentException  if no meals meet the requirements
+     */
     @Transactional(readOnly = true)
     public SingleMealRecommendationResponse recommendSingleMeal(
             SingleMealRecommendationRequest request,
@@ -378,7 +453,6 @@ public class RecommendationService {
 
         List<String> warnings = new ArrayList<>();
 
-        // Validate optional replaced entry and collect meals/leading ingredients already scheduled today
         Set<UUID> excludedMealIds = new HashSet<>();
         if (request.getExcludeMealIds() != null) {
             request.getExcludeMealIds().stream()
@@ -396,7 +470,6 @@ public class RecommendationService {
             }
         }
 
-        // Step 1: Hard filtering by meal source and user exclusions
         List<Meal> availableMeals = mealRepository.findAllAvailableForUser(currentUser);
         if (availableMeals.isEmpty()) {
             throw new IllegalArgumentException("No available meals found to recommend.");
@@ -412,7 +485,6 @@ public class RecommendationService {
             throw new IllegalArgumentException("No eligible meals remain after applying user exclusions.");
         }
 
-        // Load daily targets, goal, and existing schedule for the target date
         Optional<DieteticProfile> profileOpt = dieteticProfileRepository.findByUserId(currentUser.getId());
         DieteticGoalEnum dieteticGoal = resolveDieteticGoal(profileOpt);
         MacroSummary dailyTargets = resolveDailyTargets(profileOpt, warnings);
@@ -472,7 +544,6 @@ public class RecommendationService {
                 request.getTargetCaloriesOverride()
         );
 
-        // Filter candidates by slot tags, exclusions/duplicates today, and distinct leading ingredient
         Map<UUID, Ingredient> leadingByMealId = new HashMap<>();
         Map<UUID, Set<MealTypeEnum>> allowedSlotsByMealId = new HashMap<>();
         for (Meal meal : eligibleMeals) {
@@ -567,6 +638,7 @@ public class RecommendationService {
                 .build();
     }
 
+    /** Keeps only the meals from the selected source: all, own, favorites, or own and favorites. */
     private List<Meal> filterByMealSource(
             List<Meal> availableMeals,
             MealSourceEnum source,
@@ -597,6 +669,18 @@ public class RecommendationService {
         };
     }
 
+    /**
+     * Chooses the number of servings that best matches the calorie target of a slot.
+     * The result is rounded up when gaining weight and down when losing it, and kept within the allowed limits.
+     * Without automatic scaling the fixed number of servings is used.
+     *
+     * @param baseSingleServingMacros the nutritional values of one serving
+     * @param slotTargetCalories      the calorie target of the slot
+     * @param goal                    the user's dietetic goal
+     * @param autoScale               whether servings should be scaled automatically
+     * @param fixedServings           the number of servings used without scaling
+     * @return the number of servings, rounded to one decimal place
+     */
     private double resolveServingsForSlot(
             MacroSummary baseSingleServingMacros,
             double slotTargetCalories,
@@ -621,12 +705,14 @@ public class RecommendationService {
         return round1(clamped);
     }
 
+    /** Returns the goal from the profile, or weight maintenance if there is no profile. */
     private DieteticGoalEnum resolveDieteticGoal(Optional<DieteticProfile> profileOpt) {
         return profileOpt
                 .map(DieteticProfile::getDieteticGoal)
                 .orElse(DieteticGoalEnum.MAINTAIN);
     }
 
+    /** Multiplies the nutritional values of one serving by the number of servings. */
     private MacroSummary scaleMacros(MacroSummary baseMacros, double servings) {
         return new MacroSummary(
                 baseMacros.calories() * servings,
@@ -636,6 +722,10 @@ public class RecommendationService {
         );
     }
 
+    /**
+     * Lists the ingredients of a meal with weights scaled to the planned servings.
+     * An ingredient that appears in the recipe more than once is added up.
+     */
     private List<ScaledIngredientDto> buildScaledIngredients(Meal meal, double servings) {
         if (meal.getIngredients() == null || meal.getIngredients().isEmpty()) {
             return List.of();
@@ -667,6 +757,19 @@ public class RecommendationService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Calculates the target of a single slot from what is left of the daily targets.
+     * The remaining amount is divided between this slot and the other slots not filled yet.
+     * If the user gave their own calorie target, it is used instead.
+     *
+     * @param slotType               the slot for which a meal is recommended
+     * @param dailyTargets           the targets for the whole day
+     * @param remainingDaily         the part of the daily targets not covered yet
+     * @param preferredSlots         the meals of the day the user usually eats
+     * @param filledSlotsToday       the slots that already have a meal
+     * @param targetCaloriesOverride the calorie target given by the user, or null
+     * @return the calorie and macronutrient target of the slot
+     */
     private MacroSummary computeDynamicSlotTarget(
             MealTypeEnum slotType,
             MacroSummary dailyTargets,
@@ -701,9 +804,9 @@ public class RecommendationService {
         return distributed.get(slotType);
     }
 
+    /** Calculates the calories and macronutrients of an entry that is already in the schedule. */
     private MacroSummary calculateScheduledEntryMacros(ScheduledMeal entry) {
         if (entry.getMeal() != null) {
-            // Uses the entry's own ingredients when they were changed for this day
             double calories = 0.0;
             double protein = 0.0;
             double fats = 0.0;
@@ -731,6 +834,7 @@ public class RecommendationService {
         return new MacroSummary(0, 0, 0, 0);
     }
 
+    /** Converts a scored candidate to the response DTO. */
     private GeneratedMealSlotResponse mapToSlotResponse(ScoredCandidate candidate) {
         Meal meal = candidate.meal();
         MacroSummary m = candidate.macros();
@@ -759,6 +863,7 @@ public class RecommendationService {
                 .build();
     }
 
+    /** Removes the meals that contain an ingredient or tag excluded by the user. */
     private List<Meal> filterExcludedMeals(List<Meal> meals, User currentUser) {
         List<UserExclusion> exclusions = userExclusionRepository.findByUserId(currentUser.getId());
         if (exclusions.isEmpty()) {
@@ -782,6 +887,7 @@ public class RecommendationService {
                 .collect(Collectors.toList());
     }
 
+    /** Checks whether a meal contains an excluded ingredient, including its leading ingredient. */
     private boolean containsExcludedIngredient(Meal meal, Set<UUID> excludedIngredientIds) {
         if (excludedIngredientIds.isEmpty()) {
             return false;
@@ -801,6 +907,7 @@ public class RecommendationService {
         return false;
     }
 
+    /** Checks whether a meal has an excluded tag. */
     private boolean containsExcludedTag(Meal meal, Set<UUID> excludedTagIds) {
         if (excludedTagIds.isEmpty() || meal.getTags() == null) {
             return false;
@@ -813,6 +920,10 @@ public class RecommendationService {
         return false;
     }
 
+    /**
+     * Determines from its tags for which meals of the day a meal is suitable.
+     * An empty result means that the meal has no such tags and fits any slot.
+     */
     private Set<MealTypeEnum> resolveAllowedMealTypesFromTags(Meal meal) {
         Set<MealTypeEnum> allowed = EnumSet.noneOf(MealTypeEnum.class);
         if (meal.getTags() == null || meal.getTags().isEmpty()) {
@@ -833,6 +944,10 @@ public class RecommendationService {
         return allowed;
     }
 
+    /**
+     * Selects the meals suitable for each slot. If none match, all eligible meals are used
+     * and a warning is added.
+     */
     private Map<MealTypeEnum, List<Meal>> buildEligibleMealsBySlot(
             List<Meal> eligibleMeals,
             Map<UUID, Set<MealTypeEnum>> allowedSlotsByMealId,
@@ -913,6 +1028,7 @@ public class RecommendationService {
         }
     }
 
+    /** Determines which meals of the day to plan: from the request, the profile or the default list, in that order. */
     private List<MealTypeEnum> resolveMealTypes(List<MealTypeEnum> requested, Optional<DieteticProfile> profileOpt) {
         if (requested != null && !requested.isEmpty()) {
             return requested.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
@@ -929,6 +1045,7 @@ public class RecommendationService {
         return DEFAULT_MEAL_TYPES;
     }
 
+    /** Returns the daily targets from the profile, or default ones with a warning if there is no profile. */
     private MacroSummary resolveDailyTargets(Optional<DieteticProfile> profileOpt, List<String> warnings) {
         if (profileOpt.isPresent() && profileOpt.get().getTargetCalories() > 0) {
             DieteticProfile p = profileOpt.get();
@@ -943,6 +1060,7 @@ public class RecommendationService {
         return new MacroSummary(2000.0, 120.0, 65.0, 230.0);
     }
 
+    /** Divides the given targets between slots in proportion to {@link #DEFAULT_SLOT_WEIGHTS}. */
     private Map<MealTypeEnum, MacroSummary> distributeTargetsAcrossSlots(
             MacroSummary dailyTargets,
             List<MealTypeEnum> slots) {
@@ -964,6 +1082,22 @@ public class RecommendationService {
         return result;
     }
 
+    /**
+     * Scores a meal for a given slot. The total is the sum of points for matching the nutritional targets,
+     * using products from the pantry and not repeating recently planned meals.
+     *
+     * @param meal                  the meal to score
+     * @param slotType              the slot for which the meal is considered
+     * @param servings              the planned number of servings
+     * @param mealMacros            the nutritional values for these servings
+     * @param leadingIngredient     the leading ingredient of the meal, or null
+     * @param slotTarget            the nutritional target of the slot
+     * @param simulatedPantry       the pantry stock still available
+     * @param prioritizePantry      whether pantry products should affect the score
+     * @param lastScheduledByMealId the dates when meals were last planned
+     * @param currentDate           the day being planned
+     * @return the meal with its partial and total scores
+     */
     private ScoredCandidate scoreCandidate(
             Meal meal,
             MealTypeEnum slotType,
@@ -1032,7 +1166,7 @@ public class RecommendationService {
         );
     }
 
-    /*
+    /**
      * Grams of every recipe ingredient needed for the planned servings.
      */
     private List<PantryNeed> buildPantryNeeds(Meal meal, double servings) {
@@ -1051,7 +1185,7 @@ public class RecommendationService {
         return needs;
     }
 
-    /*
+    /**
      * Scores how well the pantry covers a meal. Each ingredient counts by the share of its needed amount
      * that is in stock (stock already claimed by earlier meals of the same day is left out), and is listed
      * as matched or expiring only when the stock covers the whole amount.
@@ -1076,7 +1210,6 @@ public class RecommendationService {
             }
             double coverage;
             if (stock.hasUnknownWeight) {
-                // Stock without a known weight cannot be measured, so it is treated as enough
                 coverage = 1.0;
             } else {
                 double available = stock.remainingGrams - claimedGrams.getOrDefault(need.ingredientId(), 0.0);
@@ -1108,7 +1241,7 @@ public class RecommendationService {
         return new PantryOutcome(score, matched, expiringSoon);
     }
 
-    /*
+    /**
      * Rescores the pantry part of a day's meals in slot order, so meals of the same day
      * do not count on the same stock twice. Returns the candidates with adjusted scores.
      */
@@ -1147,7 +1280,7 @@ public class RecommendationService {
         return adjusted;
     }
 
-    /*
+    /**
      * Pantry score lost by a combination because its meals share the same stock.
      */
     private double sharedPantryLoss(List<ScoredCandidate> combo, Map<UUID, PantryStockInfo> pantry) {
@@ -1164,6 +1297,18 @@ public class RecommendationService {
         return before - after;
     }
 
+    /**
+     * Finds the best set of meals for one day by checking all combinations of the top candidates.
+     *
+     * @param topKPerSlot      the best candidates for each slot
+     * @param dailyTargets     the targets for the whole day
+     * @param goal             the user's dietetic goal
+     * @param calorieTolerance the allowed deviation from the calorie target, as a fraction
+     * @param pantry           the pantry stock available on that day
+     * @param date             the day being planned, used in warnings
+     * @param warnings         the list to which warnings are added
+     * @return the chosen meals with their total score
+     */
     private DaySelectionResult findBestDayCombination(
             List<List<ScoredCandidate>> topKPerSlot,
             MacroSummary dailyTargets,
@@ -1198,10 +1343,13 @@ public class RecommendationService {
         );
 
         DaySelectionResult best = pickBestResult(state, calorieTolerance, date, warnings);
-        // Meals later in the day get pantry matches only for stock left by earlier meals
         return new DaySelectionResult(applySharedPantry(best.chosenCandidates(), pantry), best.totalScore());
     }
 
+    /**
+     * Chooses the result that meets the most conditions and adds a warning if any of them was relaxed.
+     * The calorie tolerance is given up first, then different leading ingredients, and finally different meals.
+     */
     private DaySelectionResult pickBestResult(
             CombinationSearchState state,
             double calorieTolerance,
@@ -1223,6 +1371,20 @@ public class RecommendationService {
         return state.bestAny;
     }
 
+    /**
+     * Builds every combination of candidates slot by slot and remembers the best ones in the search state.
+     *
+     * @param slotIndex        the slot currently being filled
+     * @param topKPerSlot      the best candidates for each slot
+     * @param currentCombo     the candidates chosen so far
+     * @param usedMealIds      the meals already used in the combination
+     * @param usedLeadingIds   the leading ingredients already used in the combination
+     * @param currentScore     the sum of scores so far
+     * @param currentCalories  the sum of calories so far
+     * @param allUniqueMeals   whether no meal has been repeated so far
+     * @param allUniqueLeading whether no leading ingredient has been repeated so far
+     * @param state            the best results found so far
+     */
     private void searchCombinationsRecursive(
             int slotIndex,
             List<List<ScoredCandidate>> topKPerSlot,
@@ -1239,8 +1401,6 @@ public class RecommendationService {
             boolean withinCalorieTolerance = currentCalories >= state.minCalories
                     && currentCalories <= state.maxCalories;
             double caloriePenalty = calorieDeviationPenalty(currentCalories, state.targetCalories, state.goal);
-            // Meal scores only check macros per slot, so the day total is balanced here,
-            // and pantry stock shared by several meals of the day is counted once
             double balancedScore = currentScore - dayMacroPenalty(currentCombo, state.targetMacros)
                     - sharedPantryLoss(currentCombo, state.pantry);
             double adjustedScore = balancedScore - caloriePenalty;
@@ -1303,6 +1463,7 @@ public class RecommendationService {
         }
     }
 
+    /** Loads the non-expired stock of the user's pantry, converted to grams and grouped by ingredient. */
     private Map<UUID, PantryStockInfo> loadActivePantryStock(User currentUser) {
         Optional<Pantry> pantryOpt = pantryRepository.findByUserId(currentUser.getId());
         if (pantryOpt.isEmpty()) {
@@ -1340,6 +1501,7 @@ public class RecommendationService {
         return stockMap;
     }
 
+    /** Subtracts the ingredients of a chosen meal from the simulated stock. The real pantry is not changed. */
     private void consumeSimulatedPantry(ScoredCandidate chosen, Map<UUID, PantryStockInfo> simulatedPantry) {
         for (PantryNeed need : chosen.pantryNeeds()) {
             PantryStockInfo stock = simulatedPantry.get(need.ingredientId());
@@ -1349,6 +1511,7 @@ public class RecommendationService {
         }
     }
 
+    /** Finds when meals were last scheduled in the {@value #RECENCY_LOOKBACK_DAYS} days before the given date. */
     private Map<UUID, LocalDate> loadRecentMealHistory(User currentUser, LocalDate targetDate) {
         LocalDate lookbackStart = targetDate.minusDays(RECENCY_LOOKBACK_DAYS);
         LocalDate lookbackEnd = targetDate.minusDays(1);
@@ -1373,6 +1536,7 @@ public class RecommendationService {
         return lastUsedByMealId;
     }
 
+    /** Returns the leading ingredient of a meal, or the heaviest one if none was selected. */
     private Ingredient resolveEffectiveLeadingIngredient(Meal meal) {
         if (meal.getLeadingIngredient() != null) {
             return meal.getLeadingIngredient();
@@ -1387,6 +1551,7 @@ public class RecommendationService {
                 .orElse(null);
     }
 
+    /** Calculates the calories and macronutrients of a meal for the planned number of servings. */
     private MacroSummary calculateScaledMacros(Meal meal, double plannedServings) {
         if (meal.getIngredients() == null || meal.getIngredients().isEmpty()) {
             return new MacroSummary(0, 0, 0, 0);
@@ -1448,6 +1613,7 @@ public class RecommendationService {
         return Math.abs(relative) * weight;
     }
 
+    /** Calculates the relative deviation from the target, weighted differently for an excess and a deficit. */
     private double directionalDeviation(double actual, double target, double excessWeight, double deficitWeight) {
         if (target <= 0) {
             return 0.0;
@@ -1456,6 +1622,7 @@ public class RecommendationService {
         return relative > 0 ? relative * excessWeight : -relative * deficitWeight;
     }
 
+    /** Rates how close a value is to the target, from 0 (far away) to 1 (equal). */
     private double closenessRatio(double actual, double target) {
         if (target <= 0) {
             return 1.0;
@@ -1463,20 +1630,52 @@ public class RecommendationService {
         return Math.max(0.0, 1.0 - Math.abs(actual - target) / target);
     }
 
+    /** Returns the given value, or 0 when it is null, so missing nutrition data does not break calculations. */
     private double safeDouble(Double value) {
         return value != null ? value : 0.0;
     }
 
+    /** Rounds a value to one decimal place. */
     private double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
     }
 
+    /**
+     * Identifies a slot of the schedule.
+     *
+     * @param date     the day
+     * @param mealType the meal of the day
+     */
     private record SlotKey(LocalDate date, MealTypeEnum mealType) {
     }
 
+    /**
+     * Calories and macronutrients of a meal, slot or whole day.
+     *
+     * @param calories energy in kcal
+     * @param protein  protein in grams
+     * @param fats     fats in grams
+     * @param carbs    carbohydrates in grams
+     */
     private record MacroSummary(double calories, double protein, double fats, double carbs) {
     }
 
+    /**
+     * A meal considered for a slot, together with its scores.
+     *
+     * @param meal                     the considered meal
+     * @param slotType                 the slot for which it is considered
+     * @param servings                 the planned number of servings
+     * @param macros                   the nutritional values for these servings
+     * @param leadingIngredient        the leading ingredient, or null
+     * @param totalScore               the sum of all partial scores
+     * @param nutritionScore           points for matching the nutritional targets
+     * @param pantryScore              points for using products from the pantry
+     * @param recencyScore             points for not being planned recently
+     * @param matchedPantryIngredients names of ingredients fully covered by the pantry
+     * @param expiringSoonIngredients  names of fully covered ingredients that expire soon
+     * @param pantryNeeds              the amounts of ingredients the meal needs
+     */
     private record ScoredCandidate(
             Meal meal,
             MealTypeEnum slotType,
@@ -1493,21 +1692,50 @@ public class RecommendationService {
     ) {
     }
 
+    /**
+     * Amount of one ingredient needed by a meal.
+     *
+     * @param ingredientId the ID of the ingredient
+     * @param name         the name of the ingredient
+     * @param grams        the needed amount in grams
+     */
     private record PantryNeed(UUID ingredientId, String name, double grams) {
     }
 
+    /**
+     * Result of comparing a meal with the pantry stock.
+     *
+     * @param score        the points received
+     * @param matched      names of ingredients fully covered by the pantry
+     * @param expiringSoon names of fully covered ingredients that expire soon
+     */
     private record PantryOutcome(double score, List<String> matched, List<String> expiringSoon) {
     }
 
+    /**
+     * Meals chosen for one day.
+     *
+     * @param chosenCandidates the chosen meals in slot order
+     * @param totalScore       the sum of their scores
+     */
     private record DaySelectionResult(List<ScoredCandidate> chosenCandidates, double totalScore) {
     }
 
+    /** Adds up the weight of an ingredient that appears in a recipe more than once. */
     private static class ScaledIngredientAccumulator {
+        /** ID of the ingredient. */
         final UUID ingredientId;
+
+        /** Main name of the ingredient. */
         final String ingredientName;
+
+        /** English name of the ingredient. */
         final String ingredientNameEn;
+
+        /** Total weight in grams. */
         double weightG = 0.0;
 
+        /** Creates an accumulator with zero weight for the given ingredient. */
         ScaledIngredientAccumulator(UUID ingredientId, String ingredientName, String ingredientNameEn) {
             this.ingredientId = ingredientId;
             this.ingredientName = ingredientName;
@@ -1515,34 +1743,71 @@ public class RecommendationService {
         }
     }
 
+    /** Stock of one ingredient during plan generation. */
     private static class PantryStockInfo {
+        /** Grams that are still available. */
         double remainingGrams = 0.0;
-        // Stock in a unit with no known weight (e.g. pieces of a product without a piece weight)
+
+        /** Whether there is stock in a unit with no known weight (e.g. pieces of a product without a piece weight). */
         boolean hasUnknownWeight = false;
+
+        /** Days until the earliest expiration date, or null if no date is set. */
         Long minDaysUntilExpiration = null;
 
+        /** Checks whether there is any stock left. */
         boolean isAvailable() {
             return remainingGrams > 0.0 || hasUnknownWeight;
         }
     }
 
+    /**
+     * Requirements for a day and the best combinations found during the search.
+     * Separate results are kept for increasingly relaxed conditions, so there is always a plan to return.
+     */
     private static class CombinationSearchState {
+        /** Calorie target for the day. */
         final double targetCalories;
+
+        /** All nutritional targets for the day. */
         final MacroSummary targetMacros;
+
+        /** Dietetic goal of the user. */
         final DieteticGoalEnum goal;
+
+        /** Lowest accepted number of calories. */
         final double minCalories;
+
+        /** Highest accepted number of calories. */
         final double maxCalories;
+
+        /** Pantry stock available on that day. */
         final Map<UUID, PantryStockInfo> pantry;
 
+        /** Best day that meets all conditions. */
         DaySelectionResult bestStrict;
+
+        /** Score used to compare results that meet all conditions. */
         double bestStrictScore = Double.NEGATIVE_INFINITY;
+
+        /** Best day with different meals and leading ingredients, regardless of the calorie tolerance. */
         DaySelectionResult bestRelaxedCalories;
+
+        /** Score used to compare results outside the calorie tolerance. */
         double bestRelaxedCaloriesScore = Double.NEGATIVE_INFINITY;
+
+        /** Best day with different meals, in which leading ingredients may repeat. */
         DaySelectionResult bestUniqueMeals;
+
+        /** Score used to compare results with repeated leading ingredients. */
         double bestUniqueMealsScore = Double.NEGATIVE_INFINITY;
+
+        /** Best day without any conditions. */
         DaySelectionResult bestAny;
+
+        /** Score used to compare results without any conditions. */
         double bestAnyScore = Double.NEGATIVE_INFINITY;
 
+        /** Creates an empty search state for the given targets and limits. */
         CombinationSearchState(
                 MacroSummary targetMacros,
                 DieteticGoalEnum goal,

@@ -18,24 +18,44 @@ import java.util.stream.Collectors;
 /**
  * Service responsible for generating, managing, and synchronizing user shopping lists.
  * It aggregates and scales ingredients from the user's meal schedule (respecting multi-serving
- * meal prep batches), accounts for non-expired home pantry stock, allows manual additions and edits,
+ * meal prep batches), takes into account products already stored in the pantry, allows manual additions and edits,
  * and transfers purchased items directly into the home pantry.
  */
 @Service
 @RequiredArgsConstructor
 public class ShoppingListService {
 
+    /** Unit used for ingredients from the database when none is given. */
     private static final String DEFAULT_INGREDIENT_UNIT = "g";
+
+    /** Unit used for custom products when none is given (pieces). */
     private static final String DEFAULT_CUSTOM_UNIT = "szt";
+
+    /** Date format used in default list names. */
     private static final DateTimeFormatter LIST_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    /** Beginning of the default name of a list without a date range. */
     private static final String UNDATED_LIST_NAME_PREFIX = "Lista zakupów ";
 
+    /** Provides access to the shopping lists. */
     private final ShoppingListRepository shoppingListRepository;
+
+    /** Provides access to the products on shopping lists. */
     private final ShoppingListItemRepository shoppingListItemRepository;
+
+    /** Provides the planned meals from which a list is generated. */
     private final ScheduledMealRepository scheduledMealRepository;
+
+    /** Used to find ingredients added to a list manually. */
     private final IngredientRepository ingredientRepository;
+
+    /** Used to find the user's pantry. */
     private final PantryRepository pantryRepository;
+
+    /** Provides the products stored in the pantry. */
     private final PantryItemRepository pantryItemRepository;
+
+    /** Adds bought products to the pantry. */
     private final PantryService pantryService;
 
     /**
@@ -43,6 +63,7 @@ public class ShoppingListService {
      * scheduled meals and standalone ingredients. Multi-serving recipes are scaled to planned
      * portions, batch-cooked meals are counted once on their prep day for the whole batch,
      * and non-expired pantry stock can optionally be subtracted automatically.
+     * Entries added directly in the diary are left out, because they were never planned.
      *
      * @param request     the generation parameters including date range, optional name, and pantry subtraction flag
      * @param currentUser the currently authenticated user
@@ -67,7 +88,6 @@ public class ShoppingListService {
         Set<UUID> processedBatchIds = new HashSet<>();
 
         for (ScheduledMeal entry : scheduleEntries) {
-            // Food added directly in the diary was not planned, so there is nothing to buy for it
             if (entry.isAddedInDiary()) {
                 continue;
             }
@@ -81,7 +101,6 @@ public class ShoppingListService {
                     accumulateMealIngredients(meal, batch.getTotalServings(), ingredientsById, requiredGramsByIngredient);
                 }
             } else if (entry.getMeal() != null) {
-                // Uses the entry's own ingredients when they were changed for this day
                 for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
                     Ingredient ing = item.ingredient();
                     ingredientsById.putIfAbsent(ing.getId(), ing);
@@ -482,9 +501,14 @@ public class ShoppingListService {
                 .build();
     }
 
-    /*
+    /**
      * Scales every ingredient of a recipe by (plannedServings / defaultServings)
      * and adds the resulting gram amounts into the running aggregation maps.
+     *
+     * @param meal                      the meal whose ingredients are added
+     * @param plannedServings           the number of servings to buy for
+     * @param ingredientsById           the ingredients collected so far, by their ID
+     * @param requiredGramsByIngredient the grams collected so far, by ingredient ID
      */
     private void accumulateMealIngredients(
             Meal meal,
@@ -508,14 +532,14 @@ public class ShoppingListService {
         }
     }
 
-    /*
+    /**
      * Returns how much pantry stock has already been subtracted from the item (null-safe for older rows).
      */
     private double getPantryDeductedAmount(ShoppingListItem item) {
         return item.getPantryDeductedAmount() != null ? item.getPantryDeductedAmount() : 0.0;
     }
 
-    /*
+    /**
      * Fetches the shopping list only if it belongs to the requesting user.
      */
     private ShoppingList findOwnedList(UUID listId, User currentUser) {
@@ -523,8 +547,8 @@ public class ShoppingListService {
                 .orElseThrow(() -> new ResourceNotFoundException("Shopping list not found: " + listId));
     }
 
-    /*
-     * Returns only non-expired pantry items (no expiration date, or expiration date >= today)
+    /**
+     * Returns only non-expired pantry items (without an expiration date, or expiring today or later),
      * so spoiled products are never treated as usable home stock.
      */
     private List<PantryItem> getActivePantryItems(User currentUser) {
@@ -539,7 +563,7 @@ public class ShoppingListService {
                 .collect(Collectors.toList());
     }
 
-    /*
+    /**
      * Sums available non-expired pantry quantities per database ingredient, converted to the given unit.
      * Pantry rows kept in other units (e.g. pieces or packages) are converted through the ingredient's
      * unit weights; rows that cannot be converted are skipped.
@@ -558,7 +582,7 @@ public class ShoppingListService {
         return totals;
     }
 
-    /*
+    /**
      * Computes how much of a given shopping list item (matching product identity) is currently
      * available and non-expired in the user's pantry, expressed in the item's unit.
      * Pantry rows in another unit are converted (e.g. 6 pieces of avocado to grams).
@@ -587,7 +611,7 @@ public class ShoppingListService {
         return round2(total);
     }
 
-    /*
+    /**
      * Looks for an existing unbought item on the shopping list with the same product identity
      * and unit so manually added duplicates are merged instead of cluttering the list.
      */
@@ -610,7 +634,7 @@ public class ShoppingListService {
                 .findFirst();
     }
 
-    /*
+    /**
      * Assembles the complete ShoppingListResponse DTO with display name, item counters, and pantry stock hints.
      */
     private ShoppingListResponse buildListResponse(
@@ -641,7 +665,7 @@ public class ShoppingListService {
                 .build();
     }
 
-    /*
+    /**
      * Maps a ShoppingListItem entity to its API response DTO, attaching current pantry stock info.
      */
     private ShoppingListItemResponse mapToItemResponse(ShoppingListItem item, List<PantryItem> activePantryItems) {
@@ -663,7 +687,7 @@ public class ShoppingListService {
                 .build();
     }
 
-    /*
+    /**
      * Generates a default human-readable shopping list name from its date range
      * (e.g. "30.11.2026 - 06.12.2026", or a single date if dateFrom equals dateTo).
      * An undated list is named after today's date (e.g. "Lista zakupów 11.12.2026").
@@ -679,14 +703,14 @@ public class ShoppingListService {
         return fromFormatted + " - " + dateTo.format(LIST_NAME_DATE_FORMAT);
     }
 
-    /*
+    /**
      * Rounds gram quantities to one decimal place for clean display on generated shopping lists.
      */
     private double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
     }
 
-    /*
+    /**
      * Rounds floating-point quantities to two decimal places to prevent binary precision artifacts.
      */
     private double round2(double value) {

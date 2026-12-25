@@ -21,14 +21,20 @@ import java.util.stream.Collectors;
 
 /**
  * Service responsible for managing user dietary exclusions.
- * Handles the logic for retrieving, formatting, and processing excluded ingredients or tags for a user profile.
+ * Each exclusion refers to exactly one ingredient or one tag that the user does not want in their meals.
+ * Users can view, add and delete only their own exclusions.
  */
 @Service
 @RequiredArgsConstructor
 public class UserExclusionService {
 
+    /** Provides access to the exclusions of users. */
     private final UserExclusionRepository userExclusionRepository;
+
+    /** Used to find the ingredient to exclude. */
     private final IngredientRepository ingredientRepository;
+
+    /** Used to find the tag to exclude. */
     private final TagRepository tagRepository;
 
     /**
@@ -79,10 +85,10 @@ public class UserExclusionService {
     }
 
     /**
-     * Retrieves all dietary exclusions for the currently authenticated user.
+     * Retrieves all dietary exclusions of the currently authenticated user.
      *
      * @param currentUser the user whose exclusions are to be fetched
-     * @return a list of flattened {@link UserExclusionResponse} objects representing the user's excluded ingredients and tags
+     * @return a list of flattened {@link UserExclusionResponse} objects
      */
     @Transactional(readOnly = true)
     public List<UserExclusionResponse> getAllMyExclusions(User currentUser) {
@@ -92,6 +98,9 @@ public class UserExclusionService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Converts an exclusion to a flattened response DTO; the fields of the unused type (ingredient or tag) are null.
+     */
     private UserExclusionResponse mapToResponse(UserExclusion exclusion) {
         return new UserExclusionResponse(
                 exclusion.getId(),

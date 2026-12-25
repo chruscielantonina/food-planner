@@ -35,10 +35,16 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PantryService {
 
+    /** Products with at most this many days left are marked as expiring soon. */
     private static final int EXPIRING_SOON_DAYS = 3;
 
+    /** Provides access to the pantries of users. */
     private final PantryRepository pantryRepository;
+
+    /** Provides access to the products stored in pantries. */
     private final PantryItemRepository pantryItemRepository;
+
+    /** Used to find the ingredient a product is linked to. */
     private final IngredientRepository ingredientRepository;
 
     /**
@@ -261,7 +267,7 @@ public class PantryService {
                 });
     }
 
-    /*
+    /**
      * Searches existing pantry items for an exact match on product identity
      * (either ingredientId or case-insensitive customName), unit, and expirationDate.
      * Items with different expiration dates are intentionally kept separate so earlier
@@ -327,7 +333,7 @@ public class PantryService {
                 .build();
     }
 
-    /*
+    /**
      * Rounds floating-point quantities to two decimal places to prevent binary
      * floating-point precision artifacts during repeated additions and updates.
      */

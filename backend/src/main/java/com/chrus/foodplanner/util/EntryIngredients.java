@@ -17,16 +17,23 @@ import java.util.List;
 public final class EntryIngredients {
 
     /**
-     * An ingredient with its amount in grams for one serving.
+     * An ingredient with its amount for one serving.
+     *
+     * @param ingredient      the ingredient
+     * @param gramsPerServing the amount in grams for one serving
      */
     public record Item(Ingredient ingredient, double gramsPerServing) {
     }
 
+    /** Private constructor, because the class contains only static methods. */
     private EntryIngredients() {
     }
 
     /**
-     * Ingredients of one serving of a meal's recipe.
+     * Returns the ingredients of one serving of a meal's recipe.
+     *
+     * @param meal the meal whose recipe is used
+     * @return a list of ingredients, empty if the meal has none
      */
     public static List<Item> forRecipe(Meal meal) {
         List<Item> items = new ArrayList<>();
@@ -43,8 +50,11 @@ public final class EntryIngredients {
     }
 
     /**
-     * Ingredients of one serving of a scheduled meal: the changed list when the user edited it,
+     * Returns the ingredients of one serving of a scheduled meal: the changed list when the user edited it,
      * otherwise the recipe. Entries with a single ingredient instead of a meal return an empty list.
+     *
+     * @param entry the schedule entry
+     * @return a list of ingredients used by the entry
      */
     public static List<Item> forEntry(ScheduledMeal entry) {
         if (entry.getMeal() == null) {

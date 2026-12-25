@@ -22,16 +22,24 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Service responsible for user management, including registration,
- * authentication (login), and account deletion.
+ * Service responsible for user accounts, including registration, login, editing account data
+ * and account deletion. It also lets administrators browse and delete the accounts of other users.
+ * Administrator accounts are protected and cannot be deleted.
  */
 @Service
 @RequiredArgsConstructor
 public class UserService {
 
+    /** Provides access to user accounts. */
     private final UserRepository userRepository;
+
+    /** Used to hand over meals needed by other users before an account is deleted. */
     private final MealRepository mealRepository;
+
+    /** Hashes passwords and verifies them during login. */
     private final PasswordEncoder passwordEncoder;
+
+    /** Generates the token returned after a successful login. */
     private final JwtService jwtService;
 
     /**
@@ -98,6 +106,7 @@ public class UserService {
      * Meals that other users have planned are handed over to the administrator.
      *
      * @param currentUser the user entity to be deleted
+     * @throws IllegalStateException if the user is an administrator or no administrator account exists
      */
     @Transactional
     public void deleteCurrentUser(User currentUser) {
@@ -140,12 +149,22 @@ public class UserService {
     /**
      * Deletes the account together with its data. Meals used in other users' schedules
      * or batch cooking stay in the database and get a new owner.
+     *
+     * @param user         the user whose account is deleted
+     * @param newMealOwner the administrator who takes over the meals used by others
      */
     private void deleteAccount(User user, User newMealOwner) {
         mealRepository.transferMealsUsedByOthers(user, newMealOwner);
         userRepository.delete(user);
     }
 
+    /**
+     * Retrieves all user accounts sorted by email address. Only administrators can perform this action.
+     *
+     * @param currentUser the currently authenticated user
+     * @return a list of {@link UserResponse} DTOs
+     * @throws AccessDeniedException if the current user is not an administrator
+     */
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers(User currentUser) {
         if (currentUser.getRole() != RoleEnum.ADMIN) {

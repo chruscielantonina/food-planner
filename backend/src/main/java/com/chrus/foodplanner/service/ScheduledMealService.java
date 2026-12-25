@@ -27,19 +27,41 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Service responsible for the entries of the calendar and the diary.
+ * An entry is a meal or a single ingredient planned for a given day, and it appears in the diary once it is eaten.
+ * The service keeps the related data consistent: servings left in meal prep batches
+ * and products taken from the pantry.
+ */
 @Service
 @RequiredArgsConstructor
 public class ScheduledMealService {
 
-    /** Amounts closer than this (in grams) are treated as equal when comparing with the recipe */
+    /** Amounts closer than this (in grams) are treated as equal when comparing with the recipe. */
     private static final double GRAMS_TOLERANCE = 0.05;
 
+    /** Provides access to the schedule entries. */
     private final ScheduledMealRepository scheduledMealRepository;
+
+    /** Used to find the meals added to the schedule. */
     private final MealRepository mealRepository;
+
+    /** Used to find the ingredients added to the schedule or to the entry's own ingredient list. */
     private final IngredientRepository ingredientRepository;
+
+    /** Used to update the number of servings left in a batch. */
     private final MealPrepBatchRepository mealPrepBatchRepository;
+
+    /** Gives products back to the pantry when an entry leaves the diary. */
     private final PantryConsumptionService pantryConsumptionService;
 
+    /**
+     * Retrieves the user's entries for a single day.
+     *
+     * @param date        the day to retrieve
+     * @param currentUser the currently authenticated user
+     * @return a list of entries in the order in which they were added
+     */
     @Transactional(readOnly = true)
     public List<ScheduledMealResponse> getScheduleForDate(LocalDate date, User currentUser) {
         return scheduledMealRepository
@@ -49,6 +71,14 @@ public class ScheduledMealService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Retrieves the user's entries for a date range.
+     *
+     * @param from        the first day of the range (inclusive)
+     * @param to          the last day of the range (inclusive)
+     * @param currentUser the currently authenticated user
+     * @return a list of entries sorted by date
+     */
     @Transactional(readOnly = true)
     public List<ScheduledMealResponse> getScheduleForRange(LocalDate from, LocalDate to, User currentUser) {
         return scheduledMealRepository
@@ -60,6 +90,12 @@ public class ScheduledMealService {
 
     /**
      * Returns the ingredients an entry uses together with its meal's recipe.
+     *
+     * @param id          the unique identifier of the entry
+     * @param currentUser the currently authenticated user
+     * @return the current ingredients of the entry, the original recipe and its steps
+     * @throws ResourceNotFoundException if the entry does not exist or belongs to another user
+     * @throws IllegalArgumentException  if the entry is a single ingredient, not a meal
      */
     @Transactional(readOnly = true)
     public ScheduledMealIngredientsResponse getIngredients(UUID id, User currentUser) {
@@ -82,6 +118,17 @@ public class ScheduledMealService {
                 .build();
     }
 
+    /**
+     * Adds a meal or a single ingredient to the calendar or directly to the diary.
+     * A meal can be added with its own list of ingredients, which does not change the recipe.
+     *
+     * @param request     the data of the new entry
+     * @param currentUser the currently authenticated user
+     * @return the created entry
+     * @throws IllegalArgumentException  if both or neither of the meal and ingredient are given,
+     *                                   or the ingredient list is invalid
+     * @throws ResourceNotFoundException if the meal or ingredient does not exist or is not available
+     */
     @Transactional
     public ScheduledMealResponse createScheduledMeal(ScheduledMealRequest request, User currentUser) {
         boolean hasMeal = request.getMealId() != null;
@@ -114,6 +161,18 @@ public class ScheduledMealService {
         return mapToResponse(saved);
     }
 
+    /**
+     * Partially updates an entry; fields that are null in the request stay unchanged.
+     * It is also used to move an entry between the calendar and the diary. Changing the meal detaches the entry
+     * from its batch, and leaving the diary gives the used products back to the pantry.
+     *
+     * @param id          the unique identifier of the entry to update
+     * @param request     the fields to change
+     * @param currentUser the currently authenticated user
+     * @return the updated entry
+     * @throws ResourceNotFoundException if the entry, meal or ingredient does not exist or is not available
+     * @throws IllegalArgumentException  if the requested change is not allowed for this entry
+     */
     @Transactional
     public ScheduledMealResponse updateScheduledMeal(UUID id, ScheduledMealUpdateRequest request, User currentUser) {
         ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
@@ -135,7 +194,6 @@ public class ScheduledMealService {
                 entry.setOthersServings(0);
             }
 
-            // Changes made to the previous meal's ingredients do not apply to the new one
             entry.getCustomIngredients().clear();
             if (request.getMealId() != null) {
                 entry.setMeal(findAccessibleMeal(request.getMealId(), currentUser));
@@ -171,7 +229,6 @@ public class ScheduledMealService {
                 throw new IllegalArgumentException("An entry added in the diary cannot be moved back to the calendar.");
             }
             if (entry.isEaten() && !request.getIsEaten()) {
-                // Leaving the diary gives back what the meal took from the pantry
                 pantryConsumptionService.restore(entry);
             }
             entry.setEaten(request.getIsEaten());
@@ -192,6 +249,13 @@ public class ScheduledMealService {
         return mapToResponse(updated);
     }
 
+    /**
+     * Deletes an entry. Its servings return to the batch and the used products return to the pantry.
+     *
+     * @param id          the unique identifier of the entry to delete
+     * @param currentUser the currently authenticated user
+     * @throws ResourceNotFoundException if the entry does not exist or belongs to another user
+     */
     @Transactional
     public void deleteScheduledMeal(UUID id, User currentUser) {
         ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
@@ -209,6 +273,12 @@ public class ScheduledMealService {
         scheduledMealRepository.delete(entry);
     }
 
+    /**
+     * Converts an entry to its response DTO and calculates the nutritional values for the planned amount.
+     *
+     * @param entry the schedule entry to convert
+     * @return the populated {@link ScheduledMealResponse}
+     */
     public ScheduledMealResponse mapToResponse(ScheduledMeal entry) {
         double calories = 0;
         double protein = 0;
@@ -272,6 +342,10 @@ public class ScheduledMealService {
     /**
      * Replaces the ingredients of one entry. A list equal to the recipe is not stored,
      * so the entry simply goes back to using the recipe.
+     *
+     * @param entry     the entry whose ingredients are changed
+     * @param requested the new ingredients with grams per serving
+     * @throws IllegalArgumentException if the list is invalid or the entry's ingredients cannot be changed
      */
     private void applyCustomIngredients(ScheduledMeal entry, List<ScheduledMealIngredientRequest> requested) {
         if (entry.getMeal() == null) {
@@ -284,7 +358,6 @@ public class ScheduledMealService {
             throw new IllegalArgumentException("A meal needs at least one ingredient.");
         }
 
-        // Ingredients already used by the entry stay allowed even if they were hidden since
         Map<UUID, Ingredient> knownIngredients = new HashMap<>();
         for (EntryIngredients.Item item : EntryIngredients.forRecipe(entry.getMeal())) {
             knownIngredients.put(item.ingredient().getId(), item.ingredient());
@@ -321,9 +394,7 @@ public class ScheduledMealService {
         }
     }
 
-    /**
-     * True when both lists have the same ingredients in the same amounts (order does not matter).
-     */
+    /** Checks whether both lists have the same ingredients in the same amounts (order does not matter). */
     private boolean sameAsRecipe(List<EntryIngredients.Item> items, List<EntryIngredients.Item> recipe) {
         Map<UUID, Double> recipeGrams = new HashMap<>();
         for (EntryIngredients.Item item : recipe) {
@@ -341,6 +412,7 @@ public class ScheduledMealService {
         return true;
     }
 
+    /** Converts ingredients to response DTOs with their amounts and nutritional values. */
     private List<ScheduledMealIngredientResponse> mapIngredients(List<EntryIngredients.Item> items) {
         return items.stream()
                 .map(item -> {
@@ -380,10 +452,12 @@ public class ScheduledMealService {
                 .orElseThrow(() -> new ResourceNotFoundException("Ingredient not found: " + ingredientId));
     }
 
+    /** Returns the given value, or 0 when it is null, so missing nutrition data does not break calculations. */
     private double safe(Double value) {
         return value != null ? value : 0.0;
     }
 
+    /** Rounds a value to one decimal place. */
     private double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
     }

@@ -14,44 +14,71 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
- * Service responsible for nutritional analytics, including daily caloric and macronutrient
- * balance monitoring, vitamin intake and RWS deficiency tracking,
- * and multi-day period summaries.
+ * Service responsible for nutritional analytics.
+ * It calculates the daily balance of calories and macronutrients, tracks vitamin intake
+ * with the detection of deficiencies, and prepares summaries of longer periods.
+ * Planned and eaten amounts are always counted separately.
  */
 @Service
 @RequiredArgsConstructor
 public class AnalyticsService {
 
+    /** Maximum number of days that can be analyzed at once. */
     private static final int MAX_ANALYTICS_DAYS = 90;
+
+    /** Length of the period summary when no start date is given. */
     private static final int DEFAULT_PERIOD_DAYS = 7;
 
+    /** Daily calorie target used when the user has no dietetic profile (kcal). */
     private static final double DEFAULT_CALORIES = 2000.0;
+
+    /** Daily protein target used when the user has no dietetic profile (g). */
     private static final double DEFAULT_PROTEIN_G = 120.0;
+
+    /** Daily fat target used when the user has no dietetic profile (g). */
     private static final double DEFAULT_FATS_G = 65.0;
+
+    /** Daily carbohydrate target used when the user has no dietetic profile (g). */
     private static final double DEFAULT_CARBS_G = 230.0;
 
+    /** Default daily target for vitamin A (mcg). */
     private static final double DEFAULT_VITAMIN_A_MCG = 800.0;
+
+    /** Default daily target for vitamin C (mg). */
     private static final double DEFAULT_VITAMIN_C_MG = 80.0;
+
+    /** Default daily target for vitamin D (mcg). */
     private static final double DEFAULT_VITAMIN_D_MCG = 15.0;
+
+    /** Default daily target for vitamin E (mg). */
     private static final double DEFAULT_VITAMIN_E_MG = 10.0;
+
+    /** Default daily target for vitamin B12 (mcg). */
     private static final double DEFAULT_VITAMIN_B12_MCG = 2.4;
 
+    /** Intake below this percentage of the target is treated as a deficiency. */
     private static final double DEFICIENCY_THRESHOLD_PERCENT = 80.0;
+
+    /** Intake above this percentage of the target is classified as high. */
     private static final double HIGH_INTAKE_THRESHOLD_PERCENT = 150.0;
 
+    /** Provides the calendar and diary entries to analyze. */
     private final ScheduledMealRepository scheduledMealRepository;
+
+    /** Provides the nutritional targets of the user. */
     private final DieteticProfileRepository dieteticProfileRepository;
+
+    /** Converts schedule entries to response DTOs. */
     private final ScheduledMealService scheduledMealService;
 
     /**
      * Computes the daily energy and macronutrient balance for the specified date.
-     * Aggregates both eaten and planned entries from the user's schedule, compares them
-     * against {@link DieteticProfile} targets, and calculates remaining-to-consume indicators
-     * and completion percentages.
+     * Compares planned and eaten entries with the {@link DieteticProfile} targets and calculates the remaining
+     * amounts and completion percentages. Entries added directly in the diary count only as eaten.
      *
      * @param date        the target calendar date (defaults to today when null)
      * @param currentUser the currently authenticated user
-     * @return a {@link DailyBalanceResponse} containing per-meal macros, daily sums, targets, and remaining values
+     * @return a {@link DailyBalanceResponse} with the entries of the day, totals, targets and remaining values
      */
     @Transactional(readOnly = true)
     public DailyBalanceResponse getDailyBalance(LocalDate date, User currentUser) {
@@ -72,7 +99,6 @@ public class AnalyticsService {
         for (ScheduledMeal entry : entries) {
             MacroValues values = computeExactMacros(entry);
 
-            // Entries added directly in the diary were never planned
             if (!entry.isAddedInDiary()) {
                 plannedCal += values.calories;
                 plannedPro += values.protein;
@@ -127,12 +153,14 @@ public class AnalyticsService {
     /**
      * Computes cumulative vitamin intake (A, C, D, E, B12), daily averages, RWS realization
      * percentages, and deficiency flags across a single day or date range.
+     * When only one date is given, that single day is analyzed.
      *
      * @param dateFrom    start of the analyzed range (defaults to today when both dates are null)
      * @param dateTo      end of the analyzed range (defaults to {@code dateFrom} when omitted)
      * @param currentUser the currently authenticated user
      * @return a {@link VitaminAnalyticsResponse} detailing each vitamin's intake and detected deficiencies
-     * @throws IllegalArgumentException if {@code dateFrom} is after {@code dateTo} or range exceeds {@value #MAX_ANALYTICS_DAYS} days
+     * @throws IllegalArgumentException if {@code dateFrom} is after {@code dateTo} or the range exceeds
+     *                                  {@value #MAX_ANALYTICS_DAYS} days
      */
     @Transactional(readOnly = true)
     public VitaminAnalyticsResponse getVitaminAnalytics(
@@ -178,16 +206,17 @@ public class AnalyticsService {
     }
 
     /**
-     * Generates a period nutritional summary for a chosen date range, including average
-     * daily calories and macronutrients, target realization percentages, vitamin RWS coverage,
-     * deficiency alerts, and a day-by-day breakdown for chart visualization.
-     * Defaults to the last {@value #DEFAULT_PERIOD_DAYS} days ending today when both dates are omitted.
+     * Generates a nutritional summary of a chosen date range, including average daily calories
+     * and macronutrients, target realization percentages, vitamin coverage and a day-by-day breakdown for charts.
+     * Without a start date it covers {@value #DEFAULT_PERIOD_DAYS} days ending on {@code dateTo} (or today),
+     * and when only the start date is given, it covers that single day.
      *
      * @param dateFrom    optional start date of the period (inclusive)
      * @param dateTo      optional end date of the period (inclusive)
      * @param currentUser the currently authenticated user
      * @return a {@link PeriodSummaryResponse} containing aggregated averages, vitamins, and daily points
-     * @throws IllegalArgumentException if {@code dateFrom} is after {@code dateTo} or range exceeds {@value #MAX_ANALYTICS_DAYS} days
+     * @throws IllegalArgumentException if {@code dateFrom} is after {@code dateTo} or the range exceeds
+     *                                  {@value #MAX_ANALYTICS_DAYS} days
      */
     @Transactional(readOnly = true)
     public PeriodSummaryResponse getPeriodSummary(
@@ -223,7 +252,6 @@ public class AnalyticsService {
                         resolvedTo
                 );
 
-        // Pre-initialize accumulator for every calendar day so charts have no date gaps
         Map<LocalDate, DayAccumulator> dailyMap = new LinkedHashMap<>();
         for (LocalDate d = resolvedFrom; !d.isAfter(resolvedTo); d = d.plusDays(1)) {
             dailyMap.put(d, new DayAccumulator());
@@ -236,7 +264,6 @@ public class AnalyticsService {
             MacroValues values = computeExactMacros(entry);
             DayAccumulator acc = dailyMap.get(entry.getScheduledDate());
 
-            // Entries added directly in the diary were never planned
             if (!entry.isAddedInDiary()) {
                 totalPlannedCal += values.calories;
                 totalPlannedPro += values.protein;
@@ -331,8 +358,12 @@ public class AnalyticsService {
                 .build();
     }
 
-    /*
-     * Validates that the date range is chronologically valid and within MAX_ANALYTICS_DAYS.
+    /**
+     * Checks that the date range is valid and not longer than {@value #MAX_ANALYTICS_DAYS} days.
+     *
+     * @param from the first day of the range
+     * @param to   the last day of the range
+     * @return the number of days in the range, including both ends
      */
     private long validateAndCountDays(LocalDate from, LocalDate to) {
         if (from.isAfter(to)) {
@@ -345,7 +376,7 @@ public class AnalyticsService {
         return totalDays;
     }
 
-    /*
+    /**
      * Resolves daily calorie and macronutrient targets from DieteticProfile, falling back to defaults.
      */
     private MacroTotalsDto resolveMacroTargets(Optional<DieteticProfile> profileOpt) {
@@ -366,7 +397,7 @@ public class AnalyticsService {
                 .build();
     }
 
-    /*
+    /**
      * Aggregates vitamin intake across the provided scheduled meals and builds RWS status DTOs.
      */
     private List<VitaminStatusDto> computeVitaminStatuses(
@@ -385,7 +416,6 @@ public class AnalyticsService {
         for (ScheduledMeal entry : entries) {
             VitaminValues values = computeExactVitamins(entry);
 
-            // Entries added directly in the diary were never planned
             if (!entry.isAddedInDiary()) {
                 plannedA += values.vitA;
                 plannedC += values.vitC;
@@ -412,9 +442,9 @@ public class AnalyticsService {
         );
     }
 
-    /*
-     * Builds a single VitaminStatusDto with cumulative totals, daily averages, RWS realization
-     * percentages, and deficiency classification (< 80% DEFICIENT, 80-150% OPTIMAL, > 150% HIGH).
+    /**
+     * Builds the status of a single vitamin with cumulative totals, daily averages, RWS realization
+     * percentages and deficiency flags.
      */
     private VitaminStatusDto buildVitaminStatus(
             String code,
@@ -454,14 +484,13 @@ public class AnalyticsService {
                 .build();
     }
 
-    /*
+    /**
      * Calculates unrounded vitamin totals for a scheduled entry (recipe or standalone ingredient).
      */
     private VitaminValues computeExactVitamins(ScheduledMeal entry) {
         double vitA = 0.0, vitC = 0.0, vitD = 0.0, vitE = 0.0, vitB12 = 0.0;
 
         if (entry.getMeal() != null) {
-            // Uses the entry's own ingredients when they were changed for this day
             for (EntryIngredients.Item item : EntryIngredients.forEntry(entry)) {
                 Ingredient ing = item.ingredient();
                 double factor100g = (item.gramsPerServing() / 100.0) * entry.getServings();
@@ -484,6 +513,7 @@ public class AnalyticsService {
         return new VitaminValues(vitA, vitC, vitD, vitE, vitB12);
     }
 
+    /** Checks whether the profile has a target set for at least one vitamin. */
     private boolean hasConfiguredVitaminTargets(DieteticProfile profile) {
         return profile.getTargetVitaminAMcg() > 0
                 || profile.getTargetVitaminCMg() > 0
@@ -492,10 +522,12 @@ public class AnalyticsService {
                 || profile.getTargetVitaminB12Mcg() > 0;
     }
 
+    /** Returns the target from the profile, or the default one if it is not set. */
     private double resolveTarget(double profileValue, double defaultValue) {
         return profileValue > 0 ? profileValue : defaultValue;
     }
 
+    /** Classifies intake as DEFICIENT (below 80% of the target), OPTIMAL (80-150%) or HIGH (above 150%). */
     private String classifyRwsStatus(double rwsPercent) {
         if (rwsPercent < DEFICIENCY_THRESHOLD_PERCENT) {
             return "DEFICIENT";
@@ -506,7 +538,7 @@ public class AnalyticsService {
         return "OPTIMAL";
     }
 
-    /*
+    /**
      * Calculates unrounded calories and macros for a scheduled entry (recipe or standalone ingredient)
      * to avoid cumulative rounding drift across multiple meals in a day.
      */
@@ -537,6 +569,7 @@ public class AnalyticsService {
         return new MacroValues(calories, protein, fats, carbs);
     }
 
+    /** Creates a DTO with calories and macronutrients rounded to one decimal place. */
     private MacroTotalsDto buildRoundedTotals(double calories, double protein, double fats, double carbs) {
         return MacroTotalsDto.builder()
                 .calories(round1(calories))
@@ -546,6 +579,7 @@ public class AnalyticsService {
                 .build();
     }
 
+    /** Calculates what percentage of each target has been reached. */
     private MacroTotalsDto buildPercentTotals(
             double calories,
             double protein,
@@ -560,6 +594,7 @@ public class AnalyticsService {
                 .build();
     }
 
+    /** Calculates the percentage of the target that has been reached, or 0 if there is no target. */
     private double percentOf(double actual, double target) {
         if (target <= 0) {
             return 0.0;
@@ -567,28 +602,56 @@ public class AnalyticsService {
         return round1((actual / target) * 100.0);
     }
 
+    /** Returns the given value, or 0 when it is null, so missing nutrition data does not break calculations. */
     private double safe(Double value) {
         return value != null ? value : 0.0;
     }
 
+    /** Rounds a value to one decimal place. */
     private double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
     }
 
+    /** Rounds a value to two decimal places. */
     private double round2(double value) {
         return Math.round(value * 100.0) / 100.0;
     }
 
+    /**
+     * Unrounded calories and macronutrients of a schedule entry.
+     *
+     * @param calories energy in kcal
+     * @param protein  protein in grams
+     * @param fats     fats in grams
+     * @param carbs    carbohydrates in grams
+     */
     private record MacroValues(double calories, double protein, double fats, double carbs) {
     }
 
+    /**
+     * Unrounded vitamin content of a schedule entry.
+     *
+     * @param vitA   vitamin A in mcg
+     * @param vitC   vitamin C in mg
+     * @param vitD   vitamin D in mcg
+     * @param vitE   vitamin E in mg
+     * @param vitB12 vitamin B12 in mcg
+     */
     private record VitaminValues(double vitA, double vitC, double vitD, double vitE, double vitB12) {
     }
 
+    /** Collects the totals of a single day while a period summary is being calculated. */
     private static class DayAccumulator {
+        /** Number of planned entries. */
         int plannedMealsCount = 0;
+
+        /** Number of eaten entries. */
         int eatenMealsCount = 0;
+
+        /** Calories (kcal) and macronutrients (g) of the planned entries. */
         double plannedCal = 0.0, plannedPro = 0.0, plannedFat = 0.0, plannedCarb = 0.0;
+
+        /** Calories (kcal) and macronutrients (g) of the eaten entries. */
         double eatenCal = 0.0, eatenPro = 0.0, eatenFat = 0.0, eatenCarb = 0.0;
     }
 }

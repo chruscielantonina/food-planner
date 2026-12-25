@@ -23,15 +23,25 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class DieteticProfileService {
 
-    /** Default energy split used when the user has not set their own macronutrient targets. */
+    /** Default share of energy from protein, used when the user has not set their own macronutrient targets. */
     static final int DEFAULT_PROTEIN_PERCENT = 20;
+
+    /** Default share of energy from fats. */
     static final int DEFAULT_FATS_PERCENT = 30;
+
+    /** Default share of energy from carbohydrates. */
     static final int DEFAULT_CARBS_PERCENT = 50;
 
+    /** Energy provided by one gram of protein (kcal). */
     private static final double KCAL_PER_G_PROTEIN = 4.0;
+
+    /** Energy provided by one gram of fat (kcal). */
     private static final double KCAL_PER_G_FAT = 9.0;
+
+    /** Energy provided by one gram of carbohydrates (kcal). */
     private static final double KCAL_PER_G_CARBS = 4.0;
 
+    /** Provides access to the dietetic profiles of users. */
     private final DieteticProfileRepository dieteticProfileRepository;
 
     /**
@@ -145,7 +155,6 @@ public class DieteticProfileService {
                 profile.setCustomCarbsG(request.getCarbsG());
             }
             case AUTO -> {
-                // Default split, nothing to store
             }
         }
 
@@ -185,6 +194,7 @@ public class DieteticProfileService {
         return toResponse(saved);
     }
 
+    /** Copies the physical and lifestyle data from the request to the profile. */
     private void applyRequestToProfile(DieteticProfile profile, DieteticProfileRequest request) {
         profile.setGender(request.getGender());
         profile.setDieteticGoal(request.getDieteticGoal());
@@ -195,6 +205,7 @@ public class DieteticProfileService {
         profile.setPreferredMealTypes(request.getPreferredMealTypes());
     }
 
+    /** Converts a {@link DieteticProfile} entity to its response DTO. */
     private DieteticProfileResponse toResponse(DieteticProfile profile) {
         return new DieteticProfileResponse(
                 profile.getId(),
@@ -226,6 +237,7 @@ public class DieteticProfileService {
         );
     }
 
+    /** Returns the selected macronutrient mode, or AUTO for profiles without a stored one. */
     private MacroTargetModeEnum effectiveMacroMode(DieteticProfile profile) {
         return profile.getMacroMode() != null ? profile.getMacroMode() : MacroTargetModeEnum.AUTO;
     }
@@ -268,6 +280,7 @@ public class DieteticProfileService {
         profile.applyVitaminTargets();
     }
 
+    /** Sets macronutrient targets in grams by dividing the calories according to the given percentages. */
     private void applyEnergySplit(DieteticProfile profile, int calories,
                                   int proteinPercent, int fatsPercent, int carbsPercent) {
         profile.setTargetProteinG(calories * (proteinPercent / 100.0) / KCAL_PER_G_PROTEIN);

@@ -18,15 +18,37 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Service responsible for meal prep, that is, cooking a larger number of servings at once.
+ * Servings from a batch can be spread over several days or given to other people,
+ * and those not assigned yet can be added to the schedule later.
+ */
 @Service
 @RequiredArgsConstructor
 public class MealPrepService {
 
+    /** Provides access to the batches of cooked meals. */
     private final MealPrepBatchRepository mealPrepBatchRepository;
+
+    /** Used to save and find the schedule entries linked to a batch. */
     private final ScheduledMealRepository scheduledMealRepository;
+
+    /** Used to find the meal being cooked. */
     private final MealRepository mealRepository;
+
+    /** Converts schedule entries to response DTOs. */
     private final ScheduledMealService scheduledMealService;
 
+    /**
+     * Creates a batch and adds its servings to the schedule in the given slots.
+     * The first slot is marked as the day of cooking, and the unassigned servings stay available for later.
+     *
+     * @param request     the meal, cooking date, number of servings and slots to fill
+     * @param currentUser the currently authenticated user
+     * @return the created batch with its schedule entries
+     * @throws ResourceNotFoundException if the meal does not exist or is not available to the user
+     * @throws IllegalArgumentException  if a slot has no servings or more servings are assigned than cooked
+     */
     @Transactional
     public MealPrepBatchResponse createBatch(MealPrepRequest request, User currentUser) {
         Meal meal = mealRepository.findAllAvailableForUser(currentUser).stream()
@@ -43,7 +65,6 @@ public class MealPrepService {
             }
         }
 
-        // Servings for other people are taken from the batch just like the user's own servings
         double assignedServings = slots.stream()
                 .mapToDouble(slot -> slot.getServings() + slot.getOthersServings())
                 .sum();
@@ -82,6 +103,12 @@ public class MealPrepService {
         return mapToResponse(savedBatch, savedEntries);
     }
 
+    /**
+     * Retrieves the user's batches that still have servings to assign, with the newest ones first.
+     *
+     * @param currentUser the currently authenticated user
+     * @return a list of active batches
+     */
     @Transactional(readOnly = true)
     public List<MealPrepBatchResponse> getActiveBatches(User currentUser) {
         return mealPrepBatchRepository
@@ -91,6 +118,12 @@ public class MealPrepService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Retrieves all batches of the user, with the newest ones first.
+     *
+     * @param currentUser the currently authenticated user
+     * @return a list of all batches
+     */
     @Transactional(readOnly = true)
     public List<MealPrepBatchResponse> getAllBatches(User currentUser) {
         return mealPrepBatchRepository
@@ -100,6 +133,16 @@ public class MealPrepService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Adds a schedule entry with servings taken from an existing batch.
+     *
+     * @param batchId     the unique identifier of the batch
+     * @param request     the date, meal type and number of servings
+     * @param currentUser the currently authenticated user
+     * @return the created schedule entry
+     * @throws ResourceNotFoundException if the batch does not exist or belongs to another user
+     * @throws IllegalArgumentException  if the batch does not have enough remaining servings
+     */
     @Transactional
     public ScheduledMealResponse assignFromBatch(UUID batchId, MealPrepAssignRequest request, User currentUser) {
         MealPrepBatch batch = mealPrepBatchRepository.findByIdAndUserId(batchId, currentUser.getId())
@@ -127,6 +170,14 @@ public class MealPrepService {
         return scheduledMealService.mapToResponse(saved);
     }
 
+    /**
+     * Deletes a batch. Its schedule entries are either deleted too or kept as regular planned meals.
+     *
+     * @param batchId              the unique identifier of the batch to delete
+     * @param deleteScheduledMeals whether to delete the linked schedule entries as well
+     * @param currentUser          the currently authenticated user
+     * @throws ResourceNotFoundException if the batch does not exist or belongs to another user
+     */
     @Transactional
     public void deleteBatch(UUID batchId, boolean deleteScheduledMeals, User currentUser) {
         MealPrepBatch batch = mealPrepBatchRepository.findByIdAndUserId(batchId, currentUser.getId())
@@ -145,6 +196,7 @@ public class MealPrepService {
         mealPrepBatchRepository.delete(batch);
     }
 
+    /** Converts a batch and its schedule entries to the response DTO, with nutritional values per serving. */
     private MealPrepBatchResponse mapToResponse(MealPrepBatch batch, List<ScheduledMeal> entries) {
         Meal meal = batch.getMeal();
         int defaultServings = Math.max(1, meal.getDefaultServings());
@@ -193,10 +245,12 @@ public class MealPrepService {
                 .build();
     }
 
+    /** Returns the given value, or 0 when it is null, so missing nutrition data does not break calculations. */
     private double safe(Double value) {
         return value != null ? value : 0.0;
     }
 
+    /** Rounds a value to one decimal place. */
     private double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
     }

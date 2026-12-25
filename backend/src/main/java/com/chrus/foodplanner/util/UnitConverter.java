@@ -11,6 +11,7 @@ import java.util.Locale;
  */
 public final class UnitConverter {
 
+    /** Private constructor, because the class contains only static methods. */
     private UnitConverter() {
     }
 
@@ -18,6 +19,10 @@ public final class UnitConverter {
      * Converts an amount between units of the same product. Identical units need no conversion.
      * Otherwise both units go through grams.
      *
+     * @param amount     the amount to convert
+     * @param fromUnit   the current unit
+     * @param toUnit     the target unit
+     * @param ingredient the ingredient whose weights are used, or null for a custom product
      * @return the converted amount, or null when either unit cannot be expressed in grams
      */
     public static Double convert(double amount, String fromUnit, String toUnit, Ingredient ingredient) {
@@ -35,7 +40,12 @@ public final class UnitConverter {
     }
 
     /**
-     * Converts an amount to grams, or returns null when the unit has no known weight for this product.
+     * Converts an amount to grams.
+     *
+     * @param amount     the amount to convert
+     * @param unit       the unit of the amount
+     * @param ingredient the ingredient whose weights are used, or null for a custom product
+     * @return the amount in grams, or null when the unit has no known weight for this product
      */
     public static Double toGrams(double amount, String unit, Ingredient ingredient) {
         Double grams = gramsPerUnit(normalize(unit), ingredient);
@@ -44,6 +54,9 @@ public final class UnitConverter {
 
     /**
      * Lower-cases a unit and drops a trailing dot, so "szt." and "Szt" are treated the same.
+     *
+     * @param unit the unit to normalize
+     * @return the normalized unit, or an empty text when it is null
      */
     public static String normalize(String unit) {
         if (unit == null) {
@@ -53,9 +66,7 @@ public final class UnitConverter {
         return normalized.endsWith(".") ? normalized.substring(0, normalized.length() - 1) : normalized;
     }
 
-    /*
-     * Weight in grams of one unit, or null when it is unknown for this product.
-     */
+    /** Returns the weight in grams of one unit, or null when it is unknown for this product. */
     private static Double gramsPerUnit(String normalizedUnit, Ingredient ingredient) {
         switch (normalizedUnit) {
             case "g", "gr", "gram", "gramy", "ml" -> {
@@ -82,6 +93,7 @@ public final class UnitConverter {
         }
     }
 
+    /** Returns the value only if it is greater than zero, otherwise null. */
     private static Double positiveOrNull(Double value) {
         return value != null && value > 0 ? value : null;
     }
