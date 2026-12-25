@@ -1,6 +1,7 @@
 package com.chrus.foodplanner.repository;
 
 import com.chrus.foodplanner.model.User;
+import com.chrus.foodplanner.model.enums.RoleEnum;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
@@ -27,4 +28,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * @return true if the email exists, false otherwise
      */
     boolean existsByEmail(String email);
+
+    /**
+     * Finds the oldest account with the given role.
+     *
+     * @param role the role to search for
+     * @return an {@link Optional} containing the found user, or empty if no account has this role
+     */
+    Optional<User> findFirstByRoleOrderByCreatedAtAsc(RoleEnum role);
 }

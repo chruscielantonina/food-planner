@@ -93,8 +93,8 @@
   },
   "addEntry": {
     "title": "Add to: {{meal}}",
-    "tabMeals": "Meals ({{number}})",
-    "tabIngredients": "Ingredients ({{number}})",
+    "tabMeals": "Meals",
+    "tabIngredients": "Ingredients",
     "searchMeal": "Search meals...",
     "searchIngredient": "Search ingredients or barcode...",
     "noMeals": "No matching meals.",

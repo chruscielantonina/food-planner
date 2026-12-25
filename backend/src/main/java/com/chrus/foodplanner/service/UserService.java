@@ -6,6 +6,7 @@ import com.chrus.foodplanner.dto.UserUpdateRequest;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.model.enums.RoleEnum;
+import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.UserRepository;
 import com.chrus.foodplanner.security.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final MealRepository mealRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
@@ -93,6 +95,7 @@ public class UserService {
 
     /**
      * Deletes the currently authenticated user from the database.
+     * Meals that other users have planned are handed over to the administrator.
      *
      * @param currentUser the user entity to be deleted
      */
@@ -101,12 +104,16 @@ public class UserService {
         if (currentUser.getRole() == RoleEnum.ADMIN) {
             throw new IllegalStateException("System administrator account cannot be deleted.");
         }
-        userRepository.delete(currentUser);
+        User admin = userRepository.findFirstByRoleOrderByCreatedAtAsc(RoleEnum.ADMIN)
+                .orElseThrow(() -> new IllegalStateException("Administrator account not found."));
+
+        deleteAccount(currentUser, admin);
     }
 
     /**
      * Deletes a user by their ID. Only administrators can perform this action.
      * Protects administrator accounts from being deleted.
+     * Meals that other users have planned are handed over to the administrator.
      *
      * @param currentUser the currently authenticated user performing the action
      * @param userId      the UUID of the user to be deleted
@@ -127,7 +134,16 @@ public class UserService {
             throw new IllegalStateException("System administrator account cannot be deleted.");
         }
 
-        userRepository.delete(userToDelete);
+        deleteAccount(userToDelete, currentUser);
+    }
+
+    /**
+     * Deletes the account together with its data. Meals used in other users' schedules
+     * or batch cooking stay in the database and get a new owner.
+     */
+    private void deleteAccount(User user, User newMealOwner) {
+        mealRepository.transferMealsUsedByOthers(user, newMealOwner);
+        userRepository.delete(user);
     }
 
     @Transactional(readOnly = true)

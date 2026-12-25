@@ -6,12 +6,14 @@ import com.chrus.foodplanner.dto.UserUpdateRequest;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.model.enums.RoleEnum;
+import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.UserRepository;
 import com.chrus.foodplanner.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -36,6 +38,9 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private MealRepository mealRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -177,15 +182,20 @@ class UserServiceTest {
     }
 
     /**
-     * Verifies that a regular user can delete their own account.
+     * Verifies that a regular user can delete their own account
+     * and that meals used by others are handed over to the administrator first.
      */
     @Test
     void shouldDeleteCurrentUser_whenRoleIsUser() {
         User currentUser = createUser(RoleEnum.USER);
+        User admin = createUser(RoleEnum.ADMIN);
+        when(userRepository.findFirstByRoleOrderByCreatedAtAsc(RoleEnum.ADMIN)).thenReturn(Optional.of(admin));
 
         userService.deleteCurrentUser(currentUser);
 
-        verify(userRepository).delete(currentUser);
+        InOrder inOrder = inOrder(mealRepository, userRepository);
+        inOrder.verify(mealRepository).transferMealsUsedByOthers(currentUser, admin);
+        inOrder.verify(userRepository).delete(currentUser);
     }
 
     /**
@@ -203,7 +213,8 @@ class UserServiceTest {
     }
 
     /**
-     * Verifies that an administrator can delete an existing regular user by ID.
+     * Verifies that an administrator can delete an existing regular user by ID
+     * and takes over the meals used by others before the account is removed.
      */
     @Test
     void shouldDeleteTargetUser_whenRequestedByAdmin() {
@@ -214,7 +225,9 @@ class UserServiceTest {
 
         userService.deleteUserByAdmin(admin, targetUser.getId());
 
-        verify(userRepository).delete(targetUser);
+        InOrder inOrder = inOrder(mealRepository, userRepository);
+        inOrder.verify(mealRepository).transferMealsUsedByOthers(targetUser, admin);
+        inOrder.verify(userRepository).delete(targetUser);
     }
 
     /**

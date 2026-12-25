@@ -63,4 +63,23 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Meal m SET m.parentMeal = NULL WHERE m.parentMeal = :parent")
     int detachVariants(@Param("parent") Meal parent);
+
+    /**
+     * Hands over the user's meals that other users have in their schedule or batch cooking,
+     * so that the user's account can be deleted without removing entries from other people's plans.
+     *
+     * @param owner    the user whose account is about to be deleted
+     * @param newOwner the user who takes over the meals
+     * @return the number of transferred meals
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE Meal m SET m.user = :newOwner
+        WHERE m.user = :owner
+          AND (
+              EXISTS (SELECT sm.id FROM ScheduledMeal sm WHERE sm.meal = m AND sm.user <> :owner)
+              OR EXISTS (SELECT b.id FROM MealPrepBatch b WHERE b.meal = m AND b.user <> :owner)
+          )
+        """)
+    int transferMealsUsedByOthers(@Param("owner") User owner, @Param("newOwner") User newOwner);
 }

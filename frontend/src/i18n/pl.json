@@ -93,8 +93,8 @@
   },
   "addEntry": {
     "title": "Dodaj do: {{meal}}",
-    "tabMeals": "Posiłki ({{number}})",
-    "tabIngredients": "Składniki ({{number}})",
+    "tabMeals": "Posiłki",
+    "tabIngredients": "Składniki",
     "searchMeal": "Szukaj posiłku...",
     "searchIngredient": "Szukaj składnika lub kodu kreskowego...",
     "noMeals": "Brak pasujących posiłków.",

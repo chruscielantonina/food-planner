@@ -69,6 +69,7 @@ public class Meal {
      */
     @ElementCollection
     @CollectionTable(name = "meal_recipe_step", joinColumns = @JoinColumn(name = "meal_id"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @OrderColumn(name = "step_order")
     @Column(name = "instruction", nullable = false, columnDefinition = "TEXT")
     private List<String> recipeSteps = new ArrayList<>();
