@@ -12,7 +12,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Repository interface for managing meals in the database.
+ * Repository interface for managing {@link Meal} entities in the database.
+ * It provides methods to retrieve and search meals available to a user, that is, public ones and the user's own.
+ * It also contains update queries that prepare the data before a meal or a user account is deleted.
  */
 @Repository
 public interface MealRepository extends JpaRepository<Meal, UUID> {

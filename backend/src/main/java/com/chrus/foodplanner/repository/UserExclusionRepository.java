@@ -11,6 +11,7 @@ import java.util.UUID;
 /**
  * Repository interface for managing user dietary exclusions.
  * Allows tracking which ingredients or tags a user has excluded from their diet.
+ * The exclusions are used when meals are filtered, planned and recommended.
  */
 @Repository
 public interface UserExclusionRepository extends JpaRepository<UserExclusion, UUID> {
@@ -43,5 +44,11 @@ public interface UserExclusionRepository extends JpaRepository<UserExclusion, UU
      */
     boolean existsByUserAndTagId(User user, UUID tagId);
 
+    /**
+     * Retrieves all dietary exclusions of the user with the given ID.
+     *
+     * @param userId the unique identifier of the user
+     * @return a list of {@link UserExclusion} entities belonging to the user
+     */
     List<UserExclusion> findByUserId(UUID userId);
 }

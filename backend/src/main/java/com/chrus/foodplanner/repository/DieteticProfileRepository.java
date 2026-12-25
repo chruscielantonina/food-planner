@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * Repository interface for managing {@link DieteticProfile} entities in the database.
- * Provides methods to access a user's specific dietetic profile.
+ * Each user can have only one profile, so it is searched for by its owner.
+ * Basic CRUD operations are provided by {@link JpaRepository}.
  */
 public interface DieteticProfileRepository extends JpaRepository<DieteticProfile, UUID> {
 
@@ -29,5 +30,11 @@ public interface DieteticProfileRepository extends JpaRepository<DieteticProfile
      */
     boolean existsByUser(User user);
 
+    /**
+     * Gets the dietetic profile belonging to the user with the given ID.
+     *
+     * @param userId the unique identifier of the user
+     * @return an {@link Optional} containing the profile if it exists, or empty otherwise
+     */
     Optional<DieteticProfile> findByUserId(UUID userId);
 }

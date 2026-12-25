@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * Repository interface for managing {@link User} entities in the database.
- * Provides CRUD operations and custom query methods for user data retrieval.
+ * Provides methods to find users by email address or role and to check whether an email is already taken.
+ * Basic CRUD operations are provided by {@link JpaRepository}.
  */
 public interface UserRepository extends JpaRepository<User, UUID> {
 

@@ -11,9 +11,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Repository interface for managing {@link Ingredient} entities in the database.
- * Provides custom query methods to handle searches, barcode validation,
- * and data separation between global and private user ingredients.
+ * Repository interface for managing {@link Ingredient} entities in the shared database.
+ * Provides custom query methods for browsing, searching and barcode validation.
+ * Most of them distinguish between visible ingredients and those hidden after being deleted.
  */
 public interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
 
