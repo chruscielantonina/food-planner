@@ -8,6 +8,7 @@ import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -47,6 +48,9 @@ class RecommendationServiceTest {
 
     @Mock
     private ScheduledMealRepository scheduledMealRepository;
+
+    @Mock
+    private ScheduledMealService scheduledMealService;
 
     @InjectMocks
     private RecommendationService recommendationService;
@@ -179,6 +183,47 @@ class RecommendationServiceTest {
         assertThat(response.getSkippedCount()).isEqualTo(1);
         assertThat(response.getReplacedCount()).isZero();
         verify(scheduledMealRepository, never()).deleteAll(anyList());
+        verify(scheduledMealService, never()).releaseResources(any());
+    }
+
+    /**
+     * Verifies that replacing an entry with a plan returns its batch servings and pantry products
+     * before the entry is deleted.
+     */
+    @Test
+    void shouldReleaseResourcesOfReplacedEntries_whenApplyingPlanWithOverwrite() {
+        User user = createUser();
+        LocalDate date = LocalDate.of(2026, 12, 2);
+        Meal meal = createMeal("Oatmeal", createIngredient("Oats", 350.0, 12.0, 7.0, 60.0), 100.0);
+
+        ScheduledMeal existing = new ScheduledMeal();
+        existing.setId(UUID.randomUUID());
+        existing.setUser(user);
+        existing.setMeal(meal);
+        existing.setScheduledDate(date);
+        existing.setMealType(MealTypeEnum.BREAKFAST);
+
+        ApplyMealPlanRequest.PlannedMealItem item = new ApplyMealPlanRequest.PlannedMealItem();
+        item.setDate(date);
+        item.setMealType(MealTypeEnum.BREAKFAST);
+        item.setMealId(meal.getId());
+        item.setServings(1.0);
+
+        ApplyMealPlanRequest request = new ApplyMealPlanRequest();
+        request.setOverwriteExisting(true);
+        request.setItems(List.of(item));
+
+        when(mealRepository.findAllAvailableForUser(user)).thenReturn(List.of(meal));
+        when(scheduledMealRepository.findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                user.getId(), date, date)).thenReturn(List.of(existing));
+        when(scheduledMealRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApplyMealPlanResponse response = recommendationService.applyGeneratedPlan(request, user);
+
+        assertThat(response.getReplacedCount()).isEqualTo(1);
+        InOrder order = inOrder(scheduledMealService, scheduledMealRepository);
+        order.verify(scheduledMealService).releaseResources(existing);
+        order.verify(scheduledMealRepository).deleteAll(List.of(existing));
     }
 
     /**

@@ -100,6 +100,24 @@ class MealServiceTest {
     }
 
     /**
+     * Verifies that another user's private meal cannot be read through removing it from favorites.
+     */
+    @Test
+    void shouldThrowAccessDeniedException_whenRemovingAnotherUsersPrivateMealFromFavorites() {
+        User owner = createUser(RoleEnum.USER);
+        User otherUser = createUser(RoleEnum.USER);
+        Meal meal = createMeal(owner, "Pasta", false);
+
+        when(mealRepository.findById(meal.getId())).thenReturn(Optional.of(meal));
+
+        assertThatThrownBy(() -> mealService.removeFavorite(meal.getId(), otherUser))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("You do not have access to this meal");
+
+        verify(userFavoriteMealRepository, never()).deleteByUserIdAndMealId(any(), any());
+    }
+
+    /**
      * Verifies that updating a meal belonging to another user throws {@link AccessDeniedException}.
      */
     @Test

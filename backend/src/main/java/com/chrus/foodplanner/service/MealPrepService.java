@@ -39,6 +39,9 @@ public class MealPrepService {
     /** Converts schedule entries to response DTOs. */
     private final ScheduledMealService scheduledMealService;
 
+    /** Gives products back to the pantry when the entries of a batch are deleted. */
+    private final PantryConsumptionService pantryConsumptionService;
+
     /**
      * Creates a batch and adds its servings to the schedule in the given slots.
      * The first slot is marked as the day of cooking, and the unassigned servings stay available for later.
@@ -172,6 +175,7 @@ public class MealPrepService {
 
     /**
      * Deletes a batch. Its schedule entries are either deleted too or kept as regular planned meals.
+     * When the entries are deleted, the products taken for them return to the pantry.
      *
      * @param batchId              the unique identifier of the batch to delete
      * @param deleteScheduledMeals whether to delete the linked schedule entries as well
@@ -185,6 +189,7 @@ public class MealPrepService {
 
         List<ScheduledMeal> linkedEntries = scheduledMealRepository.findByBatchIdAndUserId(batchId, currentUser.getId());
         if (deleteScheduledMeals) {
+            linkedEntries.forEach(pantryConsumptionService::restore);
             scheduledMealRepository.deleteAll(linkedEntries);
         } else {
             for (ScheduledMeal entry : linkedEntries) {

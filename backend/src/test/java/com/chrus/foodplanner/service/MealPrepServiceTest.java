@@ -47,6 +47,9 @@ class MealPrepServiceTest {
     @Mock
     private ScheduledMealService scheduledMealService;
 
+    @Mock
+    private PantryConsumptionService pantryConsumptionService;
+
     @InjectMocks
     private MealPrepService mealPrepService;
 
@@ -306,7 +309,8 @@ class MealPrepServiceTest {
     }
 
     /**
-     * Verifies that deleting a batch with deleteScheduledMeals=true removes both linked entries and the batch.
+     * Verifies that deleting a batch with deleteScheduledMeals=true removes both linked entries and the batch,
+     * and returns the products taken for the entries to the pantry.
      */
     @Test
     void shouldDeleteLinkedMealsAndBatch_whenDeleteScheduledMealsIsTrue() {
@@ -322,6 +326,7 @@ class MealPrepServiceTest {
 
         mealPrepService.deleteBatch(batch.getId(), true, user);
 
+        verify(pantryConsumptionService).restore(entry);
         verify(scheduledMealRepository).deleteAll(List.of(entry));
         verify(mealPrepBatchRepository).delete(batch);
     }

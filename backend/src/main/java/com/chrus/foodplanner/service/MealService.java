@@ -149,11 +149,16 @@ public class MealService {
      * @param currentUser the currently authenticated user
      * @return the meal no longer marked as a favorite
      * @throws ResourceNotFoundException if the meal does not exist
+     * @throws AccessDeniedException     if the meal is private and belongs to another user
      */
     @Transactional
     public MealResponse removeFavorite(UUID mealId, User currentUser) {
         Meal meal = mealRepository.findById(mealId)
                 .orElseThrow(() -> new ResourceNotFoundException("Meal not found with ID: " + mealId));
+
+        if (!meal.isPublic() && !meal.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("You do not have access to this meal");
+        }
 
         userFavoriteMealRepository.deleteByUserIdAndMealId(currentUser.getId(), mealId);
         return mapToResponse(meal, false);

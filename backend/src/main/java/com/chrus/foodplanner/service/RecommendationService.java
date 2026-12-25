@@ -146,6 +146,9 @@ public class RecommendationService {
     /** Provides the meals already planned and saves the approved plan. */
     private final ScheduledMealRepository scheduledMealRepository;
 
+    /** Returns servings and pantry products used by the entries that a plan replaces. */
+    private final ScheduledMealService scheduledMealService;
+
     /**
      * Generates a plan preview for the given date range without saving it.
      * Days are built one after another: meals are scored for each slot, and then the best combination
@@ -323,6 +326,7 @@ public class RecommendationService {
     /**
      * Saves an approved plan to the user's schedule.
      * Slots that are already filled are skipped or, if the user chose so, replaced.
+     * Replaced entries give their servings back to the batch and their products back to the pantry.
      * Entries added directly in the diary are not affected.
      *
      * @param request     the meals to save and the overwrite setting
@@ -402,6 +406,7 @@ public class RecommendationService {
         }
 
         if (!entriesToDelete.isEmpty()) {
+            entriesToDelete.forEach(scheduledMealService::releaseResources);
             scheduledMealRepository.deleteAll(entriesToDelete);
             scheduledMealRepository.flush();
         }

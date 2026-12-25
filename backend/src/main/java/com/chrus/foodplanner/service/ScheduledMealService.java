@@ -261,6 +261,18 @@ public class ScheduledMealService {
         ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Scheduled meal not found: " + id));
 
+        releaseResources(entry);
+        scheduledMealRepository.delete(entry);
+    }
+
+    /**
+     * Gives back everything an entry uses before it is removed from the schedule:
+     * its servings return to the meal prep batch and the products taken for it return to the pantry.
+     *
+     * @param entry the schedule entry that is about to be removed
+     */
+    @Transactional
+    public void releaseResources(ScheduledMeal entry) {
         if (entry.getBatch() != null) {
             MealPrepBatch batch = entry.getBatch();
             double restored = Math.min(batch.getTotalServings(),
@@ -270,7 +282,6 @@ public class ScheduledMealService {
         }
 
         pantryConsumptionService.restore(entry);
-        scheduledMealRepository.delete(entry);
     }
 
     /**
