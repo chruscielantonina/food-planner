@@ -1,6 +1,10 @@
 /**
- * Returns the English name when the UI is in English and a translation exists,
- * otherwise falls back to the default (Polish) name.
+ * Chooses the name in the interface language. The main name is used when there is no English one.
+ *
+ * @param name - the main name
+ * @param nameEn - the English name
+ * @param isEn - true when the interface is in English
+ * @returns the name to display
  */
 export function localizedName(
     name: string,
