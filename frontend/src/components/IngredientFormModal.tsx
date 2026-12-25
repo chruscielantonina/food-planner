@@ -6,19 +6,37 @@ import type { Ingredient, IngredientPayload } from '../types/ingredient';
 import BilingualNameFields from './BilingualNameFields';
 import { initialNameFields, toNamePayload, type NameFieldValues } from '../utils/bilingualName';
 
+/** Properties of the ingredient form. */
 interface IngredientFormModalProps {
+    /** Ingredient to edit; not given when a new one is added. */
     ingredient?: Ingredient | null;
+    /** Closes the form without saving. */
     onClose: () => void;
+    /** Called with the saved ingredient. */
     onSaved: (saved: Ingredient) => void;
 }
 
+/** CSS classes shared by the form fields. */
 const INPUT_CLASS =
     'w-full border border-gray-300 p-2 rounded-lg text-sm focus:outline-none focus:border-emerald-500';
 
+/**
+ * Converts a number to the text shown in a form field.
+ *
+ * @param value - the number, or an empty value
+ * @returns the number as text, or empty text when there is no value
+ */
 function toInputValue(value: number | null | undefined): string {
     return value === null || value === undefined ? '' : String(value);
 }
 
+/**
+ * Reads a nutrition value from a form field. An empty field counts as 0, and a comma can be used as the decimal
+ * separator.
+ *
+ * @param value - the typed text
+ * @returns the number, or null when the text is invalid or negative
+ */
 function parseMacro(value: string): number | null {
     const trimmed = value.trim().replace(',', '.');
     if (trimmed === '') return 0;
@@ -27,6 +45,12 @@ function parseMacro(value: string): number | null {
     return parsed;
 }
 
+/**
+ * Reads an optional number from a form field.
+ *
+ * @param value - the typed text
+ * @returns the number, null when the field is empty, or `INVALID` when the text is not a number or is negative
+ */
 function parseOptionalNumber(value: string): number | null | 'INVALID' {
     const trimmed = value.trim().replace(',', '.');
     if (trimmed === '') return null;
@@ -35,6 +59,12 @@ function parseOptionalNumber(value: string): number | null | 'INVALID' {
     return parsed;
 }
 
+/**
+ * Reads an optional number greater than zero from a form field.
+ *
+ * @param value - the typed text
+ * @returns the number, null when the field is empty, or `INVALID` when the text is not a positive number
+ */
 function parseOptionalPositiveNumber(value: string): number | null | 'INVALID' {
     const trimmed = value.trim().replace(',', '.');
     if (trimmed === '') return null;
@@ -43,6 +73,11 @@ function parseOptionalPositiveNumber(value: string): number | null | 'INVALID' {
     return parsed;
 }
 
+/**
+ * Window with the form for adding or editing an ingredient. It contains the names, brand, barcode, nutrition
+ * values per 100 g and the optional weights of a package, serving and piece. Vitamins are optional and stay
+ * folded until the user opens them.
+ */
 export default function IngredientFormModal({
                                                 ingredient,
                                                 onClose,
@@ -50,8 +85,10 @@ export default function IngredientFormModal({
                                             }: IngredientFormModalProps) {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
+    /** True when an existing ingredient is being edited. */
     const isEdit = Boolean(ingredient);
 
+    /** True when the edited ingredient already has any vitamin values. */
     const hasInitialVitamins = Boolean(
         ingredient &&
         (ingredient.vitaminA100g != null ||
@@ -61,6 +98,7 @@ export default function IngredientFormModal({
             ingredient.vitaminB12100g != null)
     );
 
+    /** Polish and English name typed in the form. */
     const [names, setNames] = useState<NameFieldValues>(() =>
         initialNameFields(ingredient?.name, ingredient?.nameEn, isEn)
     );
@@ -81,6 +119,7 @@ export default function IngredientFormModal({
         toInputValue(ingredient?.pieceWeightG)
     );
 
+    /** True when the vitamin section is unfolded. */
     const [showVitamins, setShowVitamins] = useState(hasInitialVitamins);
     const [vitaminA100g, setVitaminA100g] = useState(toInputValue(ingredient?.vitaminA100g));
     const [vitaminC100g, setVitaminC100g] = useState(toInputValue(ingredient?.vitaminC100g));
@@ -91,6 +130,7 @@ export default function IngredientFormModal({
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
 
+    /** Validates the form and saves the ingredient. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');

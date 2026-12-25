@@ -1,12 +1,12 @@
 import type { SVGProps } from 'react';
 
-/*
- * Small outline icons used instead of emoji. They take the current text color.
- * Shapes are based on the Lucide icon set (ISC license).
- */
-
+/** Properties of an icon: any attributes of the `svg` element. */
 type IconProps = SVGProps<SVGSVGElement>;
 
+/**
+ * Base of all icons: a small outline drawing in the current text color. The shapes are based on the Lucide icon
+ * set (ISC license).
+ */
 function Icon({ children, className = 'w-4 h-4', ...props }: IconProps) {
     return (
         <svg
@@ -25,7 +25,7 @@ function Icon({ children, className = 'w-4 h-4', ...props }: IconProps) {
     );
 }
 
-/** Dice: random meal recommendation */
+/** Dice: random meal recommendation. */
 export function DiceIcon(props: IconProps) {
     return (
         <Icon {...props}>
@@ -39,7 +39,7 @@ export function DiceIcon(props: IconProps) {
     );
 }
 
-/** Cooking pot: batch cooking (meal prep) */
+/** Cooking pot: batch cooking. */
 export function PotIcon(props: IconProps) {
     return (
         <Icon {...props}>
@@ -51,7 +51,7 @@ export function PotIcon(props: IconProps) {
     );
 }
 
-/** Clock: optional meal time */
+/** Clock: optional meal time. */
 export function ClockIcon(props: IconProps) {
     return (
         <Icon {...props}>
@@ -61,7 +61,7 @@ export function ClockIcon(props: IconProps) {
     );
 }
 
-/** Sun: switch to the light theme */
+/** Sun: switch to the light theme. */
 export function SunIcon(props: IconProps) {
     return (
         <Icon {...props}>
@@ -78,7 +78,7 @@ export function SunIcon(props: IconProps) {
     );
 }
 
-/** Moon: switch to the dark theme */
+/** Moon: switch to the dark theme. */
 export function MoonIcon(props: IconProps) {
     return (
         <Icon {...props}>
@@ -87,7 +87,7 @@ export function MoonIcon(props: IconProps) {
     );
 }
 
-/** Three lines: open the navigation menu on small screens */
+/** Three lines: open the navigation menu on small screens. */
 export function MenuIcon(props: IconProps) {
     return (
         <Icon {...props}>
@@ -98,7 +98,7 @@ export function MenuIcon(props: IconProps) {
     );
 }
 
-/** Cross: close the navigation menu on small screens */
+/** Cross: close the navigation menu on small screens. */
 export function CloseIcon(props: IconProps) {
     return (
         <Icon {...props}>

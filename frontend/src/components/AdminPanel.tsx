@@ -1,9 +1,14 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
+/**
+ * Start page of the administrator. It shows cards that lead to the management of ingredients, meals, tags and
+ * users.
+ */
 export default function AdminPanel() {
     const { t } = useTranslation();
 
+    /** Cards shown on the page: the target address, title and description of each one. */
     const cards = [
         {
             to: '/ingredients',

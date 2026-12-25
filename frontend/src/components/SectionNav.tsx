@@ -1,25 +1,33 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+/** Section of the page listed in the menu. */
 export interface SectionNavItem {
-    /** id of the page element the link scrolls to */
+    /** Id of the page element the link scrolls to. */
     id: string;
+    /** Text of the link. */
     label: string;
 }
 
+/** Properties of the section menu. */
 interface SectionNavProps {
+    /** Sections of the page in display order. */
     sections: SectionNavItem[];
-    /** Heading above the links; defaults to "On this page" */
+    /** Heading above the links; defaults to "On this page". */
     title?: string;
+    /** Additional CSS classes of the menu. */
     className?: string;
 }
 
-// A section counts as current once its top passes this line (px from the top of the window)
+/** Distance from the top of the window in pixels; a section becomes current once its top passes this line. */
 const ACTIVE_LINE_PX = 120;
 
 /**
- * Finds the section the user is currently reading: the last one whose top is above the active line.
- * At the very bottom of the page the last section wins, even if it is too short to reach the line.
+ * Finds the section the user is currently reading: the last one whose top is above the active line. At the very
+ * bottom of the page the last section is chosen, even if it is too short to reach the line.
+ *
+ * @param ids - the ids of the sections in page order
+ * @returns the id of the current section, or null when none is on the page
  */
 function findActiveSection(ids: string[]): string | null {
     const elements = ids
@@ -39,19 +47,22 @@ function findActiveSection(ids: string[]): string | null {
 }
 
 /**
- * Sticky side menu for long pages with several sections.
- * Each link scrolls smoothly to its section and the section being read is highlighted.
- * Hidden below the lg breakpoint, where there is no room for a side column.
+ * Side menu for long pages with several sections. Each link scrolls smoothly to its section, and the section
+ * that is being read is highlighted. The menu is hidden on small screens, where there is no room for a side
+ * column.
  *
- * Usage: give every section an id (and scroll-mt-6 so it does not stick to the window edge),
- * then render <SectionNav sections={[{ id, label }, ...]} /> in a side column next to the content.
+ * @remarks
+ * Every listed section needs an element with the same id on the page.
  */
 export default function SectionNav({ sections, title, className = '' }: SectionNavProps) {
     const { t } = useTranslation();
+    /** Id of the section that is being read. */
     const [activeId, setActiveId] = useState<string | null>(null);
 
+    /** Ids of the sections joined into one text, so the effect runs only when they really change. */
     const idsKey = sections.map((s) => s.id).join('|');
 
+    /** Updates the current section on scrolling and resizing, at most once per frame. */
     useEffect(() => {
         const ids = idsKey ? idsKey.split('|') : [];
         let frame = 0;
@@ -74,6 +85,7 @@ export default function SectionNav({ sections, title, className = '' }: SectionN
         };
     }, [idsKey]);
 
+    /** Scrolls to a section, without animation when the user prefers reduced motion. */
     const scrollTo = (id: string) => {
         const el = document.getElementById(id);
         if (!el) return;

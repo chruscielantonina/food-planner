@@ -9,13 +9,26 @@ import MealFormModal from './MealFormModal';
 import MealVitamins from './MealVitamins';
 import { localizedName } from '../utils/localizedName';
 
+/** Group of meals shown on the list: all, favourites, own, public or, for administrators, shared by users. */
 type ScopeFilter = 'all' | 'favorites' | 'mine' | 'public' | 'fromUsers';
 
+/**
+ * Formats a nutrition value for display.
+ *
+ * @param value - the number, or an empty value
+ * @returns the number with at most one decimal place, or `0` when there is no value
+ */
 function formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) return '0';
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
 }
 
+/**
+ * Calculates the nutrition values of a meal from its ingredients.
+ *
+ * @param meal - the meal with its ingredients
+ * @returns the values of the whole meal and of one portion
+ */
 function calcMealMacros(meal: Meal) {
     const totals = meal.ingredients.reduce(
         (acc, mi) => {
@@ -42,18 +55,25 @@ function calcMealMacros(meal: Meal) {
     };
 }
 
+/**
+ * Page with the database of meals. The user can search and filter meals, see their details, mark favourites,
+ * and add, edit, copy, publish or delete their own. Administrators can manage all meals, including those shared
+ * by users.
+ */
 export default function Meals() {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
     const authContext = useContext(AuthContext);
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
+    /** Id of the logged-in user, used to find their own meals. */
     const currentUserId = authContext?.user?.id ?? null;
 
     const [meals, setMeals] = useState<Meal[]>([]);
     const [search, setSearch] = useState('');
     const [scope, setScope] = useState<ScopeFilter>('all');
     const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+    /** True when meals that match the user's exclusions are left out. */
     const [filterExclusions, setFilterExclusions] = useState(false);
     const [showTagFilter, setShowTagFilter] = useState(false);
 
@@ -61,14 +81,21 @@ export default function Meals() {
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
+    /** Meal whose details are shown. */
     const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+    /** Shows the details for one portion or for the whole meal. */
     const [detailsMode, setDetailsMode] = useState<'serving' | 'total'>('serving');
     const [showCreateModal, setShowCreateModal] = useState(false);
+    /** Meal opened in the edit form. */
     const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+    /** Id of the meal whose deletion waits for confirmation. */
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    /** Id of the meal whose publishing waits for confirmation. */
     const [publishingId, setPublishingId] = useState<string | null>(null);
+    /** Id of the meal whose favourite mark is being changed right now. */
     const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
 
+    /** Loads the meals that match the search text, tags and exclusions. */
     const fetchMeals = useCallback(
         async (query: string, tagIds: string[], exclusions: boolean) => {
             setLoading(true);
@@ -110,6 +137,7 @@ export default function Meals() {
         [t]
     );
 
+    /** Searches with a short delay, so a request is not sent after every typed letter. */
     useEffect(() => {
         const timer = setTimeout(() => {
             fetchMeals(search, selectedTagIds, filterExclusions);
@@ -118,16 +146,17 @@ export default function Meals() {
         return () => clearTimeout(timer);
     }, [search, selectedTagIds, filterExclusions, fetchMeals]);
 
+    /** Checks if the meal belongs to the logged-in user. */
     const isOwner = (meal: Meal) =>
         Boolean(currentUserId && meal.userId === currentUserId);
 
+    /** Meals from the chosen group, sorted by the displayed name. */
     const visibleMeals = useMemo(() => {
         return [...meals]
             .filter((meal) => {
                 if (scope === 'favorites') return meal.isFavorite;
                 if (scope === 'mine') return meal.userId === currentUserId;
                 if (scope === 'public') return meal.isPublic;
-                // Admin view: meals shared by users, i.e. the ones that need moderation
                 if (scope === 'fromUsers') return meal.isPublic && meal.userId !== currentUserId;
                 return true;
             })
@@ -138,6 +167,7 @@ export default function Meals() {
             );
     }, [meals, scope, currentUserId, isEn]);
 
+    /** Updates the list after a meal is added or edited. */
     const handleSaved = (saved: Meal) => {
         const wasEdit = Boolean(editingMeal);
         setShowCreateModal(false);
@@ -155,6 +185,7 @@ export default function Meals() {
         }
     };
 
+    /** Adds a meal to the favourites or removes it from them. */
     const handleToggleFavorite = async (meal: Meal) => {
         if (togglingFavoriteId === meal.id) return;
         setTogglingFavoriteId(meal.id);
@@ -175,6 +206,7 @@ export default function Meals() {
         }
     };
 
+    /** Shares a meal with all users. */
     const handlePublish = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -196,6 +228,7 @@ export default function Meals() {
         }
     };
 
+    /** Deletes a meal; a meal that is still in use cannot be deleted. */
     const handleDelete = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -217,6 +250,7 @@ export default function Meals() {
         }
     };
 
+    /** Creates the user's own copy of a meal and opens it in the edit form. */
     const handleClone = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -232,9 +266,11 @@ export default function Meals() {
         }
     };
 
+    /** True when any filter or search text is set. */
     const hasActiveFilters =
         scope !== 'all' || selectedTagIds.length > 0 || filterExclusions || search.trim() !== '';
 
+    /** Clears the search text and all filters. */
     const clearFilters = () => {
         setSearch('');
         setScope('all');
@@ -242,11 +278,14 @@ export default function Meals() {
         setFilterExclusions(false);
     };
 
+    /** Groups of meals available to the current user. */
     const scopeTabs: ScopeFilter[] = isAdmin
         ? ['all', 'mine', 'fromUsers']
         : ['all', 'favorites', 'mine', 'public'];
 
+    /** Nutrition values of the selected meal. */
     const selectedStats = selectedMeal ? calcMealMacros(selectedMeal) : null;
+    /** Nutrition values shown in the details, for one portion or the whole meal. */
     const displayedStats =
         selectedStats && detailsMode === 'total'
             ? selectedStats.totals

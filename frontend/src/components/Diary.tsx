@@ -47,45 +47,73 @@ import {
 } from '../types/calendar';
 
 /**
- * A diary entry is a scheduled meal that was moved to the diary (isEaten = true).
- * The diary and the calendar share the same data in the database.
+ * Diary entry prepared for display. It is a scheduled meal that was moved to the diary, because the diary and
+ * the calendar share the same data in the database.
  */
 interface DiaryRow {
+    /** Unique identifier of the entry. */
     id: string;
+    /** Meal type the entry belongs to. */
     mealType: MealType;
+    /** Id of the meal, or null when the entry is a single ingredient. */
     mealId: string | null;
+    /** Id of the ingredient, or null when the entry is a meal. */
     ingredientId: string | null;
+    /** Name in the interface language. */
     name: string;
+    /** Eaten amount in the given unit. */
     quantity: number;
+    /** Unit of the amount: `portion` for meals, usually `g` for ingredients. */
     unit: string;
+    /** Energy value of the entry in kcal. */
     calories: number;
+    /** Protein in grams. */
     protein: number;
+    /** Fat in grams. */
     fat: number;
+    /** Carbohydrates in grams. */
     carbs: number;
-    /** True when added directly in the diary, false when moved here from the calendar */
+    /** True when added directly in the diary, false when moved here from the calendar. */
     addedInDiary: boolean;
-    /** True when the meal's ingredients were changed for this entry only */
+    /** True when the meal's ingredients were changed for this entry only. */
     ingredientsChanged: boolean;
-    /** Unrounded nutrition of one gram (ingredients) or one portion (meals) */
+    /** Unrounded nutrition of one gram (ingredients) or one portion (meals). */
     perBase: NutritionValues;
 }
 
-/** State of the amount picker opened for an existing diary entry */
+/** State of the amount picker opened for an existing diary entry. */
 interface EditingAmount {
+    /** Entry that is being edited. */
     row: DiaryRow;
+    /** Units available for the entry. */
     options: AmountUnitOption[];
 }
 
-/** State of the meal editor opened for an existing diary entry with its ingredients */
+/** State of the meal editor opened for an existing diary entry with its ingredients. */
 interface EditingMeal {
+    /** Entry that is being edited. */
     row: DiaryRow;
+    /** Ingredients of the entry and the recipe of its meal. */
     data: ScheduledMealIngredients;
 }
 
+/**
+ * Rounds a number to one decimal place.
+ *
+ * @param val - the number to round
+ * @returns the rounded number
+ */
 function round1(val: number): number {
     return Math.round(val * 10) / 10;
 }
 
+/**
+ * Converts a scheduled meal to a diary row.
+ *
+ * @param item - the scheduled meal from the backend
+ * @param isEn - true when the interface is in English
+ * @returns the row with rounded values
+ */
 function toDiaryRow(item: ScheduledMealResponse, isEn: boolean): DiaryRow {
     const base = item.servings > 0 ? item.servings : 1;
     return {
@@ -112,8 +140,11 @@ function toDiaryRow(item: ScheduledMealResponse, isEn: boolean): DiaryRow {
 }
 
 /**
- * Loads the units that can be used to edit an entry: portion/package/piece weights of an
- * ingredient or the portion weight of a meal. Falls back to the base unit when loading fails.
+ * Loads the units that can be used to edit an entry: portion, package and piece weights of an ingredient or the
+ * portion weight of a meal. Falls back to the base unit when loading fails.
+ *
+ * @param row - the entry to edit
+ * @returns the available units
  */
 async function loadUnitOptions(row: DiaryRow): Promise<AmountUnitOption[]> {
     try {
@@ -134,11 +165,12 @@ async function loadUnitOptions(row: DiaryRow): Promise<AmountUnitOption[]> {
             );
         }
     } catch {
-        // Editing still works in the base unit
+        /** Editing still works in the base unit. */
     }
     return row.mealId ? mealUnitOptions(null) : ingredientUnitOptions({});
 }
 
+/** All meal types in the order of the day. */
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
     'SECOND_BREAKFAST',
@@ -147,8 +179,14 @@ const ALL_MEAL_TYPES: MealType[] = [
     'DINNER',
 ];
 
+/** Key in `sessionStorage` that remembers the login for which the profile wizard was skipped. */
 const ONBOARDING_SKIPPED_TOKEN_KEY = 'diet_onboarding_skipped_token';
 
+/**
+ * Checks the role stored in the login token.
+ *
+ * @returns true when the logged-in user is an administrator
+ */
 function isCurrentUserAdmin(): boolean {
     const token = localStorage.getItem('jwt_token');
     if (!token) return false;
@@ -182,12 +220,18 @@ function isCurrentUserAdmin(): boolean {
     }
 }
 
+/**
+ * Checks if the profile wizard was already skipped since the last login.
+ *
+ * @returns true when the wizard should not be shown again
+ */
 function isOnboardingSkippedForCurrentLogin(): boolean {
     const currentToken = localStorage.getItem('jwt_token');
     if (!currentToken) return false;
     return sessionStorage.getItem(ONBOARDING_SKIPPED_TOKEN_KEY) === currentToken;
 }
 
+/** Remembers that the profile wizard was skipped, until the next login. */
 function markOnboardingSkippedForCurrentLogin(): void {
     const currentToken = localStorage.getItem('jwt_token');
     if (currentToken) {
@@ -195,6 +239,12 @@ function markOnboardingSkippedForCurrentLogin(): void {
     }
 }
 
+/**
+ * Converts a date to the `YYYY-MM-DD` format in local time.
+ *
+ * @param date - the date to convert
+ * @returns the date as text
+ */
 function toDateKey(date: Date): string {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -202,12 +252,27 @@ function toDateKey(date: Date): string {
     return `${year}-${month}-${day}`;
 }
 
+/**
+ * Returns a date moved by the given number of days, without changing the original one.
+ *
+ * @param date - the starting date
+ * @param delta - the number of days, negative to go back
+ * @returns the new date
+ */
 function addDays(date: Date, delta: number): Date {
     const next = new Date(date);
     next.setDate(next.getDate() + delta);
     return next;
 }
 
+/**
+ * Formats the selected day for the heading, adding "today", "yesterday" or "tomorrow" when it applies.
+ *
+ * @param date - the selected day
+ * @param locale - the locale used to format the date
+ * @param t - the translation function
+ * @returns the text of the heading
+ */
 function formatDateHeading(date: Date, locale: string, t: TFunction): string {
     const todayKey = toDateKey(new Date());
     const yesterdayKey = toDateKey(addDays(new Date(), -1));
@@ -225,12 +290,15 @@ function formatDateHeading(date: Date, locale: string, t: TFunction): string {
     return formatted;
 }
 
-// Meals are counted in portions, ingredients in grams
+/** Checks if an amount is counted in portions (meals) and not in grams (ingredients). */
 const isPortionUnit = (unit: string) => unit === 'portion';
 
 /**
- * Loads the day's entries from the daily balance. Without a dietetic profile the balance
- * may be unavailable, so the plain day schedule is used instead. Returns null when both calls fail.
+ * Loads the entries of a day from the daily balance. Without a dietetic profile the balance may be unavailable,
+ * so the plain day schedule is used instead.
+ *
+ * @param key - the day in the `YYYY-MM-DD` format
+ * @returns the entries of the day, or null when both requests fail
  */
 async function fetchDayMeals(key: string): Promise<ScheduledMealResponse[] | null> {
     try {
@@ -250,33 +318,51 @@ async function fetchDayMeals(key: string): Promise<ScheduledMealResponse[] | nul
     }
 }
 
+/**
+ * Food diary of a single day. It lists the eaten meals and ingredients by meal type and compares their totals
+ * with the daily targets in a bar at the bottom of the page. Entries can be added, edited and removed, and
+ * products used in new entries can be deducted from the pantry. A user without a dietetic profile sees a wizard
+ * for creating one.
+ */
 export default function Diary() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
     const isEn = i18n.language.startsWith('en');
 
+    /** Returns the translated name of a unit. */
     const unitLabel = (unit: string) => (isPortionUnit(unit) ? t('units.portion') : unit);
 
     const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+    /** All scheduled meals of the selected day, also those not eaten yet. */
     const [dayMeals, setDayMeals] = useState<ScheduledMealResponse[]>([]);
     const [actionError, setActionError] = useState('');
+    /** Dietetic profile with the daily targets, or null when the user has none. */
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);
     const [profileLoaded, setProfileLoaded] = useState(false);
     const [showOnboarding, setShowOnboarding] = useState(false);
+    /** Tags and ingredients excluded by the user. */
     const [exclusions, setExclusions] = useState<UserExclusion[]>([]);
 
+    /** Meal types whose lists are folded. */
     const [collapsedSections, setCollapsedSections] = useState<Partial<Record<MealType, boolean>>>({});
+    /** Meal type for which the add window is open. */
     const [modalMealType, setModalMealType] = useState<MealType | null>(null);
+    /** Entry whose amount is being edited. */
     const [editingAmount, setEditingAmount] = useState<EditingAmount | null>(null);
+    /** Meal entry whose amount and ingredients are being edited. */
     const [editingMeal, setEditingMeal] = useState<EditingMeal | null>(null);
-    /** Meal entries whose ingredient list is unfolded, and the loaded lists (null when loading failed) */
+    /** Ids of the meal entries whose ingredient lists are unfolded. */
     const [expandedIds, setExpandedIds] = useState<string[]>([]);
+    /** Loaded ingredient lists by entry id; null when loading failed. */
     const [ingredientCache, setIngredientCache] = useState<Record<string, ScheduledMealIngredients | null>>({});
+    /** Current value of `expandedIds`, available to callbacks without recreating them. */
     const expandedRef = useRef<string[]>([]);
 
+    /** Selected day in the `YYYY-MM-DD` format. */
     const dateKey = toDateKey(selectedDate);
     const isToday = dateKey === toDateKey(new Date());
 
+    /** Loads the exclusions of the user. */
     const fetchExclusions = async () => {
         try {
             const response = await axiosClient.get<UserExclusion[]>('/exclusions');
@@ -286,6 +372,7 @@ export default function Diary() {
         }
     };
 
+    /** Loads the profile and the exclusions, and opens the profile wizard for a user without a profile. */
     useEffect(() => {
         const fetchUserContext = async () => {
             const maybeOpenOnboarding = () => {
@@ -320,6 +407,7 @@ export default function Diary() {
         fetchUserContext();
     }, []);
 
+    /** Loads the ingredients of a meal entry. */
     const loadIngredients = useCallback(async (id: string) => {
         try {
             const res = await axiosClient.get<ScheduledMealIngredients>(`/schedule/${id}/ingredients`);
@@ -329,6 +417,7 @@ export default function Diary() {
         }
     }, []);
 
+    /** Folds or unfolds the ingredient list of an entry and loads it when needed. */
     const toggleIngredients = (id: string) => {
         const next = expandedIds.includes(id) ? expandedIds.filter((x) => x !== id) : [...expandedIds, id];
         expandedRef.current = next;
@@ -338,11 +427,14 @@ export default function Diary() {
         }
     };
 
+    /**
+     * Shows the loaded entries of the day. Unfolded ingredient lists are loaded again, because an edit may have
+     * changed them.
+     */
     const applyDay = useCallback(
         (meals: ScheduledMealResponse[] | null) => {
             setDayMeals(meals ?? []);
             setActionError(meals ? '' : t('diary.loadError'));
-            // Unfolded lists are loaded again, since an edit may have changed them
             setIngredientCache({});
             const present = new Set((meals ?? []).map((m) => m.id));
             expandedRef.current = expandedRef.current.filter((id) => present.has(id));
@@ -352,11 +444,13 @@ export default function Diary() {
         [t, loadIngredients]
     );
 
+    /** Loads and shows the given day. */
     const loadDay = useCallback(
         async (key: string) => applyDay(await fetchDayMeals(key)),
         [applyDay]
     );
 
+    /** Loads the selected day; the result is ignored if the day changes in the meantime. */
     useEffect(() => {
         let cancelled = false;
         fetchDayMeals(dateKey).then((meals) => {
@@ -368,11 +462,13 @@ export default function Diary() {
     }, [dateKey, applyDay]);
 
 
+    /** Eaten entries of the day, ready to be shown. */
     const entries = useMemo(
         () => dayMeals.filter(isScheduledMealEaten).map((item) => toDiaryRow(item, isEn)),
         [dayMeals, isEn]
     );
 
+    /** Runs a change on the server, reloads the day and shows an error if the change failed. */
     const runAction = async (action: () => Promise<unknown>) => {
         let failed = false;
         try {
@@ -384,6 +480,7 @@ export default function Diary() {
         if (failed) setActionError(t('diary.saveError'));
     };
 
+    /** Meal types shown on the page: the preferred ones and those that already have entries. */
     const visibleMealTypes = useMemo(() => {
         if (profile?.preferredMealTypes && profile.preferredMealTypes.length > 0) {
             const used = new Set<MealType>(profile.preferredMealTypes);
@@ -393,6 +490,7 @@ export default function Diary() {
         return ALL_MEAL_TYPES;
     }, [profile, entries]);
 
+    /** Calories and macronutrients eaten during the day. */
     const totals = useMemo(() => {
         return entries.reduce(
             (acc, item) => ({
@@ -405,6 +503,7 @@ export default function Diary() {
         );
     }, [entries]);
 
+    /** Uses the profile created in the wizard and loads the exclusions chosen there. */
     const handleOnboardingComplete = async (createdProfile: DietProfileSummary) => {
         sessionStorage.removeItem(ONBOARDING_SKIPPED_TOKEN_KEY);
         setProfile(createdProfile);
@@ -412,11 +511,13 @@ export default function Diary() {
         await fetchExclusions();
     };
 
+    /** Closes the profile wizard until the next login. */
     const handleOnboardingSkip = () => {
         markOnboardingSkippedForCurrentLogin();
         setShowOnboarding(false);
     };
 
+    /** Folds or unfolds a meal type. */
     const toggleSection = (mealType: MealType) => {
         setCollapsedSections((prev) => ({
             ...prev,
@@ -424,17 +525,21 @@ export default function Diary() {
         }));
     };
 
-    // Adding from the diary creates an entry that is stored as eaten and never shown in the calendar
+    /** New entry waiting for the decision about taking its products out of the pantry. */
     const [pendingAdd, setPendingAdd] = useState<{
         payload: Record<string, unknown>;
         preview: PantryConsumptionPreview;
     } | null>(null);
     const [consumeBusy, setConsumeBusy] = useState(false);
 
+    /** Saves a new entry. */
     const createDiaryEntry = (payload: Record<string, unknown>) =>
         axiosClient.post<ScheduledMealResponse>('/schedule', payload);
 
-    // Asks which pantry products the new entry used; without matching products it is added at once
+    /**
+     * Adds an entry that is stored as eaten and never shown in the calendar. If its products are in the pantry,
+     * the user is first asked which ones to deduct.
+     */
     const handleAddEntry = async (entry: Omit<DiaryEntry, 'id'>) => {
         setModalMealType(null);
         setCollapsedSections((prev) => ({
@@ -448,7 +553,6 @@ export default function Diary() {
             mealType: entry.mealType,
             servings: entry.quantity,
             addedInDiary: true,
-            // Meal ingredients changed while adding; left out when the recipe is kept
             ingredients: entry.ingredients,
         };
 
@@ -462,11 +566,10 @@ export default function Diary() {
             });
             preview = res.data;
         } catch {
-            // Without a preview the meal is moved without the pantry step
+            /** Without a preview the meal is moved without the pantry step. */
         }
 
         if (preview && hasPantryConsumption(preview)) {
-            // The entry is not saved yet, so the window shows the chosen meal time and date
             preview = {
                 groups: preview.groups.map((group) => ({
                     ...group,
@@ -480,6 +583,7 @@ export default function Diary() {
         await runAction(() => createDiaryEntry(payload));
     };
 
+    /** Adds the waiting entry and leaves the pantry unchanged. */
     const handleConsumeSkip = async () => {
         if (!pendingAdd) return;
         const { payload } = pendingAdd;
@@ -487,6 +591,7 @@ export default function Diary() {
         await runAction(() => createDiaryEntry(payload));
     };
 
+    /** Adds the waiting entry and deducts the chosen products from the pantry. */
     const handleConsumeConfirm = async (skipped: PantryConsumeSkipped[]) => {
         if (!pendingAdd) return;
         const { payload } = pendingAdd;
@@ -502,9 +607,12 @@ export default function Diary() {
         setPendingAdd(null);
     };
 
+    /**
+     * Opens the editor of an entry: with ingredients for a meal, or only with the amount when they are not
+     * available.
+     */
     const startEdit = async (entry: DiaryRow) => {
         if (entry.mealId) {
-            // A meal opens with its ingredients, which can be changed for this entry only
             try {
                 const res = await axiosClient.get<ScheduledMealIngredients>(`/schedule/${entry.id}/ingredients`);
                 if (res.data.editable && res.data.ingredients.length > 0) {
@@ -512,13 +620,14 @@ export default function Diary() {
                     return;
                 }
             } catch {
-                // Without the ingredients only the amount can be changed
+                /** Without the ingredients only the amount can be changed. */
             }
         }
         const options = await loadUnitOptions(entry);
         setEditingAmount({ row: entry, options });
     };
 
+    /** Saves the new amount and ingredients of a meal entry. */
     const saveMealEdit = async (selection: MealEntrySelection) => {
         if (!editingMeal) return;
         const { row, data } = editingMeal;
@@ -531,10 +640,10 @@ export default function Diary() {
         );
     };
 
+    /** Saves the new amount of an entry. Meals are stored in portions and ingredients in grams. */
     const saveEdit = async (selection: AmountSelection) => {
         if (!editingAmount || selection.baseQty <= 0) return;
         const entryId = editingAmount.row.id;
-        // Meals are stored in portions, ingredients in grams
         const servings = editingAmount.row.mealId
             ? round2(selection.baseQty)
             : round1(selection.baseQty);
@@ -542,8 +651,10 @@ export default function Diary() {
         await runAction(() => axiosClient.patch(`/schedule/${entryId}`, { servings }));
     };
 
-    // An entry moved from the calendar only leaves the diary and stays planned; one added here is deleted.
-    // In both cases the server returns the entry's products to the pantry.
+    /**
+     * Removes an entry from the diary. An entry planned in the calendar stays planned, and one added in the
+     * diary is deleted. In both cases the backend returns the used products to the pantry.
+     */
     const handleDelete = (entry: DiaryRow) =>
         runAction(() =>
             entry.addedInDiary
@@ -551,6 +662,7 @@ export default function Diary() {
                 : axiosClient.patch(`/schedule/${entry.id}`, { isEaten: false })
         );
 
+    /** Selects the day picked in the date field. */
     const handleDateInputChange = (value: string) => {
         if (!value) return;
         const [year, month, day] = value.split('-').map(Number);

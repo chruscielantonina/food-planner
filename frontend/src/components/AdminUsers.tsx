@@ -3,15 +3,29 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import axiosClient from '../api/axiosClient';
 
+/** User account shown on the administrator's list. */
 interface AdminUser {
+    /** Unique identifier of the user. */
     id: string;
+    /** Email address of the user. */
     email: string;
+    /** First name of the user. */
     firstName: string;
+    /** Last name of the user. */
     lastName: string;
+    /** Date of birth in the `YYYY-MM-DD` format, or null when missing. */
     dateOfBirth: string | null;
+    /** Role of the user, with or without the `ROLE_` prefix. */
     role: string;
 }
 
+/**
+ * Reads the error message from a backend response.
+ *
+ * @param err - the error caught during a request
+ * @param fallback - the message used when the response does not contain one
+ * @returns the message to show to the administrator
+ */
 function extractApiError(err: unknown, fallback: string): string {
     if (axios.isAxiosError(err)) {
         const data = err.response?.data as
@@ -27,16 +41,23 @@ function extractApiError(err: unknown, fallback: string): string {
     return fallback;
 }
 
+/**
+ * User management page for administrators. It lists all accounts, lets the administrator search them by name or
+ * email, and delete an account after confirmation. Administrator accounts cannot be deleted, so they have no
+ * delete button.
+ */
 export default function AdminUsers() {
     const { t } = useTranslation();
 
     const [users, setUsers] = useState<AdminUser[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
+    /** Id of the user whose deletion waits for confirmation. */
     const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
+    /** Loads the list of users. */
     useEffect(() => {
         const fetchUsers = async () => {
             setLoading(true);
@@ -54,6 +75,7 @@ export default function AdminUsers() {
         fetchUsers();
     }, [t]);
 
+    /** Deletes the user and removes them from the list. */
     const handleDeleteUser = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -72,6 +94,7 @@ export default function AdminUsers() {
         }
     };
 
+    /** Users whose email, first name or last name matches the search text. */
     const filteredUsers = useMemo(() => {
         const query = search.trim().toLowerCase();
         if (!query) return users;
@@ -140,7 +163,6 @@ export default function AdminUsers() {
                                     </span>
                                 </div>
 
-                                {/* Admin accounts cannot be deleted, so they get no delete action */}
                                 {!isUserAdmin && (
                                     <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
                                         {deletingUserId === user.id ? (

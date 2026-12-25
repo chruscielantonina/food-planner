@@ -11,16 +11,26 @@ import {
 } from '../types/pantry';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
+/** Properties of the pantry product form. */
 interface PantryItemModalProps {
+    /** Product to edit; not given when a new one is added. */
     item?: PantryItemResponse | null;
+    /** Closes the form without saving. */
     onClose: () => void;
+    /** Called after saving, with true when an existing product was edited. */
     onSaved: (wasEdit: boolean) => void;
 }
 
+/** Type of the product: an ingredient from the database or one with a custom name. */
 type SourceMode = 'ingredient' | 'custom';
 
+/** Units offered as quick buttons. */
 const QUICK_UNITS = ['g', 'kg', 'ml', 'l', 'szt.', 'opak.'];
 
+/**
+ * Window with the form for adding or editing a product in the pantry. A new product is chosen from the
+ * ingredients or added under a custom name. The user sets the amount, the unit and an optional expiration date.
+ */
 export default function PantryItemModal({
                                             item,
                                             onClose,
@@ -28,7 +38,9 @@ export default function PantryItemModal({
                                         }: PantryItemModalProps) {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
+    /** True when an existing product is being edited. */
     const isEdit = Boolean(item);
+    /** True when the edited product has a custom name. */
     const isEditingCustom = item ? isCustomPantryItem(item) : false;
 
     const [sourceMode, setSourceMode] = useState<SourceMode>('ingredient');
@@ -45,6 +57,7 @@ export default function PantryItemModal({
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
 
+    /** Loads the ingredients to choose from, only when a new product is added. */
     useEffect(() => {
         if (isEdit) return;
 
@@ -63,6 +76,7 @@ export default function PantryItemModal({
         fetchIngredients();
     }, [isEdit, t]);
 
+    /** Ingredients that match the search text, verified ones first. */
     const filteredIngredients = useMemo(() => {
         const query = ingredientSearch.trim().toLowerCase();
         return [...ingredients]
@@ -77,6 +91,7 @@ export default function PantryItemModal({
             });
     }, [ingredients, ingredientSearch, isEn]);
 
+    /** Changes the type of the product and sets the default unit and amount. */
     const handleModeChange = (mode: SourceMode) => {
         setSourceMode(mode);
         setError('');
@@ -89,6 +104,7 @@ export default function PantryItemModal({
         }
     };
 
+    /** Validates the form and saves the product. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');

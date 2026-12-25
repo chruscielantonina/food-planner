@@ -7,13 +7,24 @@ import type { Ingredient } from '../types/ingredient';
 import IngredientFormModal from './IngredientFormModal';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
-// List views: users see every visible ingredient or only the ones they added,
-// admins see every visible ingredient, the ones still waiting for verification, or the hidden ones
+/**
+ * View of the list. Users see all visible ingredients or only their own; administrators see all visible,
+ * unverified or hidden ones.
+ */
 type ListView = 'all' | 'mine' | 'unverified' | 'hidden';
+/** Views available to regular users. */
 const USER_VIEWS: ListView[] = ['all', 'mine'];
+/** Views available to administrators. */
 const ADMIN_VIEWS: ListView[] = ['all', 'unverified', 'hidden'];
 
-// Lists are alphabetical; only search results put verified ingredients first
+/**
+ * Sorts ingredients alphabetically by the displayed name.
+ *
+ * @param list - the ingredients to sort
+ * @param isEn - true when the interface is in English
+ * @param verifiedFirst - true to put verified ingredients first, as in search results
+ * @returns a new, sorted list
+ */
 function sortIngredients(list: Ingredient[], isEn: boolean, verifiedFirst: boolean): Ingredient[] {
     return [...list].sort((a, b) => {
         if (verifiedFirst && a.verified !== b.verified) {
@@ -25,17 +36,29 @@ function sortIngredients(list: Ingredient[], isEn: boolean, verifiedFirst: boole
     });
 }
 
+/**
+ * Formats a nutrition value for display.
+ *
+ * @param value - the number, or an empty value
+ * @returns the number with at most one decimal place, or `0` when there is no value
+ */
 function formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) return '0';
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
 }
 
+/**
+ * Page with the shared database of ingredients. Users can search it, see the details of an ingredient, add new
+ * ones, edit those that are not verified and hide their own. Administrators additionally verify ingredients,
+ * hide any of them and restore the hidden ones.
+ */
 export default function Ingredients() {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
     const authContext = useContext(AuthContext);
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
+    /** Id of the logged-in user, used to find their own ingredients. */
     const currentUserId = authContext?.user?.id ?? null;
 
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -44,13 +67,19 @@ export default function Ingredients() {
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
+    /** Ingredient whose details are shown. */
     const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    /** Ingredient opened in the edit form. */
     const [editingIngredient, setEditingIngredient] = useState<Ingredient | null>(null);
+    /** Id of the ingredient whose hiding waits for confirmation. */
     const [hidingId, setHidingId] = useState<string | null>(null);
+    /** View chosen by the user. */
     const [view, setView] = useState<ListView>('all');
+    /** Hidden ingredients, loaded only for administrators. */
     const [hiddenIngredients, setHiddenIngredients] = useState<Ingredient[]>([]);
 
+    /** Loads all ingredients, or only those that match the search text. */
     const fetchIngredients = async (query: string) => {
         setLoading(true);
         setError('');
@@ -70,6 +99,7 @@ export default function Ingredients() {
         }
     };
 
+    /** Searches with a short delay, so a request is not sent after every typed letter. */
     useEffect(() => {
         const timer = setTimeout(() => {
             fetchIngredients(search);
@@ -78,6 +108,7 @@ export default function Ingredients() {
         return () => clearTimeout(timer);
     }, [search]);
 
+    /** Loads the hidden ingredients for an administrator. */
     useEffect(() => {
         if (!isAdmin) return;
         const loadHiddenIngredients = async () => {
@@ -91,18 +122,22 @@ export default function Ingredients() {
         loadHiddenIngredients();
     }, [isAdmin, t]);
 
+    /** True when the search field is not empty. */
     const isSearching = search.trim() !== '';
 
+    /** Loaded ingredients in display order. */
     const sortedIngredients = useMemo(
         () => sortIngredients(ingredients, isEn, isSearching),
         [ingredients, isEn, isSearching]
     );
 
+    /** Ingredients that wait for verification. */
     const unverifiedIngredients = useMemo(
         () => sortedIngredients.filter((item) => !item.verified),
         [sortedIngredients]
     );
 
+    /** Ingredients added by the logged-in user. */
     const myIngredients = useMemo(
         () =>
             currentUserId
@@ -111,7 +146,7 @@ export default function Ingredients() {
         [sortedIngredients, currentUserId]
     );
 
-    // The hidden list is loaded once, so the search box filters it on the client
+    /** Hidden ingredients that match the search text. They are loaded once and filtered in the browser. */
     const matchingHiddenIngredients = useMemo(
         () =>
             sortIngredients(
@@ -122,13 +157,16 @@ export default function Ingredients() {
         [hiddenIngredients, search, isEn, isSearching]
     );
 
-    // Users may hide only their own unverified ingredients, admins may hide any
+    /** Checks if the user may hide an ingredient: administrators any, users only their own unverified ones. */
     const canHide = (ingredient: Ingredient) =>
         isAdmin ||
         (!ingredient.verified && currentUserId !== null && ingredient.userId === currentUserId);
 
+    /** Views available to the current user. */
     const views = isAdmin ? ADMIN_VIEWS : USER_VIEWS;
+    /** Current view, or all ingredients when the chosen one is not available. */
     const activeView: ListView = views.includes(view) ? view : 'all';
+    /** Ingredients shown in the current view. */
     const displayedIngredients =
         activeView === 'hidden'
             ? matchingHiddenIngredients
@@ -138,6 +176,7 @@ export default function Ingredients() {
                     ? myIngredients
                     : sortedIngredients;
 
+    /** Message shown when the current view is empty. */
     const emptyMessage =
         activeView === 'hidden'
             ? t('ingredients.emptyHidden')
@@ -147,6 +186,7 @@ export default function Ingredients() {
                     ? t('ingredients.emptyMine')
                     : t('ingredients.empty');
 
+    /** Updates the list after an ingredient is added or edited. */
     const handleSaved = (saved: Ingredient) => {
         const wasEdit = Boolean(editingIngredient);
         setShowCreateModal(false);
@@ -164,6 +204,7 @@ export default function Ingredients() {
         }
     };
 
+    /** Hides an ingredient from the users. */
     const handleHide = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -187,6 +228,7 @@ export default function Ingredients() {
         }
     };
 
+    /** Restores a hidden ingredient, so it is visible again. */
     const handleRestore = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -202,6 +244,7 @@ export default function Ingredients() {
         }
     };
 
+    /** Marks an ingredient as verified, which blocks its editing by users. */
     const handleVerify = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -216,6 +259,7 @@ export default function Ingredients() {
         }
     };
 
+    /** Known weights of the selected ingredient, ready to be shown. */
     const selectedWeights: { label: string; value: string }[] = [];
     if (selectedIngredient) {
         if (selectedIngredient.packageWeightG != null) {
@@ -238,6 +282,7 @@ export default function Ingredients() {
         }
     }
 
+    /** Known vitamin values of the selected ingredient, ready to be shown. */
     const selectedVitamins: { label: string; value: string }[] = [];
     if (selectedIngredient) {
         if (selectedIngredient.vitaminA100g != null) {

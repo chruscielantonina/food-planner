@@ -22,40 +22,61 @@ import {
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 import { localizedName } from '../utils/localizedName';
 
+/** Unit of a meal's amount: portions or grams. */
 type MealUnit = 'portion' | 'g';
 
+/** Amount and ingredients confirmed by the user. */
 export interface MealEntrySelection {
+    /** Number of portions. */
     servings: number;
+    /** Ingredients with their weights for one portion. */
     ingredients: EntryIngredient[];
 }
 
+/** Properties of the meal entry editor. */
 interface MealEntryModalProps {
+    /** Name of the meal, shown in the header. */
     title: string;
+    /** Additional text under the title. */
     subtitle?: string;
-    /** The entry's ingredients and its meal's recipe, as loaded from the server */
+    /** The entry's ingredients and its meal's recipe, as loaded from the server. */
     data: ScheduledMealIngredients;
+    /** Number of portions at the start. */
     initialServings: number;
-    /** Ingredients to start from when they were already changed in this dialog before */
+    /** Ingredients to start from when they were already changed in this dialog before. */
     initialIngredients?: EntryIngredient[];
-    /** Exclusion warnings shown above the form, e.g. for a meal being added */
+    /** Exclusion warnings shown above the form, e.g. for a meal being added. */
     warnings?: string[];
+    /** Text of the confirm button. */
     confirmLabel: string;
+    /** True while the parent is saving, which blocks the confirm button. */
     saving?: boolean;
+    /** Called with the chosen amount and ingredients. */
     onConfirm: (selection: MealEntrySelection) => void;
+    /** Closes the window without changes. */
     onClose: () => void;
 }
 
+/** Amounts offered as quick buttons for grams. */
 const GRAM_PRESETS = [50, 100, 150, 200, 250];
+/** Amounts offered as quick buttons for portions. */
 const PORTION_PRESETS = [0.5, 1, 1.5, 2, 3];
+/** Maximum number of ingredients shown in the search results. */
 const MAX_SEARCH_RESULTS = 8;
 
+/**
+ * Formats an amount without unnecessary decimal places.
+ *
+ * @param value - the amount to format
+ * @returns the amount with at most two decimal places
+ */
 function formatAmount(value: number): string {
     return Number.isInteger(value) ? String(value) : String(round2(value));
 }
 
 /**
- * Edits a meal entry: the number of portions (or grams) and, for this entry only,
- * the amounts of its ingredients. The meal's recipe itself is never changed here.
+ * Window for editing a meal entry. The user sets the number of portions or grams and can change, add or remove
+ * ingredients for this entry only. The recipe of the meal itself is never changed here.
  */
 export default function MealEntryModal({
                                            title,
@@ -72,33 +93,43 @@ export default function MealEntryModal({
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
 
+    /** Current ingredients of the entry, with weights for one portion. */
     const [rows, setRows] = useState<EntryIngredient[]>(initialIngredients ?? data.ingredients);
     const [unit, setUnit] = useState<MealUnit>('portion');
     const [amountText, setAmountText] = useState(formatAmount(round2(initialServings)));
-    /** Text typed into one ingredient field, kept while the field has focus */
+    /** Text typed in one ingredient field, kept while the field has focus. */
     const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
 
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
+    /** Ingredients to search in, loaded when the search is opened for the first time. */
     const [catalog, setCatalog] = useState<Ingredient[] | null>(null);
+    /** Ingredient picked from the search results, waiting for its amount. */
     const [pickingIngredient, setPickingIngredient] = useState<Ingredient | null>(null);
 
+    /** Weight of one portion in grams. */
     const portionWeight = rows.reduce((sum, row) => sum + row.gramsPerServing, 0);
     const amount = parseAmount(amountText);
+    /** Chosen amount converted to portions. */
     const servings =
         unit === 'portion' ? amount : portionWeight > 0 ? round2(amount / portionWeight) : 0;
+    /** Step of the plus and minus buttons. */
     const step = unit === 'g' ? 10 : 0.5;
 
+    /** Ingredients of the original recipe by id, used to compare them with the entry. */
     const recipeById = useMemo(
         () => new Map(data.recipe.map((item) => [item.ingredientId, item])),
         [data.recipe]
     );
+    /** True when the ingredients differ from the original recipe. */
     const changedFromRecipe = !sameIngredients(rows, data.recipe);
+    /** Nutrition values of the chosen amount. */
     const nutrition = entryNutrition(rows, servings);
 
+    /** Returns the translated name of a unit. */
     const unitLabel = (u: MealUnit) => (u === 'portion' ? t('units.portion') : t('units.g'));
 
-    /** Applies a new ingredient list; in grams the shown total follows the new weight */
+    /** Applies a new ingredient list. When the amount is in grams, it follows the new weight. */
     const updateRows = (next: EntryIngredient[]) => {
         if (unit === 'g' && servings > 0) {
             const nextWeight = next.reduce((sum, row) => sum + row.gramsPerServing, 0);
@@ -107,6 +138,7 @@ export default function MealEntryModal({
         setRows(next);
     };
 
+    /** Changes the unit and keeps the same quantity of the meal. */
     const changeUnit = (next: MealUnit) => {
         if (next === unit || portionWeight <= 0) return;
         if (next === 'g') {
@@ -117,10 +149,15 @@ export default function MealEntryModal({
         setUnit(next);
     };
 
+    /** Increases or decreases the amount, but never below one step. */
     const changeBy = (delta: number) => {
         setAmountText(formatAmount(Math.max(step, round2(amount + delta))));
     };
 
+    /**
+     * Changes the weight of an ingredient. The typed value is for the whole entry, and the list keeps the
+     * weight for one portion.
+     */
     const changeRowGrams = (ingredientId: string, text: string) => {
         setEditing({ id: ingredientId, text });
         const grams = parseAmount(text);
@@ -132,11 +169,13 @@ export default function MealEntryModal({
         );
     };
 
+    /** Removes an ingredient; the last one always stays. */
     const removeRow = (ingredientId: string) => {
         if (rows.length <= 1) return;
         updateRows(rows.filter((row) => row.ingredientId !== ingredientId));
     };
 
+    /** Opens the ingredient search and loads the ingredients when needed. */
     const openSearch = async () => {
         setSearchOpen(true);
         if (catalog) return;
@@ -148,6 +187,7 @@ export default function MealEntryModal({
         }
     };
 
+    /** Ingredients that match the search text and are not in the entry yet. */
     const searchResults = useMemo(() => {
         if (!catalog) return [];
         const used = new Set(rows.map((row) => row.ingredientId));
@@ -156,6 +196,9 @@ export default function MealEntryModal({
             .slice(0, MAX_SEARCH_RESULTS);
     }, [catalog, rows, query]);
 
+    /**
+     * Adds an ingredient. The chosen amount is for the whole entry, so it is divided by the number of portions.
+     */
     const addIngredient = (ingredient: Ingredient, selection: AmountSelection) => {
         setPickingIngredient(null);
         if (selection.baseQty <= 0 || servings <= 0) return;
@@ -165,7 +208,6 @@ export default function MealEntryModal({
                 ingredientId: ingredient.id,
                 name: ingredient.name,
                 nameEn: ingredient.nameEn,
-                // The picked amount is for the whole entry, the list keeps one serving
                 gramsPerServing: selection.baseQty / servings,
                 calories100g: ingredient.calories100g ?? 0,
                 protein100g: ingredient.protein100g ?? 0,
@@ -178,6 +220,7 @@ export default function MealEntryModal({
         setQuery('');
     };
 
+    /** Confirms the amount and ingredients, without submitting a form under this window. */
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -185,13 +228,13 @@ export default function MealEntryModal({
         onConfirm({ servings, ingredients: rows });
     };
 
+    /** Quick amounts for the selected unit. */
     const presets = unit === 'g' ? GRAM_PRESETS : PORTION_PRESETS;
 
     return (
         <>
             <div
                 onClick={(e) => {
-                    // Clicks must not reach the modal underneath, which closes on backdrop clicks
                     e.stopPropagation();
                     if (e.target === e.currentTarget) onClose();
                 }}
@@ -405,7 +448,6 @@ export default function MealEntryModal({
                                         value={query}
                                         onChange={(e) => setQuery(e.target.value)}
                                         onKeyDown={(e) => {
-                                            // Enter picks the first match instead of saving the entry
                                             if (e.key === 'Enter') {
                                                 e.preventDefault();
                                                 if (searchResults[0]) setPickingIngredient(searchResults[0]);

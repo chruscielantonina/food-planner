@@ -27,6 +27,7 @@ import { loadCalendarDraft, saveCalendarDraft } from '../utils/calendarDraft';
 import { isOverTarget, progressPercent } from '../utils/nutrition';
 import { DiceIcon } from './Icons';
 
+/** All meal types in the order of the day. */
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
     'SECOND_BREAKFAST',
@@ -35,18 +36,33 @@ const ALL_MEAL_TYPES: MealType[] = [
     'DINNER',
 ];
 
+/** Calendar view: the whole week or a single day. */
 type ViewMode = 'week' | 'day';
 
+/** Data of the calendar slot for which the add or edit window is open. */
 interface SlotModalState {
+    /** Date of the slot in the `YYYY-MM-DD` format. */
     date: string;
+    /** Meal type of the slot. */
     mealType: MealType;
+    /** Tab shown when the window opens. */
     initialTab: SlotModalMode;
+    /** Saved entry that is being edited. */
     editingScheduled?: ScheduledMealResponse | null;
+    /** Id of the saved entry that is being replaced with another meal. */
     replaceScheduledMealId?: string | null;
+    /** Time of the entry that is being replaced. */
     replaceScheduledTime?: string | null;
+    /** Meal from the generated plan preview that is being replaced. */
     draftSlot?: GeneratedMealSlotResponse | null;
 }
 
+/**
+ * Converts a date to the `YYYY-MM-DD` format in local time.
+ *
+ * @param date - the date to convert
+ * @returns the date as text
+ */
 function toDateKey(date: Date): string {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -54,17 +70,36 @@ function toDateKey(date: Date): string {
     return `${y}-${m}-${d}`;
 }
 
+/**
+ * Converts text in the `YYYY-MM-DD` format to a local date.
+ *
+ * @param dateKey - the date as text
+ * @returns the date at midnight local time
+ */
 function parseDateKey(dateKey: string): Date {
     const [y, m, d] = dateKey.split('-').map(Number);
     return new Date(y, m - 1, d);
 }
 
+/**
+ * Returns a date moved by the given number of days, without changing the original one.
+ *
+ * @param date - the starting date
+ * @param delta - the number of days, negative to go back
+ * @returns the new date
+ */
 function addDays(date: Date, delta: number): Date {
     const next = new Date(date);
     next.setDate(next.getDate() + delta);
     return next;
 }
 
+/**
+ * Finds the Monday of the week that contains the given date.
+ *
+ * @param date - any day of the week
+ * @returns the Monday of that week
+ */
 function getStartOfWeek(date: Date): Date {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const day = d.getDay();
@@ -73,63 +108,85 @@ function getStartOfWeek(date: Date): Date {
     return d;
 }
 
+/**
+ * Rounds a number to one decimal place.
+ *
+ * @param val - the number to round
+ * @returns the rounded number
+ */
 function round1(val: number): number {
     return Math.round(val * 10) / 10;
 }
 
+/**
+ * Meal calendar in a week or day view. The user plans meals by hand, from a cooked batch or with the plan
+ * generator, whose result is first shown as a preview that can be approved day by day or all at once. Planned
+ * meals can be edited, replaced, deleted or moved to the diary, and every day shows its totals compared with
+ * the daily targets.
+ */
 export default function Calendar() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
     const isEn = i18n.language.startsWith('en');
 
-    // Phones open the day view: seven day columns do not fit on a narrow screen
+    /** Current view. Phones start with the day view, because seven columns do not fit on a narrow screen. */
     const [viewMode, setViewMode] = useState<ViewMode>(() =>
         window.matchMedia('(max-width: 639px)').matches ? 'day' : 'week'
     );
+    /** Selected day; the week view shows the week that contains it. */
     const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
 
+    /** Dietetic profile with the daily targets, or null when the user has none. */
     const [profile, setProfile] = useState<DietProfileSummary | null>(null);
+    /** Meals planned in the visible date range. */
     const [scheduledMeals, setScheduledMeals] = useState<ScheduledMealResponse[]>([]);
-    // Food added directly in the diary: not shown as planned, only counted in the day's diary total
+    /** Food added directly in the diary: not shown as planned, only counted in the diary total of the day. */
     const [diaryOnlyMeals, setDiaryOnlyMeals] = useState<ScheduledMealResponse[]>([]);
+    /** Cooked batches that still have servings to assign. */
     const [activeBatches, setActiveBatches] = useState<MealPrepBatchResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
-    // Generated plan preview (approved day by day or all at once)
-    // Restored from sessionStorage, so the preview survives leaving the Calendar page
+    /** Plan preview restored from `sessionStorage`, so it survives leaving the page. */
     const [storedDraft] = useState(() => loadCalendarDraft());
+    /** Days of the generated plan that wait for approval, by date. */
     const [draftDays, setDraftDays] = useState<Record<string, GeneratedDayPlanResponse>>(
         () => storedDraft?.draftDays ?? {}
     );
+    /** Warnings returned by the plan generator. */
     const [draftWarnings, setDraftWarnings] = useState<string[]>(() => storedDraft?.draftWarnings ?? []);
+    /** Options of the last generation, used again when a single day is regenerated. */
     const [lastGenOptions, setLastGenOptions] = useState<GenerationOptionsSnapshot | null>(
         () => storedDraft?.lastGenOptions ?? null
     );
+    /** Day that is being approved right now, or `ALL` for the whole plan. */
     const [approvingDate, setApprovingDate] = useState<string | null>(null);
-    // Preview days that are being regenerated right now (one request per day at a time)
+    /** Preview days that are being regenerated right now. */
     const [rerollingDates, setRerollingDates] = useState<string[]>([]);
+    /** Days with a regeneration request in progress, so that a day has only one at a time. */
     const rerollInFlight = useRef<Set<string>>(new Set());
-    // Bumped on every new plan, so late regeneration responses for an old plan are ignored
+    /** Number increased with every new plan, so late responses for an old plan are ignored. */
     const planVersion = useRef(0);
-    // Meal ids already shown for each preview day, skipped when that day is regenerated again
+    /** Ids of meals already shown for each preview day, skipped when that day is regenerated again. */
     const [rerollSeen, setRerollSeen] = useState<Record<string, string[]>>(() => storedDraft?.rerollSeen ?? {});
 
+    /** Stores the plan preview after every change. */
     useEffect(() => {
         saveCalendarDraft({ draftDays, draftWarnings, lastGenOptions, rerollSeen });
     }, [draftDays, draftWarnings, lastGenOptions, rerollSeen]);
     const [showAllWarnings, setShowAllWarnings] = useState(false);
 
-    // Modals
     const [showGenerateModal, setShowGenerateModal] = useState(false);
     const [showMealPrepModal, setShowMealPrepModal] = useState(false);
+    /** Slot for which the add or edit window is open. */
     const [slotModal, setSlotModal] = useState<SlotModalState | null>(null);
-    /** Planned meal whose ingredients and recipe are shown */
+    /** Planned meal whose ingredients and recipe are shown. */
     const [detailsItem, setDetailsItem] = useState<ScheduledMealResponse | null>(null);
 
     const todayKey = toDateKey(new Date());
 
+    /** Days shown in the current view. */
     const visibleDates = useMemo(() => {
         if (viewMode === 'day') {
             return [selectedDate];
@@ -141,6 +198,7 @@ export default function Calendar() {
     const rangeFrom = toDateKey(visibleDates[0]);
     const rangeTo = toDateKey(visibleDates[visibleDates.length - 1]);
 
+    /** Meal types shown in every day: the preferred ones and those already used in the visible data. */
     const visibleMealTypes = useMemo(() => {
         const base =
             profile?.preferredMealTypes && profile.preferredMealTypes.length > 0
@@ -159,6 +217,7 @@ export default function Calendar() {
         return ALL_MEAL_TYPES.filter((mt) => usedTypes.has(mt));
     }, [profile, scheduledMeals, draftDays]);
 
+    /** Loads the dietetic profile with the daily targets. */
     const fetchProfile = useCallback(async () => {
         try {
             const res = await axiosClient.get<DietProfileSummary>('/profile/me');
@@ -168,6 +227,7 @@ export default function Calendar() {
         }
     }, []);
 
+    /** Loads the meals of the visible date range and the active batches. */
     const fetchSchedule = useCallback(async () => {
         setLoading(true);
         setError('');
@@ -193,6 +253,7 @@ export default function Calendar() {
         }
     }, [rangeFrom, rangeTo, t]);
 
+    /** Loads the profile when the page opens. */
     useEffect(() => {
         const loadProfile = async () => {
             await fetchProfile();
@@ -200,6 +261,7 @@ export default function Calendar() {
         loadProfile();
     }, [fetchProfile]);
 
+    /** Loads the schedule whenever the visible date range changes. */
     useEffect(() => {
         const loadSchedule = async () => {
             await fetchSchedule();
@@ -207,6 +269,7 @@ export default function Calendar() {
         loadSchedule();
     }, [fetchSchedule]);
 
+    /** Planned meals grouped by date and meal type. Entries with a time go first, in time order. */
     const scheduleByDateAndType = useMemo(() => {
         const map: Record<string, ScheduledMealResponse[]> = {};
         for (const item of scheduledMeals) {
@@ -214,7 +277,6 @@ export default function Calendar() {
             if (!map[key]) map[key] = [];
             map[key].push(item);
         }
-        // Entries with a time go first, in time order; the rest keep the order they were added in
         for (const list of Object.values(map)) {
             list.sort((a, b) => {
                 if (a.scheduledTime && b.scheduledTime) {
@@ -228,9 +290,13 @@ export default function Calendar() {
         return map;
     }, [scheduledMeals]);
 
+    /** Number of preview days that wait for approval. */
     const draftDayCount = Object.keys(draftDays).length;
 
-    // --- Generated preview handling ---
+    /**
+     * Shows a newly generated plan as a preview. When existing meals are to be kept, the occupied slots are
+     * left out.
+     */
     const handlePlanGenerated = async (
         plan: GeneratedPlanResponse,
         options: GenerationOptionsSnapshot
@@ -255,7 +321,7 @@ export default function Calendar() {
                         .map((m) => `${m.scheduledDate}__${m.mealType}`)
                 );
             } catch {
-                // if this request fails, the backend still skips occupied slots
+                /** If this request fails, the backend still skips occupied slots. */
             }
         }
 
@@ -284,6 +350,7 @@ export default function Calendar() {
         }
     };
 
+    /** Saves one day of the preview to the schedule. */
     const handleApproveDay = async (dateKey: string) => {
         const dayDraft = draftDays[dateKey];
         if (!dayDraft || dayDraft.meals.length === 0) return;
@@ -325,6 +392,7 @@ export default function Calendar() {
         }
     };
 
+    /** Saves all days of the preview to the schedule. */
     const handleApproveAllDrafts = async () => {
         const allItems = Object.values(draftDays).flatMap((day) =>
             day.meals.map((slot) => ({
@@ -355,6 +423,7 @@ export default function Calendar() {
         }
     };
 
+    /** Removes one day from the preview without saving it. */
     const handleRejectDay = (dateKey: string) => {
         setDraftDays((prev) => {
             const copy = { ...prev };
@@ -363,8 +432,11 @@ export default function Calendar() {
         });
     };
 
+    /**
+     * Generates one preview day again. Meals already shown for that day are skipped, and meals from the other
+     * preview days are sent so that they are not repeated.
+     */
     const handleRerollDay = async (dateKey: string) => {
-        // Ignore clicks while this day is still waiting for its previous result
         if (rerollInFlight.current.has(dateKey)) return;
         rerollInFlight.current.add(dateKey);
         setRerollingDates((prev) => [...prev, dateKey]);
@@ -374,7 +446,6 @@ export default function Calendar() {
             const opts = lastGenOptions;
             const currentIds = (draftDays[dateKey]?.meals ?? []).map((m) => m.mealId);
             const seenIds = Array.from(new Set([...(rerollSeen[dateKey] ?? []), ...currentIds]));
-            // Meals on the other preview days, so the new day does not repeat them
             const contextMeals = Object.values(draftDays)
                 .filter((day) => day.date !== dateKey)
                 .flatMap((day) => day.meals.map((m) => ({ date: day.date, mealId: m.mealId })));
@@ -398,7 +469,6 @@ export default function Calendar() {
             const regeneratedDay = res.data.days?.[0];
             if (regeneratedDay && versionAtStart === planVersion.current) {
                 const newIds = regeneratedDay.meals.map((m) => m.mealId);
-                // When every meal was already seen, the pool is used up: start a new round
                 const exhausted = newIds.every((id) => seenIds.includes(id));
                 setRerollSeen((prev) => ({
                     ...prev,
@@ -412,7 +482,6 @@ export default function Calendar() {
                         (m) => !(scheduleByDateAndType[`${dateKey}__${m.mealType}`]?.length > 0)
                     );
 
-                // Skip days that were approved or rejected while waiting for the result
                 setDraftDays((prev) => (prev[dateKey]
                     ? { ...prev, [dateKey]: { ...regeneratedDay, meals: filteredMeals } }
                     : prev));
@@ -425,6 +494,7 @@ export default function Calendar() {
         }
     };
 
+    /** Replaces a meal in the preview, or removes it when null is given, and recalculates the day totals. */
     const handleUpdateDraftSlot = (
         dateKey: string,
         mealType: MealType,
@@ -459,7 +529,7 @@ export default function Calendar() {
         });
     };
 
-    // --- Actions on the saved schedule ---
+    /** Deletes a planned meal and refreshes the active batches. */
     const handleDeleteScheduled = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -473,10 +543,12 @@ export default function Calendar() {
         }
     };
 
-    // --- Moving meals to the diary (stored in the schedule as isEaten) ---
+    /** Ids of the meals that are being moved to or from the diary right now. */
     const [markingIds, setMarkingIds] = useState<string[]>([]);
 
-    // Returns the ids that were actually moved
+    /**
+     * Moves the given meals to the diary or back to the plan, and returns the ids that were actually changed.
+     */
     const setEatenFlag = async (ids: string[], eaten: boolean): Promise<string[]> => {
         if (ids.length === 0) return [];
         setError('');
@@ -505,14 +577,17 @@ export default function Calendar() {
         }
     };
 
-    // --- Taking eaten meals out of the pantry ---
+    /** Meals waiting for the decision about taking their products out of the pantry. */
     const [consumePrompt, setConsumePrompt] = useState<{
         ids: string[];
         preview: PantryConsumptionPreview;
     } | null>(null);
     const [consumeBusy, setConsumeBusy] = useState(false);
 
-    // Asks which pantry products the meals used before moving them; without matching products they move at once
+    /**
+     * Moves meals to the diary. If their ingredients are in the pantry, the user is first asked which ones to
+     * deduct.
+     */
     const moveToDiary = async (ids: string[]) => {
         if (ids.length === 0) return;
         setError('');
@@ -525,7 +600,7 @@ export default function Calendar() {
             });
             preview = res.data;
         } catch {
-            // Without a preview the meal is moved without the pantry step
+            /** Without a preview the meal is moved without the pantry step. */
         } finally {
             setMarkingIds((prev) => prev.filter((id) => !ids.includes(id)));
         }
@@ -537,6 +612,7 @@ export default function Calendar() {
         }
     };
 
+    /** Moves the waiting meals to the diary and leaves the pantry unchanged. */
     const handleConsumeSkip = async () => {
         if (!consumePrompt) return;
         const { ids } = consumePrompt;
@@ -544,6 +620,7 @@ export default function Calendar() {
         await setEatenFlag(ids, true);
     };
 
+    /** Moves the waiting meals to the diary and deducts the chosen products from the pantry. */
     const handleConsumeConfirm = async (skipped: PantryConsumeSkipped[]) => {
         if (!consumePrompt) return;
         setConsumeBusy(true);
@@ -560,10 +637,14 @@ export default function Calendar() {
         }
     };
 
-    // Moving a meal back out of the diary returns its products to the pantry on the server
+    /**
+     * Moves a meal to the diary, or back out of it, in which case the backend returns its products to the
+     * pantry.
+     */
     const handleToggleEaten = (item: ScheduledMealResponse) =>
         isScheduledMealEaten(item) ? setEatenFlag([item.id], false) : moveToDiary([item.id]);
 
+    /** Moves all remaining meals of the day to the diary. */
     const handleMarkDayEaten = (dateKey: string) =>
         moveToDiary(
             scheduledMeals
@@ -571,7 +652,7 @@ export default function Calendar() {
                 .map((m) => m.id)
         );
 
-    // --- Day totals (saved + draft) ---
+    /** Calculates the totals of a day from the saved meals, the plan preview and the diary. */
     const getDaySummary = (dateKey: string) => {
         const dayScheduled = scheduledMeals.filter((m) => m.scheduledDate === dateKey);
         const dayDraft = draftDays[dateKey];
@@ -618,10 +699,12 @@ export default function Calendar() {
         };
     };
 
+    /** Goes to the previous or next week or day, depending on the view. */
     const navigatePeriod = (dir: -1 | 1) => {
         setSelectedDate((prev) => addDays(prev, viewMode === 'week' ? dir * 7 : dir));
     };
 
+    /** Heading with the visible day or date range. */
     const headingLabel = useMemo(() => {
         if (viewMode === 'day') {
             return new Intl.DateTimeFormat(locale, {
@@ -643,11 +726,11 @@ export default function Calendar() {
         return `${startFmt} – ${endFmt}`;
     }, [viewMode, selectedDate, visibleDates, locale]);
 
+    /** Daily calorie target, or 0 when there is no profile. */
     const targetCalories = profile?.targetCalories ?? 0;
 
     return (
         <div className="max-w-[1680px] mx-auto mt-2 mb-12 flex flex-col gap-4">
-            {/* Top toolbar */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex bg-gray-100 p-1 rounded-xl">
@@ -748,7 +831,6 @@ export default function Calendar() {
                 </div>
             )}
 
-            {/* Generated plan preview banner */}
             {draftDayCount > 0 && (
                 <div className="bg-amber-50 border border-amber-300 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-0.5">
@@ -815,7 +897,6 @@ export default function Calendar() {
                 </div>
             )}
 
-            {/* Calendar grid (week or day view) */}
             {loading ? (
                 <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center text-gray-500 text-sm">
                     {t('common.loading')}
@@ -858,7 +939,6 @@ export default function Calendar() {
                                                 : 'border-gray-200'
                                     }`}
                                 >
-                                    {/* Day header */}
                                     <div
                                         className={`px-3 py-2.5 border-b flex flex-col gap-1.5 ${
                                             isToday
@@ -903,7 +983,6 @@ export default function Calendar() {
                                             )}
                                         </div>
 
-                                        {/* Draft day approval actions */}
                                         {hasDraft && (
                                             <div className="flex flex-wrap gap-1 pt-1">
                                                 <button
@@ -937,7 +1016,6 @@ export default function Calendar() {
                                         )}
                                     </div>
 
-                                    {/* Meal type slots */}
                                     <div className="flex-1 divide-y divide-gray-100">
                                         {visibleMealTypes.map((mealType) => {
                                             const savedItems =
@@ -988,7 +1066,6 @@ export default function Calendar() {
                                                         </div>
                                                     </div>
 
-                                                    {/* Saved meals */}
                                                     {savedItems.map((item) => {
                                                         const eaten = isScheduledMealEaten(item);
 
@@ -1089,7 +1166,6 @@ export default function Calendar() {
                                                                 </div>
 
                                                                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 text-xs">
-                                                                    {/* A meal moved to the diary can only be moved back */}
                                                                     {!eaten && (
                                                                         <>
                                                                             <button
@@ -1161,7 +1237,6 @@ export default function Calendar() {
                                                         );
                                                     })}
 
-                                                    {/* Generated slot draft */}
                                                     {draftSlot && (
                                                         <div className="p-2.5 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/50 text-sm flex flex-col gap-1">
                                                             <div className="flex items-start justify-between gap-1">
@@ -1244,7 +1319,6 @@ export default function Calendar() {
                                         })}
                                     </div>
 
-                                    {/* Day summary footer: planned totals, then what is already in the diary */}
                                     <div className="px-3 py-3 bg-gray-50 border-t border-gray-200 text-sm flex flex-col gap-2">
                                         <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
                                             {t('calendar.footer.planned')}
@@ -1325,7 +1399,6 @@ export default function Calendar() {
                                             })}
                                         </div>
 
-                                        {/* Always rendered so every day footer has the same height */}
                                         <div className="border-t border-gray-200 pt-2 mt-1">
                                             <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
                                                 {t('calendar.footer.inDiary')}
@@ -1359,7 +1432,6 @@ export default function Calendar() {
                 </div>
             )}
 
-            {/* Modals */}
             {showGenerateModal && (
                 <GeneratePlanModal
                     initialDate={toDateKey(selectedDate)}

@@ -30,36 +30,63 @@ import {
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 import { draftIngredientsData, entryIngredientsPayload, entryNutrition } from '../utils/entryIngredients';
 
+/** Properties of the window for adding a diary entry. */
 interface AddEntryModalProps {
+    /** Meal type the new entry is added to. */
     mealType: MealType;
+    /** Translated name of the meal type, shown in the header. */
     mealLabel: string;
+    /** Tags and ingredients excluded by the user, used to show warnings. */
     exclusions: UserExclusion[];
+    /** Closes the window without adding anything. */
     onClose: () => void;
+    /** Called with the new entry once the amount is confirmed. */
     onAdd: (entry: Omit<DiaryEntry, 'id'>) => void;
 }
 
+/** Catalog ingredient extended with the details needed in this window. */
 type ModalIngredient = CatalogIngredient & {
+    /** True when the ingredient was verified by an administrator. */
     verified?: boolean;
+    /** Brand of the product, if it has one. */
     brand?: string | null;
+    /** Barcode of the product, also used by the search. */
     barcode?: string | null;
+    /** English name of the ingredient. */
     nameEn?: string | null;
+    /** Weight of one package in grams, or null when unknown. */
     packageWeightG?: number | null;
+    /** Weight of one serving in grams, or null when unknown. */
     servingWeightG?: number | null;
+    /** Weight of one piece in grams, or null when unknown. */
     pieceWeightG?: number | null;
 };
 
+/** Catalog meal extended with its portion weight and recipe. */
 type ModalMeal = CatalogMeal & {
-    /** Weight of one portion in grams, null when the meal has no ingredient weights */
+    /** Weight of one portion in grams, null when the meal has no ingredient weights. */
     portionWeightG: number | null;
-    /** Recipe of the meal, so its ingredients can be changed before adding */
+    /** Recipe of the meal, so its ingredients can be changed before adding. */
     ingredientsData: ScheduledMealIngredients;
 };
 
+/**
+ * Converts a raw value to a positive number.
+ *
+ * @param value - the raw value from the response
+ * @returns the number, or null when the value is missing, invalid or not positive
+ */
 function optionalNumber(value: unknown): number | null {
     const parsed = Number(value);
     return value !== null && value !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
+/**
+ * Converts raw tags from the response, skipping entries without an id or a name.
+ *
+ * @param rawTags - the raw `tags` field
+ * @returns the list of valid tags, empty when the field is not an array
+ */
 function normalizeTags(rawTags: unknown): CatalogTag[] {
     if (!Array.isArray(rawTags)) return [];
     return rawTags
@@ -69,6 +96,13 @@ function normalizeTags(rawTags: unknown): CatalogTag[] {
         .map((t) => ({ id: String(t.id), name: String(t.name), nameEn: t.nameEn ? String(t.nameEn) : null }));
 }
 
+/**
+ * Converts a raw meal from the backend to the form used in this window. Nutrition values are calculated for one
+ * portion from the ingredients; without ingredients the values from the response are used.
+ *
+ * @param raw - the raw meal object
+ * @returns the meal with nutrition values per portion
+ */
 function normalizeMeal(raw: Record<string, unknown>): ModalMeal {
     const rawIngredients = Array.isArray(raw.ingredients)
         ? (raw.ingredients as Record<string, unknown>[])
@@ -142,6 +176,12 @@ function normalizeMeal(raw: Record<string, unknown>): ModalMeal {
     };
 }
 
+/**
+ * Converts a raw ingredient from the backend to the form used in this window.
+ *
+ * @param raw - the raw ingredient object
+ * @returns the ingredient with nutrition values per 100 g
+ */
 function normalizeIngredient(raw: Record<string, unknown>): ModalIngredient {
     return {
         id: String(raw.id),
@@ -161,6 +201,11 @@ function normalizeIngredient(raw: Record<string, unknown>): ModalIngredient {
     };
 }
 
+/**
+ * Window for adding a meal or an ingredient to the diary. The user searches one of the two tabs and picks an
+ * item, which opens a second window for choosing the amount. Items that match the user's exclusions are marked
+ * with a warning, and a new meal or ingredient can be created without leaving the window.
+ */
 export default function AddEntryModal({
                                           mealType,
                                           mealLabel,
@@ -171,6 +216,7 @@ export default function AddEntryModal({
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
 
+    /** Tab that is currently shown: meals or ingredients. */
     const [activeTab, setActiveTab] = useState<EntrySourceType>('MEAL');
     const [search, setSearch] = useState('');
     const [meals, setMeals] = useState<ModalMeal[]>([]);
@@ -178,12 +224,14 @@ export default function AddEntryModal({
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
 
-    // The picked item opens the amount picker popup
+    /** Meal picked from the list, waiting for its amount. */
     const [selectedMeal, setSelectedMeal] = useState<ModalMeal | null>(null);
+    /** Ingredient picked from the list, waiting for its amount. */
     const [selectedIngredient, setSelectedIngredient] = useState<ModalIngredient | null>(null);
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
     const [showNewMealModal, setShowNewMealModal] = useState(false);
 
+    /** Loads the meals and ingredients; an error is shown only when both requests fail. */
     useEffect(() => {
         const fetchCatalog = async () => {
             setLoading(true);
@@ -211,11 +259,13 @@ export default function AddEntryModal({
         fetchCatalog();
     }, []);
 
+    /** Ids of the excluded tags. */
     const excludedTagIds = useMemo(
         () => new Set(exclusions.map((e) => e.tagId).filter((id): id is string => Boolean(id))),
         [exclusions]
     );
 
+    /** Ids of the excluded ingredients. */
     const excludedIngredientIds = useMemo(
         () =>
             new Set(
@@ -224,6 +274,7 @@ export default function AddEntryModal({
         [exclusions]
     );
 
+    /** Returns warnings about excluded tags and ingredients found in a meal or an ingredient. */
     const getExclusionWarnings = (item: CatalogMeal | ModalIngredient, type: EntrySourceType) => {
         const warnings: string[] = [];
 
@@ -260,27 +311,32 @@ export default function AddEntryModal({
         return warnings;
     };
 
+    /** Switches the tab and clears the picked item. */
     const handleTabChange = (tab: EntrySourceType) => {
         setActiveTab(tab);
         setSelectedMeal(null);
         setSelectedIngredient(null);
     };
 
+    /** Picks a meal, which opens the window for choosing its amount. */
     const handleSelectMeal = (meal: ModalMeal) => {
         setSelectedMeal(meal);
         setSelectedIngredient(null);
     };
 
+    /** Picks an ingredient, which opens the window for choosing its amount. */
     const handleSelectIngredient = (ingredient: ModalIngredient) => {
         setSelectedIngredient(ingredient);
         setSelectedMeal(null);
     };
 
+    /** Closes the amount window and returns to the list. */
     const closePicker = () => {
         setSelectedMeal(null);
         setSelectedIngredient(null);
     };
 
+    /** Meals whose Polish or English name matches the search text. */
     const filteredMeals = meals.filter((m) => {
         const query = search.toLowerCase();
         return (
@@ -289,25 +345,30 @@ export default function AddEntryModal({
         );
     });
 
+    /** Ingredients that match the search text, verified ones first. */
     const filteredIngredients = ingredients
         .filter((i) => matchesIngredientQuery(i, search))
         .sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)));
 
+    /** Item picked on the current tab. */
     const activeItem = activeTab === 'MEAL' ? selectedMeal : selectedIngredient;
+    /** Exclusion warnings for the picked item. */
     const activeWarnings = activeItem ? getExclusionWarnings(activeItem, activeTab) : [];
-    // Meal values are per portion, ingredient values per 100 g
+    /** Quantity the nutrition values refer to: 1 portion for meals, 100 g for ingredients. */
     const baseQty = activeTab === 'MEAL' ? 1 : 100;
 
+    /** Units available for the picked item. */
     const pickerOptions = selectedMeal
         ? mealUnitOptions(selectedMeal.portionWeightG)
         : selectedIngredient
             ? ingredientUnitOptions(selectedIngredient)
             : [];
+    /** Unit and amount selected when the amount window opens. */
     const pickerStart = selectedIngredient
         ? defaultIngredientSelection(pickerOptions)
         : { unit: 'portion' as const, amount: 1 };
 
-    /** A meal added with its ingredients, possibly changed for this entry */
+    /** Adds a meal with its ingredients, possibly changed for this entry only. */
     const handleMealConfirm = (selection: MealEntrySelection) => {
         if (!selectedMeal) return;
         const nutrition = entryNutrition(selection.ingredients, selection.servings);
@@ -336,11 +397,11 @@ export default function AddEntryModal({
         });
     };
 
+    /** Adds the picked item with the chosen amount. Meals are stored in portions and ingredients in grams. */
     const handleConfirm = (selection: AmountSelection) => {
         if (!activeItem || selection.baseQty <= 0) return;
 
         const entryName = localizedName(activeItem.name, activeItem.nameEn, isEn);
-        // Meals are stored in portions, ingredients in grams
         const quantity = activeTab === 'MEAL' ? round2(selection.baseQty) : round1(selection.baseQty);
         const factor = quantity / baseQty;
 
@@ -603,7 +664,6 @@ export default function AddEntryModal({
                 <MealFormModal
                     onClose={() => setShowNewMealModal(false)}
                     onSaved={(created: Meal) => {
-                        // Put the new meal at the top of the list and select it right away
                         const mapped = normalizeMeal(created as unknown as Record<string, unknown>);
                         setMeals((prev) => [mapped, ...prev.filter((m) => m.id !== mapped.id)]);
                         setShowNewMealModal(false);

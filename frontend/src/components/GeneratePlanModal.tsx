@@ -18,6 +18,7 @@ import type {
     MealSource,
 } from '../types/calendar';
 
+/** All meal types in the order of the day. */
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
     'SECOND_BREAKFAST',
@@ -26,32 +27,60 @@ const ALL_MEAL_TYPES: MealType[] = [
     'DINNER',
 ];
 
+/**
+ * Options used to generate a plan. The calendar keeps them to approve the plan and to regenerate single days.
+ */
 export interface GenerationOptionsSnapshot {
+    /** Meal types included in the plan. */
     mealTypes: MealType[];
+    /** Set of meals the plan is built from. */
     mealSource: MealSource;
+    /** True when portions are adjusted to the calorie target. */
     autoScaleServings: boolean;
+    /** Fixed number of portions, used when they are not adjusted. */
     servingsPerMeal: number;
+    /** True when meals made of products from the pantry are preferred. */
     prioritizePantry: boolean;
+    /** Allowed deviation from the calorie target, in percent. */
     calorieTolerancePercent: number;
+    /** True when the plan replaces the meals already scheduled. */
     overwriteExisting: boolean;
 }
 
-// Allowed calorie tolerance in percent, same limits as the backend request validation
+/** Lowest allowed calorie tolerance in percent, the same as in the backend validation. */
 const MIN_TOLERANCE = 1;
+/** Highest allowed calorie tolerance in percent, the same as in the backend validation. */
 const MAX_TOLERANCE = 20;
 
+/** Properties of the plan generator window. */
 interface GeneratePlanModalProps {
+    /** First day of the plan suggested at the start, in the `YYYY-MM-DD` format. */
     initialDate: string;
+    /** Meal types selected at the start. */
     defaultMealTypes: MealType[];
+    /** Closes the window without generating a plan. */
     onClose: () => void;
+    /** Called with the generated plan and the options used to create it. */
     onGenerated: (plan: GeneratedPlanResponse, options: GenerationOptionsSnapshot) => void;
 }
 
+/**
+ * Converts text in the `YYYY-MM-DD` format to a local date.
+ *
+ * @param dateKey - the date as text
+ * @returns the date at midnight local time
+ */
 function parseDateKey(dateKey: string): Date {
     const [y, m, d] = dateKey.split('-').map(Number);
     return new Date(y, m - 1, d);
 }
 
+/**
+ * Converts a date to the `YYYY-MM-DD` format in local time.
+ *
+ * @param date - the date to convert
+ * @returns the date as text
+ */
 function toDateKey(date: Date): string {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -59,12 +88,24 @@ function toDateKey(date: Date): string {
     return `${y}-${m}-${d}`;
 }
 
+/**
+ * Moves a date by the given number of days.
+ *
+ * @param dateKey - the date in the `YYYY-MM-DD` format
+ * @param days - the number of days to add
+ * @returns the new date in the same format
+ */
 function addDaysToKey(dateKey: string, days: number): string {
     const d = parseDateKey(dateKey);
     d.setDate(d.getDate() + days);
     return toDateKey(d);
 }
 
+/**
+ * Window with the options of the meal plan generator. The user chooses the date range, the source of meals, the
+ * meal types, the calorie tolerance and the use of products from the pantry. The generated plan is not saved
+ * here, but passed to the calendar as a preview.
+ */
 export default function GeneratePlanModal({
                                               initialDate,
                                               defaultMealTypes,
@@ -81,6 +122,7 @@ export default function GeneratePlanModal({
         defaultMealTypes.length > 0 ? defaultMealTypes : ['BREAKFAST', 'LUNCH', 'DINNER']
     );
     const [mealSource, setMealSource] = useState<MealSource>(loadPreferredMealSource);
+    /** Number of available meals for each source, or null when unknown. */
     const [sourceCounts, setSourceCounts] = useState<Record<MealSource, number> | null>(null);
     const [overwriteExisting, setOverwriteExisting] = useState(false);
     const [prioritizePantry, setPrioritizePantry] = useState(true);
@@ -93,7 +135,7 @@ export default function GeneratePlanModal({
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState('');
 
-    // The backend applies the tolerance only on the side allowed by the goal, so the range text follows the goal
+    /** Loads the goal and the calorie target, needed to describe the tolerance range. */
     useEffect(() => {
         let cancelled = false;
         axiosClient
@@ -113,6 +155,7 @@ export default function GeneratePlanModal({
         };
     }, []);
 
+    /** Translation key of the range description, which depends on the goal of the diet. */
     const toleranceRangeKey =
         dieteticGoal === 'LOSE_WEIGHT'
             ? 'calendar.generate.toleranceRangeLose'
@@ -121,10 +164,13 @@ export default function GeneratePlanModal({
                 : 'calendar.generate.toleranceRange';
 
     const parsedTolerance = parseInt(calorieTolerancePercent, 10);
+    /** True when the typed tolerance is within the allowed limits. */
     const toleranceValid =
         !Number.isNaN(parsedTolerance) && parsedTolerance >= MIN_TOLERANCE && parsedTolerance <= MAX_TOLERANCE;
 
-    // Same window as the backend: the side against the goal is capped at 3%
+    /**
+     * Calorie range accepted by the generator. As in the backend, the side against the goal is limited to 3%.
+     */
     const toleranceRange = (() => {
         if (targetCalories === null || !toleranceValid) return null;
         const tolerance = parsedTolerance / 100;
@@ -138,8 +184,10 @@ export default function GeneratePlanModal({
         };
     })();
 
-    // Number of meals in the pool for each source, so the user sees right away
-    // e.g. that favourites are empty, before the backend rejects the generation.
+    /**
+     * Counts the meals of each source, so an empty source can be blocked before generating. If the remembered
+     * source is empty, all meals are selected.
+     */
     useEffect(() => {
         let cancelled = false;
         axiosClient
@@ -148,7 +196,6 @@ export default function GeneratePlanModal({
                 if (cancelled) return;
                 const counts = countMealsBySource(res.data, currentUserId);
                 setSourceCounts(counts);
-                // the remembered source may have become empty in the meantime (e.g. removed favourites)
                 setMealSource((prev) => (counts[prev] === 0 ? 'ALL' : prev));
             })
             .catch(() => {
@@ -159,16 +206,19 @@ export default function GeneratePlanModal({
         };
     }, [currentUserId]);
 
+    /** Sets the end date so that the plan covers the given number of days. */
     const applyPreset = (daysCount: number) => {
         setDateTo(addDaysToKey(dateFrom, daysCount - 1));
     };
 
+    /** Selects or unselects a meal type. */
     const toggleMealType = (type: MealType) => {
         setSelectedMealTypes((prev) =>
             prev.includes(type) ? prev.filter((mt) => mt !== type) : [...prev, type]
         );
     };
 
+    /** Validates the options and generates the plan. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -278,7 +328,6 @@ export default function GeneratePlanModal({
                         </p>
                     )}
 
-                    {/* Date range */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.rangeLabel')}
@@ -341,7 +390,6 @@ export default function GeneratePlanModal({
                         </div>
                     </div>
 
-                    {/* Meal source */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.mealSourceLabel')}
@@ -398,7 +446,6 @@ export default function GeneratePlanModal({
                         )}
                     </div>
 
-                    {/* Meal types */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.mealTypesLabel')}
@@ -424,7 +471,6 @@ export default function GeneratePlanModal({
                         </div>
                     </div>
 
-                    {/* Fill mode */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                             {t('calendar.generate.fillModeLabel')}
@@ -461,7 +507,6 @@ export default function GeneratePlanModal({
                         </div>
                     </div>
 
-                    {/* Zero Waste and scaling */}
                     <div className="flex flex-col gap-3 border-t border-gray-100 pt-3">
                         <label className="flex items-start gap-2.5 cursor-pointer">
                             <input

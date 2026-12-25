@@ -5,11 +5,18 @@ import axios from 'axios';
 import axiosClient from '../api/axiosClient';
 import { emailProblemKey, getEmailProblem } from '../utils/email';
 
+/** CSS classes shared by the form fields. */
 const INPUT_CLASS =
     'border border-gray-300 p-2 rounded focus:outline-none focus:border-emerald-500';
 
+/** Password rule: at least one lower case letter, upper case letter, digit and special character. */
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&._\-#]).+$/;
 
+/**
+ * Returns today's date, used to reject a date of birth that is not in the past.
+ *
+ * @returns the date in the `YYYY-MM-DD` format
+ */
 function todayKey(): string {
     const now = new Date();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -17,6 +24,10 @@ function todayKey(): string {
     return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/**
+ * Registration page. It checks the required fields, email address, date of birth and password strength before
+ * sending the data to the backend. After a successful registration the user is taken to the login page.
+ */
 export default function Register() {
     const { t } = useTranslation();
 
@@ -30,6 +41,7 @@ export default function Register() {
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
 
+    /** Validates the form and creates the account. */
     const handleRegister = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');

@@ -4,22 +4,32 @@ import axiosClient from '../api/axiosClient';
 import type { Ingredient } from '../types/ingredient';
 import { localizedName } from '../utils/localizedName';
 
+/** Maximum number of search results shown at once. */
 const MAX_RESULTS = 8;
 
+/** CSS classes of the search field. */
 const INPUT_CLASS =
     'w-full border border-gray-300 p-2.5 rounded-lg text-sm focus:outline-none focus:border-emerald-500';
 
+/** Ingredient excluded from the user's diet. */
 export interface ExcludedIngredient {
-    /** Ingredient id */
+    /** Id of the ingredient. */
     id: string;
+    /** Polish name of the ingredient. */
     name: string;
+    /** English name of the ingredient. */
     nameEn?: string | null;
 }
 
+/** Properties of the ingredient exclusion picker. */
 interface IngredientExclusionPickerProps {
+    /** Label shown above the field. */
     label: string;
+    /** Ingredients that are already excluded. */
     selected: ExcludedIngredient[];
+    /** Called with the ingredient to exclude. */
     onAdd: (ingredient: Ingredient) => void;
+    /** Called with the id of the ingredient to remove from the exclusions. */
     onRemove: (ingredientId: string) => void;
 }
 
@@ -42,6 +52,7 @@ export default function IngredientExclusionPicker({
     const [loadError, setLoadError] = useState('');
     const [search, setSearch] = useState('');
 
+    /** Loads the ingredients to search in. */
     useEffect(() => {
         const fetchIngredients = async () => {
             try {
@@ -57,8 +68,10 @@ export default function IngredientExclusionPicker({
         fetchIngredients();
     }, [t]);
 
+    /** Ids of the ingredients that are already excluded. */
     const selectedIds = useMemo(() => new Set(selected.map((s) => s.id)), [selected]);
 
+    /** Ingredients that match the search text and are not excluded yet, verified ones first. */
     const results = useMemo(() => {
         const query = search.trim().toLowerCase();
         if (!query) return [];
@@ -70,11 +83,11 @@ export default function IngredientExclusionPicker({
                         (ing.nameEn?.toLowerCase().includes(query) ?? false) ||
                         (ing.brand?.toLowerCase().includes(query) ?? false))
             )
-            // Verified ingredients first, like in other ingredient searches
             .sort((a, b) => Number(b.verified) - Number(a.verified))
             .slice(0, MAX_RESULTS);
     }, [ingredients, selectedIds, search]);
 
+    /** Excludes the ingredient and clears the search field. */
     const handleAdd = (ingredient: Ingredient) => {
         onAdd(ingredient);
         setSearch('');
@@ -109,7 +122,6 @@ export default function IngredientExclusionPicker({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                // Enter must not submit the surrounding form
                 onKeyDown={(e) => {
                     if (e.key === 'Enter') e.preventDefault();
                 }}

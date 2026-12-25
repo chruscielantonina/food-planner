@@ -12,20 +12,34 @@ import {
 } from '../types/shoppingList';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
+/** Properties of the shopping list item form. */
 interface ShoppingListItemModalProps {
+    /** Id of the shopping list. */
     listId: string;
+    /** Item to edit; not given when a new one is added. */
     item?: ShoppingListItemResponse | null;
+    /** Items already on the list, used to find duplicates. */
     existingItems: ShoppingListItemResponse[];
+    /** Closes the form without saving. */
     onClose: () => void;
-    // merged = the added product was summed with an existing position on the list
+    /**
+     * Called after saving. `wasEdit` is true for an edited item, and `merged` when the new product was added to
+     * an item already on the list.
+     */
     onSaved: (wasEdit: boolean, merged: boolean) => void;
 }
 
+/** Type of the item: an ingredient from the database or one with a custom name. */
 type SourceMode = 'ingredient' | 'custom';
 
-// Same quick units as in the pantry, so items transferred to the pantry match its entries
+/** Units offered as quick buttons, the same as in the pantry, so moved products match its entries. */
 const QUICK_UNITS = ['g', 'kg', 'ml', 'l', 'szt.', 'opak.'];
 
+/**
+ * Window with the form for adding or editing an item on a shopping list. A new item is chosen from the
+ * ingredients or added under a custom name. When the same product is already on the list, the user is informed
+ * that the amounts will be summed.
+ */
 export default function ShoppingListItemModal({
                                                   listId,
                                                   item,
@@ -35,7 +49,9 @@ export default function ShoppingListItemModal({
                                               }: ShoppingListItemModalProps) {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
+    /** True when an existing item is being edited. */
     const isEdit = Boolean(item);
+    /** True when the edited item has a custom name. */
     const isEditingCustom = item ? isCustomShoppingItem(item) : false;
 
     const [sourceMode, setSourceMode] = useState<SourceMode>('ingredient');
@@ -51,6 +67,7 @@ export default function ShoppingListItemModal({
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
 
+    /** Loads the ingredients to choose from, only when a new item is added. */
     useEffect(() => {
         if (isEdit) return;
 
@@ -69,6 +86,7 @@ export default function ShoppingListItemModal({
         fetchIngredients();
     }, [isEdit, t]);
 
+    /** Ingredients that match the search text, verified ones first. */
     const filteredIngredients = useMemo(() => {
         const query = ingredientSearch.trim().toLowerCase();
         return [...ingredients]
@@ -83,7 +101,7 @@ export default function ShoppingListItemModal({
             });
     }, [ingredients, ingredientSearch, isEn]);
 
-    // Finds an unbought position that the backend will merge the new product into (same product and unit)
+    /** Item not bought yet, with the same product and unit, which the new one will be merged into. */
     const duplicateItem = useMemo(() => {
         if (isEdit) return null;
         const trimmedUnit = unit.trim().toLowerCase();
@@ -104,6 +122,7 @@ export default function ShoppingListItemModal({
         );
     }, [isEdit, existingItems, sourceMode, selectedIngredientId, customName, unit]);
 
+    /** Changes the type of the item and sets the default unit and amount. */
     const handleModeChange = (mode: SourceMode) => {
         setSourceMode(mode);
         setError('');
@@ -116,6 +135,7 @@ export default function ShoppingListItemModal({
         }
     };
 
+    /** Validates the form and saves the item. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');

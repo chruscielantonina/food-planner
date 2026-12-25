@@ -8,42 +8,73 @@ import { localizedName } from '../utils/localizedName';
 import IngredientExclusionPicker, { type ExcludedIngredient } from './IngredientExclusionPicker';
 import type { Ingredient } from '../types/ingredient';
 
+/** Dietetic profile of the user, as returned by the backend. */
 interface ProfileResponse {
+    /** Unique identifier of the profile. */
     id?: string;
+    /** Gender of the user, used to calculate the calorie needs. */
     gender: string;
+    /** Goal of the diet: losing, maintaining or gaining weight. */
     dieteticGoal: string;
+    /** Height in centimetres. */
     heightCm: number;
+    /** Body weight in kilograms. */
     weightKg: number;
+    /** Level of daily physical activity. */
     activityLevel: string;
+    /** Number of training sessions per week, as a range. */
     trainingQuantity: string;
+    /** Meal types the user eats during the day. */
     preferredMealTypes: string[];
+    /** Daily calorie target in kcal. */
     targetCalories?: number;
+    /** Daily protein target in grams. */
     targetProteinG?: number;
+    /** Daily fat target in grams. */
     targetFatsG?: number;
+    /** Daily carbohydrate target in grams. */
     targetCarbsG?: number;
 }
 
+/** Tag or ingredient excluded by the user. Exactly one of the two is set. */
 interface UserExclusionResponse {
+    /** Unique identifier of the exclusion. */
     id: string;
+    /** Id of the user who added the exclusion. */
     userId: string;
+    /** Id of the excluded ingredient, or null for a tag. */
     ingredientId: string | null;
+    /** Name of the excluded ingredient, or null for a tag. */
     ingredientName: string | null;
+    /** English name of the excluded ingredient. */
     ingredientNameEn?: string | null;
+    /** Id of the excluded tag, or null for an ingredient. */
     tagId: string | null;
+    /** Name of the excluded tag, or null for an ingredient. */
     tagName: string | null;
+    /** English name of the excluded tag. */
     tagNameEn?: string | null;
 }
 
+/** Profile values edited in the forms. Numbers are kept as text, exactly as typed. */
 interface ProfileValues {
+    /** Selected gender. */
     gender: string;
+    /** Selected goal of the diet. */
     dieteticGoal: string;
+    /** Typed height in centimetres. */
     heightCm: string;
+    /** Typed body weight in kilograms. */
     weightKg: string;
+    /** Selected activity level. */
     activityLevel: string;
+    /** Selected number of training sessions per week. */
     trainingQuantity: string;
+    /** Selected meal types. */
     preferredMealTypes: string[];
 }
 
+/** Part of the profile whose edit window is open; `setup` is the form with all fields. */
 type EditSection =
     | 'setup'
     | 'gender'
@@ -56,15 +87,27 @@ type EditSection =
     | 'exclusions'
     | null;
 
+/** Available genders. */
 const GENDERS = ['FEMALE', 'MALE'];
+/** Available goals of the diet. */
 const GOALS = ['LOSE_WEIGHT', 'MAINTAIN', 'GAIN_WEIGHT'];
+/** Available activity levels. */
 const ACTIVITIES = ['SEDENTARY', 'LIGHT', 'MODERATE', 'HIGH', 'VERY_HIGH'];
+/** Available ranges of training sessions per week. */
 const TRAININGS = ['NONE', 'ONE_TO_TWO', 'THREE_TO_FOUR', 'FIVE_PLUS'];
+/** Available meal types in the order of the day. */
 const MEAL_VALUES = ['BREAKFAST', 'SECOND_BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
 
+/** CSS classes shared by the form fields. */
 const INPUT_CLASS =
     'w-full border border-gray-300 p-2.5 rounded-lg text-sm focus:outline-none focus:border-emerald-500';
 
+/**
+ * Outline icon of a profile row.
+ *
+ * @param className - CSS classes with the icon color
+ * @param children - shapes that make up the icon
+ */
 function RowIcon({ className = 'text-gray-500', children }: { className?: string; children: ReactNode }) {
     return (
         <svg
@@ -79,16 +122,25 @@ function RowIcon({ className = 'text-gray-500', children }: { className?: string
     );
 }
 
+/** Properties of a profile row. */
 interface SummaryRowProps {
+    /** Icon shown on the left. */
     icon: ReactNode;
+    /** Name of the profile field. */
     title: string;
+    /** Current value of the field, ready to be shown. */
     value: string;
+    /** Opens the edit window of the field. */
     onClick: () => void;
+    /** True when the row cannot be clicked, e.g. while loading. */
     disabled?: boolean;
+    /** CSS classes with the corner radius of the row. */
     shape?: string;
+    /** CSS class with the border color on hover. */
     hoverBorder?: string;
 }
 
+/** Clickable row with one profile field and its current value. */
 function SummaryRow({
                         icon,
                         title,
@@ -117,13 +169,19 @@ function SummaryRow({
     );
 }
 
+/** Properties of the shared window frame. */
 interface ModalFrameProps {
+    /** Title shown in the header. */
     title: string;
+    /** Closes the window. */
     onClose: () => void;
+    /** CSS classes with the size of the window. */
     panelClassName?: string;
+    /** Content of the window. */
     children: ReactNode;
 }
 
+/** Frame shared by all edit windows of the profile: a dimmed background, a header and a close button. */
 function ModalFrame({ title, onClose, panelClassName = 'max-w-md', children }: ModalFrameProps) {
     const { t } = useTranslation();
     return (
@@ -146,15 +204,23 @@ function ModalFrame({ title, onClose, panelClassName = 'max-w-md', children }: M
     );
 }
 
+/** Properties of the shared edit form. */
 interface EditFormProps {
+    /** Called when the form is submitted. */
     onSubmit: (e: React.FormEvent) => void;
+    /** Closes the form without saving. */
     onCancel: () => void;
+    /** Error message shown above the buttons; empty when there is none. */
     error: string;
+    /** Text of the submit button, "Save" by default. */
     submitLabel?: string;
+    /** CSS classes with the layout of the form. */
     className?: string;
+    /** Fields of the form. */
     children: ReactNode;
 }
 
+/** Form with an error message and the cancel and save buttons, shared by the edit windows. */
 function EditForm({
                       onSubmit,
                       onCancel,
@@ -189,14 +255,21 @@ function EditForm({
     );
 }
 
+/** Properties of a drop-down field. */
 interface SelectFieldProps {
+    /** Label shown above the field. */
     label: string;
+    /** Selected option. */
     value: string;
+    /** Called with the newly selected option. */
     onChange: (value: string) => void;
+    /** Available options. */
     options: string[];
+    /** Prefix of the translation keys of the options, e.g. `gender`. */
     prefix: string;
 }
 
+/** Drop-down field with translated options. */
 function SelectField({ label, value, onChange, options, prefix }: SelectFieldProps) {
     const { t } = useTranslation();
     return (
@@ -213,6 +286,11 @@ function SelectField({ label, value, onChange, options, prefix }: SelectFieldPro
     );
 }
 
+/**
+ * Dietetic profile page. It shows the body data, goal, activity, preferred meals and exclusions of the user,
+ * and every row opens a window for editing that value. A user without a profile can fill in all values at once.
+ * Saving the profile makes the backend calculate the calorie and macronutrient targets again.
+ */
 export default function DieteticProfile() {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
@@ -229,11 +307,14 @@ export default function DieteticProfile() {
         'DINNER',
     ]);
 
+    /** Profile returned by the backend, including the calculated targets. */
     const [profileResult, setProfileResult] = useState<ProfileResponse | null>(null);
+    /** True when the user already has a saved profile. */
     const [hasProfile, setHasProfile] = useState(false);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
 
+    /** Part of the profile that is being edited, or null when no window is open. */
     const [activeModal, setActiveModal] = useState<EditSection>(null);
     const [formGender, setFormGender] = useState('FEMALE');
     const [formGoal, setFormGoal] = useState('MAINTAIN');
@@ -246,10 +327,14 @@ export default function DieteticProfile() {
     const [statusMsg, setStatusMsg] = useState('');
     const [modalError, setModalError] = useState('');
 
+    /** Tags and ingredients excluded by the user. */
     const [exclusions, setExclusions] = useState<UserExclusionResponse[]>([]);
     const [exclusionError, setExclusionError] = useState('');
     const [exclusionStatus, setExclusionStatus] = useState('');
 
+    /**
+     * Loads the profile and the exclusions once, when the page opens. A missing profile (404) is not an error.
+     */
     useEffect(() => {
         const fetchProfile = async () => {
             try {
@@ -289,8 +374,10 @@ export default function DieteticProfile() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    /** Closes the open edit window. */
     const closeModal = () => setActiveModal(null);
 
+    /** Opens the window of the given section and fills the form with the current values. */
     const openModal = (section: Exclude<EditSection, null>) => {
         setModalError('');
         setStatusMsg('');
@@ -307,6 +394,7 @@ export default function DieteticProfile() {
         setActiveModal(section);
     };
 
+    /** Saves the profile. Until the height and weight are known, a new profile is kept only on the page. */
     const persistProfile = async (nextValues: ProfileValues, successText: string) => {
         setModalError('');
         setStatusMsg('');
@@ -362,7 +450,7 @@ export default function DieteticProfile() {
         }
     };
 
-    // Saves the current profile with the given fields overridden
+    /** Creates a submit handler that saves the current profile with the given fields changed. */
     const submitWith = (overrides: Partial<ProfileValues>, successText: string) => (e: React.FormEvent) => {
         e.preventDefault();
         persistProfile(
@@ -380,19 +468,26 @@ export default function DieteticProfile() {
         );
     };
 
+    /** Selects or unselects a preferred meal type in the form. */
     const handleFormMealToggle = (meal: string) => {
         setFormMeals((prev) =>
             prev.includes(meal) ? prev.filter((m) => m !== meal) : [...prev, meal]
         );
     };
 
+    /** Exclusions that refer to tags. */
     const tagExclusions = exclusions.filter((e) => e.tagId !== null);
+    /** Exclusions that refer to single ingredients. */
     const ingredientExclusions = exclusions.filter((e) => e.ingredientId !== null);
 
+    /** Ids of the excluded tags. */
     const selectedExcludedTagIds = tagExclusions
         .map((e) => e.tagId)
         .filter((id): id is string => id !== null);
 
+    /**
+     * Compares the new selection of tags with the saved one, and adds or removes the exclusion that changed.
+     */
     const handleExcludedTagsChange = async (newTagIds: string[]) => {
         setExclusionError('');
         setExclusionStatus('');
@@ -426,12 +521,14 @@ export default function DieteticProfile() {
         }
     };
 
+    /** Excluded ingredients in the form used by the ingredient picker. */
     const excludedIngredients: ExcludedIngredient[] = ingredientExclusions.map((e) => ({
         id: e.ingredientId as string,
         name: e.ingredientName ?? '',
         nameEn: e.ingredientNameEn,
     }));
 
+    /** Adds an ingredient to the exclusions. */
     const handleAddIngredientExclusion = async (ingredient: Ingredient) => {
         const ingredientId = ingredient.id;
         setExclusionError('');
@@ -445,6 +542,7 @@ export default function DieteticProfile() {
         }
     };
 
+    /** Removes an ingredient from the exclusions. */
     const handleRemoveIngredientExclusion = async (ingredientId: string) => {
         const exclusion = ingredientExclusions.find((e) => e.ingredientId === ingredientId);
         if (!exclusion) return;
@@ -459,6 +557,7 @@ export default function DieteticProfile() {
         }
     };
 
+    /** Names of the preferred meals joined into one text. */
     const formattedMeals =
         preferredMealTypes.length > 0
             ? MEAL_VALUES.filter((m) => preferredMealTypes.includes(m))
@@ -466,12 +565,13 @@ export default function DieteticProfile() {
                 .join(', ')
             : t('dietProfile.noneSelected');
 
+    /** Daily targets joined into one text. */
     const formattedTargets =
         profileResult && profileResult.targetCalories
             ? `${profileResult.targetCalories} kcal · ${t('macros.proteinShort')}: ${Math.round(profileResult.targetProteinG ?? 0)}g · ${t('macros.fatShort')}: ${Math.round(profileResult.targetFatsG ?? 0)}g · ${t('macros.carbsShort')}: ${Math.round(profileResult.targetCarbsG ?? 0)}g`
             : t('dietProfile.notCalculated');
 
-    // Tags first, then single ingredients
+    /** Names of all exclusions: tags first, then single ingredients. */
     const exclusionNames = [
         ...tagExclusions
             .filter((e) => e.tagName)
@@ -480,9 +580,11 @@ export default function DieteticProfile() {
             .filter((e) => e.ingredientName)
             .map((e) => localizedName(e.ingredientName as string, e.ingredientNameEn, isEn)),
     ];
+    /** Names of the exclusions joined into one text. */
     const formattedExclusions =
         exclusionNames.length > 0 ? exclusionNames.join(', ') : t('dietProfile.noExclusions');
 
+    /** Returns the value, or the "loading" label until the profile is loaded. */
     const valueOrLoading = (value: string) => (loading ? t('common.loading') : value);
 
     return (

@@ -20,55 +20,94 @@ import {
 } from '../utils/amountUnits';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
+/** Properties of the meal form. */
 interface MealFormModalProps {
+    /** Meal to edit; not given when a new one is added. */
     meal?: Meal;
+    /** Closes the form without saving. */
     onClose: () => void;
+    /** Called with the saved meal. */
     onSaved: (meal: Meal) => void;
 }
 
+/** Ingredient added to the meal, with the amount typed by the user. */
 interface SelectedIngredientRow {
+    /** Ingredient with its nutrition values and unit weights. */
     ingredient: Ingredient;
+    /** Typed amount, kept as text. */
     amount: string;
+    /** Unit of the amount. */
     unit: AmountUnit;
 }
 
+/** Preparation step in the form. */
 interface RecipeStepRow {
-    // Local key that keeps React rows stable while steps are reordered
+    /** Local key that keeps the rows stable while the steps are reordered. */
     key: number;
+    /** Text of the step. */
     text: string;
 }
 
+/** Maximum number of preparation steps. */
 const MAX_RECIPE_STEPS = 50;
 
+/**
+ * Formats a nutrition value for display.
+ *
+ * @param value - the number, or an empty value
+ * @returns the number with at most one decimal place, or `0` when there is no value
+ */
 function formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) return '0';
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
 }
 
+/**
+ * Finds the weight of one unit of an ingredient.
+ *
+ * @param ingredient - the ingredient
+ * @param unit - the unit, e.g. a piece or a package
+ * @returns the weight in grams
+ */
 function getUnitWeightG(ingredient: Ingredient, unit: AmountUnit): number {
     return ingredientUnitOptions(ingredient).find((o) => o.unit === unit)?.baseQty ?? 1;
 }
 
+/**
+ * Converts the amount of an ingredient to grams.
+ *
+ * @param row - the ingredient with its amount and unit
+ * @returns the weight in grams
+ */
 function rowToWeightG(row: SelectedIngredientRow): number {
     return parseAmount(row.amount) * getUnitWeightG(row.ingredient, row.unit);
 }
 
+/**
+ * Window with the form for adding or editing a meal. The user enters the names, number of portions, ingredients
+ * with amounts, tags and preparation steps. The nutrition values are calculated live from the ingredients, and
+ * a missing ingredient can be created without leaving the form.
+ */
 export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalProps) {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
+    /** True when an existing meal is being edited. */
     const isEdit = Boolean(meal);
 
+    /** Polish and English name typed in the form. */
     const [names, setNames] = useState<NameFieldValues>(() =>
         initialNameFields(meal?.name, meal?.nameEn, isEn)
     );
+    /** Preparation steps in the current order. */
     const [recipeSteps, setRecipeSteps] = useState<RecipeStepRow[]>(() =>
         (meal?.recipeSteps ?? []).map((text, index) => ({ key: index, text }))
     );
-    // Next free key for newly added steps (saved steps use keys 0..n-1)
+    /** Next free key for a new step; the saved steps use the first keys. */
     const stepKeyRef = useRef(meal?.recipeSteps?.length ?? 0);
     const [defaultServings, setDefaultServings] = useState(
         meal ? String(meal.defaultServings) : '1'
     );
+    /** Ingredients added to the meal. */
     const [selectedIngredients, setSelectedIngredients] = useState<SelectedIngredientRow[]>(
         meal
             ? meal.ingredients.map((mi) => ({
@@ -78,6 +117,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
             }))
             : []
     );
+    /** Id of the main ingredient, used by the generator to avoid repetition. */
     const [leadingIngredientId, setLeadingIngredientId] = useState<string | null>(
         meal?.leadingIngredientId ?? null
     );
@@ -85,23 +125,24 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         meal ? meal.tags.map((tag) => tag.id) : []
     );
 
+    /** All ingredients that can be added to the meal. */
     const [availableIngredients, setAvailableIngredients] = useState<Ingredient[]>([]);
     const [ingredientSearch, setIngredientSearch] = useState('');
     const [loadingIngredients, setLoadingIngredients] = useState(true);
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
-    // Ingredient picked from the list, waiting for its amount in the popup
+    /** Ingredient picked from the list, waiting for its amount. */
     const [pickingIngredient, setPickingIngredient] = useState<Ingredient | null>(null);
 
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
+    /** Loads the ingredients and refreshes the unit weights of those already in the edited meal. */
     useEffect(() => {
         const fetchIngredients = async () => {
             try {
                 const res = await axiosClient.get<Ingredient[]>('/ingredients');
                 setAvailableIngredients(res.data);
 
-                // Refresh unit weights for ingredients already saved in the edited meal
                 const byId = new Map(res.data.map((ing) => [ing.id, ing]));
                 setSelectedIngredients((prev) =>
                     prev.map((row) => {
@@ -118,11 +159,14 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         fetchIngredients();
     }, [t]);
 
+    /** Returns the name of an ingredient in the interface language. */
     const getIngredientName = (ing: Ingredient) =>
         isEn && ing.nameEn ? ing.nameEn : ing.name;
 
+    /** Returns the translated name of a unit. */
     const getUnitLabel = (unit: AmountUnit) => t(unitLabelKey(unit));
 
+    /** Ingredients that match the search text and are not in the meal yet, verified ones first. */
     const filteredAvailable = useMemo(() => {
         const selectedIds = new Set(selectedIngredients.map((row) => row.ingredient.id));
         const query = ingredientSearch.trim().toLowerCase();
@@ -135,6 +179,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
             });
     }, [availableIngredients, selectedIngredients, ingredientSearch, isEn]);
 
+    /** Adds an ingredient with the chosen amount to the meal. */
     const handleAddIngredient = (ingredient: Ingredient, selection: AmountSelection) => {
         setSelectedIngredients((prev) => [
             ...prev.filter((row) => row.ingredient.id !== ingredient.id),
@@ -144,6 +189,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         setPickingIngredient(null);
     };
 
+    /** Changes the amount of an ingredient. */
     const handleAmountChange = (ingredientId: string, amount: string) => {
         setSelectedIngredients((prev) =>
             prev.map((row) =>
@@ -152,6 +198,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         );
     };
 
+    /** Changes the unit of an ingredient and keeps the same weight, e.g. 1 portion (30 g) becomes 30 g. */
     const handleUnitChange = (ingredientId: string, newUnit: AmountUnit) => {
         setSelectedIngredients((prev) =>
             prev.map((row) => {
@@ -160,7 +207,6 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                 const newOption = ingredientUnitOptions(row.ingredient).find((o) => o.unit === newUnit);
 
                 if (currentGrams > 0 && newOption) {
-                    // Keep the same weight when switching units, e.g. 1 portion (30 g) becomes 30 g
                     const converted = toUnitAmount(currentGrams, newOption);
                     return {
                         ...row,
@@ -178,6 +224,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         );
     };
 
+    /** Removes an ingredient from the meal, also as the main one. */
     const handleRemoveIngredient = (ingredientId: string) => {
         setSelectedIngredients((prev) =>
             prev.filter((row) => row.ingredient.id !== ingredientId)
@@ -187,20 +234,24 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         }
     };
 
+    /** Adds an empty preparation step, up to the limit. */
     const handleAddStep = () => {
         setRecipeSteps((prev) =>
             prev.length >= MAX_RECIPE_STEPS ? prev : [...prev, { key: stepKeyRef.current++, text: '' }]
         );
     };
 
+    /** Changes the text of a step. */
     const handleStepChange = (key: number, text: string) => {
         setRecipeSteps((prev) => prev.map((step) => (step.key === key ? { ...step, text } : step)));
     };
 
+    /** Removes a step. */
     const handleRemoveStep = (key: number) => {
         setRecipeSteps((prev) => prev.filter((step) => step.key !== key));
     };
 
+    /** Moves a step one place up or down. */
     const handleMoveStep = (index: number, direction: -1 | 1) => {
         setRecipeSteps((prev) => {
             const target = index + direction;
@@ -211,6 +262,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         });
     };
 
+    /** Calories and macronutrients of the whole meal. */
     const totals = useMemo(() => {
         return selectedIngredients.reduce(
             (acc, row) => {
@@ -227,8 +279,10 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         );
     }, [selectedIngredients]);
 
+    /** Number of portions, at least 1, used to show the values per portion. */
     const servingsNum = Math.max(1, parseInt(defaultServings, 10) || 1);
 
+    /** Validates the form and saves the meal with ingredient weights in grams. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -286,6 +340,7 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
         }
     };
 
+    /** True when the list of ingredients to pick from is shown. */
     const showPickerList =
         loadingIngredients ||
         filteredAvailable.length > 0 ||
@@ -655,12 +710,10 @@ export default function MealFormModal({ meal, onClose, onSaved }: MealFormModalP
                     </div>
                 </form>
 
-                {/* Kept outside the meal form so its submit does not also submit the meal */}
                 {showNewIngredientModal && (
                     <IngredientFormModal
                         onClose={() => setShowNewIngredientModal(false)}
                         onSaved={(created: Ingredient) => {
-                            // Add the new ingredient to the catalog and straight into the meal
                             setAvailableIngredients((prev) => [
                                 created,
                                 ...prev.filter((ing) => ing.id !== created.id),

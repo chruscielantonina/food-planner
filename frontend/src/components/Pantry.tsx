@@ -8,12 +8,26 @@ import {
 } from '../types/pantry';
 import PantryItemModal from './PantryItemModal';
 
+/** Filter of the list by expiration status; `none` means products without a date. */
 type StatusFilter = 'all' | 'expired' | 'expiring_soon' | 'fresh' | 'none';
 
+/**
+ * Formats an amount without unnecessary decimal places.
+ *
+ * @param value - the amount to format
+ * @returns the amount with at most two decimal places
+ */
 function formatAmount(value: number): string {
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
 }
 
+/**
+ * Formats a `YYYY-MM-DD` date for the given locale.
+ *
+ * @param dateStr - the date as text
+ * @param locale - the locale used to format the date
+ * @returns the formatted date, or the original text when it is not a valid date
+ */
 function formatDate(dateStr: string, locale: string): string {
     const [year, month, day] = dateStr.split('-').map(Number);
     if (!year || !month || !day) return dateStr;
@@ -24,6 +38,12 @@ function formatDate(dateStr: string, locale: string): string {
     }).format(new Date(year, month - 1, day));
 }
 
+/**
+ * Assigns a product to an expiration group, based on the status from the backend or on the number of days left.
+ *
+ * @param item - the product from the pantry
+ * @returns the expiration group of the product
+ */
 function getExpirationCategory(item: PantryItemResponse): Exclude<StatusFilter, 'all'> {
     if (!item.expirationDate) return 'none';
 
@@ -40,6 +60,11 @@ function getExpirationCategory(item: PantryItemResponse): Exclude<StatusFilter, 
     return 'fresh';
 }
 
+/**
+ * Page with the products the user has at home. It shows their amounts and expiration dates, counts those that
+ * are expired or about to expire, and lets the user search and filter the list. Products can be added, edited
+ * and deleted, and all expired ones can be removed at once.
+ */
 export default function Pantry() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
@@ -54,10 +79,14 @@ export default function Pantry() {
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
     const [showAddModal, setShowAddModal] = useState(false);
+    /** Product opened in the edit form. */
     const [editingItem, setEditingItem] = useState<PantryItemResponse | null>(null);
+    /** Id of the product whose deletion waits for confirmation. */
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    /** True when removing all expired products waits for confirmation. */
     const [confirmClearExpired, setConfirmClearExpired] = useState(false);
 
+    /** Loads the content of the pantry. */
     const fetchPantry = useCallback(async () => {
         setLoading(true);
         setError('');
@@ -71,6 +100,7 @@ export default function Pantry() {
         }
     }, [t]);
 
+    /** Loads the pantry when the page opens. */
     useEffect(() => {
         const loadPantry = async () => {
             await fetchPantry();
@@ -78,8 +108,10 @@ export default function Pantry() {
         loadPantry();
     }, [fetchPantry]);
 
+    /** All products in the pantry. */
     const items = useMemo(() => pantry?.items ?? [], [pantry]);
 
+    /** Products that match the search text and the status filter. */
     const visibleItems = useMemo(() => {
         const query = search.trim().toLowerCase();
         return items.filter((item) => {
@@ -97,6 +129,7 @@ export default function Pantry() {
         });
     }, [items, search, statusFilter]);
 
+    /** Reloads the pantry after a product is added or edited. */
     const handleSaved = async (wasEdit: boolean) => {
         setShowAddModal(false);
         setEditingItem(null);
@@ -105,6 +138,7 @@ export default function Pantry() {
         await fetchPantry();
     };
 
+    /** Deletes a product. */
     const handleDelete = async (itemId: string) => {
         setError('');
         setSuccessMsg('');
@@ -119,6 +153,7 @@ export default function Pantry() {
         }
     };
 
+    /** Deletes all expired products. */
     const handleClearExpired = async () => {
         setError('');
         setSuccessMsg('');
@@ -137,6 +172,7 @@ export default function Pantry() {
         }
     };
 
+    /** Renders the expiration date of a product with a colored status label. */
     const renderExpirationInfo = (item: PantryItemResponse) => {
         const category = getExpirationCategory(item);
         if (category === 'none' || !item.expirationDate) {
@@ -239,7 +275,6 @@ export default function Pantry() {
                 </div>
             </div>
 
-            {/* Reminder that the stock may change outside the app (shared household) */}
             <div
                 role="note"
                 className="bg-gray-50 border border-gray-200 text-gray-600 rounded-lg px-3 py-2 text-sm"
@@ -253,7 +288,6 @@ export default function Pantry() {
             {error && <p className="text-red-500 text-sm">{error}</p>}
             {successMsg && <p className="text-emerald-600 text-sm font-bold">{successMsg}</p>}
 
-            {/* Pantry status summary */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 sm:text-center">
                 <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 sm:p-3 flex items-center justify-between sm:block">
                     <div className="text-xs text-gray-500">{t('pantry.summaryTotal')}</div>
@@ -269,7 +303,6 @@ export default function Pantry() {
                 </div>
             </div>
 
-            {/* Search */}
             <input
                 type="text"
                 placeholder={t('pantry.searchPlaceholder')}
@@ -278,7 +311,6 @@ export default function Pantry() {
                 className="w-full border border-gray-300 p-2 rounded text-sm focus:outline-none focus:border-emerald-500"
             />
 
-            {/* Expiration status filters */}
             <div className="flex flex-wrap gap-2">
                 {(['all', 'expired', 'expiring_soon', 'fresh', 'none'] as StatusFilter[]).map(
                     (filter) => (
@@ -298,7 +330,6 @@ export default function Pantry() {
                 )}
             </div>
 
-            {/* Pantry items list */}
             <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded">
                 {loading ? (
                     <p className="p-4 text-gray-500 text-sm text-center">{t('common.loading')}</p>

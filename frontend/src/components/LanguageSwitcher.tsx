@@ -1,7 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
+/** Languages available in the application. */
 const languages = ['pl', 'en'] as const;
 
+/**
+ * Pair of buttons that switches the interface between Polish and English. The current language is highlighted.
+ */
 export default function LanguageSwitcher() {
     const { i18n } = useTranslation();
 

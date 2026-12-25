@@ -1,19 +1,25 @@
 import { useTranslation } from 'react-i18next';
 import type { NameFieldValues } from '../utils/bilingualName';
 
+/** Properties of the bilingual name fields. */
 interface BilingualNameFieldsProps {
+    /** Current Polish and English name. */
     values: NameFieldValues;
+    /** Called with both names after either of them changes. */
     onChange: (values: NameFieldValues) => void;
     /** Translation key of the placeholder; it is shown in the language of each field. */
     placeholderKey?: string;
+    /** Maximum length of each name. */
     maxLength?: number;
+    /** CSS classes of the text fields. */
     inputClassName: string;
+    /** CSS classes of the labels. */
     labelClassName: string;
 }
 
 /**
- * Polish and English name inputs. The field in the interface language comes first. One of the
- * two names is enough: the backend uses it for the missing one.
+ * Two text fields for the Polish and the English name. The field in the interface language comes first. One of
+ * the two names is enough, because the backend uses it in place of the missing one.
  */
 export default function BilingualNameFields({
                                                 values,
@@ -25,6 +31,7 @@ export default function BilingualNameFields({
                                             }: BilingualNameFieldsProps) {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
+    /** Order of the fields, with the interface language first. */
     const order: Array<keyof NameFieldValues> = isEn ? ['en', 'pl'] : ['pl', 'en'];
 
     return (

@@ -6,6 +6,11 @@ import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { emailProblemKey, getEmailProblem } from '../utils/email';
 
+/**
+ * Login page. It checks that the form is filled in and the email address is complete, and then sends the data
+ * to the backend. After a successful login the token and role are stored and the user is taken to the main
+ * page.
+ */
 export default function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -15,6 +20,7 @@ export default function Login() {
     const navigate = useNavigate();
     const authContext = useContext(AuthContext);
 
+    /** Validates the form and logs the user in. */
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -24,7 +30,6 @@ export default function Login() {
             return;
         }
 
-        // Catch an incomplete address (e.g. without a domain ending) before asking the server
         const emailProblem = getEmailProblem(email);
         if (emailProblem) {
             setError(t(emailProblemKey(emailProblem)));

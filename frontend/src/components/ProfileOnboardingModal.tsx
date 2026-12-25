@@ -5,28 +5,43 @@ import TagSelector from './TagSelector';
 import IngredientExclusionPicker, { type ExcludedIngredient } from './IngredientExclusionPicker';
 import type { DietProfileSummary, MealType } from '../types/diary';
 
+/** Properties of the profile wizard. */
 interface ProfileOnboardingModalProps {
+    /** Called with the created profile. */
     onComplete: (profile: DietProfileSummary) => void;
+    /** Closes the wizard without creating a profile. */
     onSkip: () => void;
 }
 
+/** Available genders. */
 const GENDERS = ['FEMALE', 'MALE'];
+/** Available goals of the diet. */
 const GOALS = ['LOSE_WEIGHT', 'MAINTAIN', 'GAIN_WEIGHT'];
+/** Available activity levels. */
 const ACTIVITIES = ['SEDENTARY', 'LIGHT', 'MODERATE', 'HIGH', 'VERY_HIGH'];
+/** Available ranges of training sessions per week. */
 const TRAININGS = ['NONE', 'ONE_TO_TWO', 'THREE_TO_FOUR', 'FIVE_PLUS'];
+/** Available meal types in the order of the day. */
 const MEAL_VALUES: MealType[] = ['BREAKFAST', 'SECOND_BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
 
+/** CSS classes shared by the drop-down fields. */
 const SELECT_CLASS =
     'w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500 bg-white';
 
+/** Number of the current step. */
 type StepNumber = 1 | 2 | 3 | 4;
 
+/**
+ * Wizard that helps a new user create a dietetic profile. In four steps it asks for body data, the goal and
+ * activity, preferred meals and exclusions. The profile is saved at the end, and the wizard can be skipped.
+ */
 export default function ProfileOnboardingModal({
                                                    onComplete,
                                                    onSkip,
                                                }: ProfileOnboardingModalProps) {
     const { t } = useTranslation();
 
+    /** Current step of the wizard. */
     const [step, setStep] = useState<StepNumber>(1);
 
     const [gender, setGender] = useState('FEMALE');
@@ -40,18 +55,22 @@ export default function ProfileOnboardingModal({
         'LUNCH',
         'DINNER',
     ]);
+    /** Ids of the tags to exclude, saved together with the profile. */
     const [excludedTagIds, setExcludedTagIds] = useState<string[]>([]);
+    /** Ingredients to exclude, saved together with the profile. */
     const [excludedIngredients, setExcludedIngredients] = useState<ExcludedIngredient[]>([]);
 
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
+    /** Selects or unselects a preferred meal type. */
     const handleMealToggle = (meal: MealType) => {
         setPreferredMealTypes((prev) =>
             prev.includes(meal) ? prev.filter((m) => m !== meal) : [...prev, meal]
         );
     };
 
+    /** Goes to the next step; the height and weight are checked in the first one. */
     const handleNext = () => {
         setError('');
 
@@ -81,11 +100,13 @@ export default function ProfileOnboardingModal({
         }
     };
 
+    /** Goes back to the previous step. */
     const handleBack = () => {
         setError('');
         setStep((prev) => (prev > 1 ? ((prev - 1) as StepNumber) : 1));
     };
 
+    /** Saves the profile and then the exclusions in the last step; in earlier ones goes to the next step. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -108,7 +129,6 @@ export default function ProfileOnboardingModal({
                 preferredMealTypes,
             });
 
-            // Exclusions are saved only together with the new profile
             const exclusionRequests = [
                 ...excludedTagIds.map((tagId) => ({ tagId })),
                 ...excludedIngredients.map((ingredient) => ({ ingredientId: ingredient.id })),
@@ -127,6 +147,7 @@ export default function ProfileOnboardingModal({
         }
     };
 
+    /** Text of the main button, which depends on the step. */
     const submitLabel =
         step < 4
             ? t('onboarding.next')

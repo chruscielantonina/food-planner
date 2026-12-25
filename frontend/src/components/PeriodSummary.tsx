@@ -9,14 +9,23 @@ import { isOverTarget } from '../utils/nutrition';
 import type { MacroTotals } from '../types/calendar';
 import type { PeriodSummaryResponse, VitaminStatus, VitaminStatusDto } from '../types/analytics';
 
+/** Meals included in the summary: eaten or planned. */
 type SummarySource = 'EATEN' | 'PLANNED';
+/** Predefined date range. */
 type RangePreset = 'last7' | 'last30' | 'thisWeek' | 'prevWeek' | 'thisMonth';
 
-// Same limit as AnalyticsService.MAX_ANALYTICS_DAYS on the backend
+/** Longest date range in days, the same as the limit in the backend. */
 const MAX_RANGE_DAYS = 90;
 
+/** Predefined date ranges in display order. */
 const PRESETS: RangePreset[] = ['last7', 'last30', 'thisWeek', 'prevWeek', 'thisMonth'];
 
+/**
+ * Converts a date to the `YYYY-MM-DD` format in local time.
+ *
+ * @param date - the date to convert
+ * @returns the date as text
+ */
 function toDateKey(date: Date): string {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -24,23 +33,48 @@ function toDateKey(date: Date): string {
     return `${y}-${m}-${d}`;
 }
 
+/**
+ * Converts text in the `YYYY-MM-DD` format to a local date.
+ *
+ * @param dateKey - the date as text
+ * @returns the date at midnight local time
+ */
 function parseDateKey(dateKey: string): Date {
     const [y, m, d] = dateKey.split('-').map(Number);
     return new Date(y, m - 1, d);
 }
 
+/**
+ * Returns a date moved by the given number of days, without changing the original one.
+ *
+ * @param date - the starting date
+ * @param delta - the number of days, negative to go back
+ * @returns the new date
+ */
 function addDays(date: Date, delta: number): Date {
     const next = new Date(date);
     next.setDate(next.getDate() + delta);
     return next;
 }
 
+/**
+ * Finds the Monday of the week that contains the given date.
+ *
+ * @param date - any day of the week
+ * @returns the Monday of that week
+ */
 function getStartOfWeek(date: Date): Date {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const day = d.getDay() === 0 ? 7 : d.getDay();
     return addDays(d, 1 - day);
 }
 
+/**
+ * Calculates the dates of a predefined range, counted from today.
+ *
+ * @param preset - the predefined range
+ * @returns the first and last day in the `YYYY-MM-DD` format
+ */
 function getPresetRange(preset: RangePreset): { from: string; to: string } {
     const today = new Date();
     switch (preset) {
@@ -63,23 +97,38 @@ function getPresetRange(preset: RangePreset): { from: string; to: string } {
     }
 }
 
+/**
+ * Counts the days in a date range, including both ends.
+ *
+ * @param from - the first day in the `YYYY-MM-DD` format
+ * @param to - the last day in the `YYYY-MM-DD` format
+ * @returns the number of days, below 1 when the range is reversed
+ */
 function daysBetweenInclusive(from: string, to: string): number {
     const ms = parseDateKey(to).getTime() - parseDateKey(from).getTime();
     return Math.round(ms / 86_400_000) + 1;
 }
 
+/**
+ * Rounds a number for display.
+ *
+ * @param value - the number to format
+ * @param digits - the maximum number of decimal places
+ * @returns the rounded number as text
+ */
 function formatNumber(value: number, digits = 1): string {
     const factor = 10 ** digits;
     return String(Math.round(value * factor) / factor);
 }
 
+/** CSS classes of the label and the bar for each vitamin status. */
 const STATUS_CLASSES: Record<VitaminStatus, { badge: string; bar: string }> = {
     DEFICIENT: { badge: 'bg-red-100 text-red-700', bar: 'bg-red-500' },
     OPTIMAL: { badge: 'bg-emerald-100 text-emerald-800', bar: 'bg-emerald-600' },
     HIGH: { badge: 'bg-amber-100 text-amber-800', bar: 'bg-amber-500' },
 };
 
-// Ids of the page sections, used by the side menu
+/** Ids of the page sections, used by the side menu. */
 const SECTION_IDS = {
     range: 'summary-range',
     macros: 'summary-macros',
@@ -88,8 +137,9 @@ const SECTION_IDS = {
 } as const;
 
 /**
- * Period summary: average daily calories, macronutrients and vitamin RWS coverage
- * for a selected date range, based on eaten (diary) or planned (calendar) meals.
+ * Summary of a chosen date range. It shows the average daily calories and macronutrients, the coverage of the
+ * recommended vitamin intake and a table with every day. It can be based on eaten meals from the diary or on
+ * meals planned in the calendar.
  */
 export default function PeriodSummary() {
     const { t, i18n } = useTranslation();
@@ -97,13 +147,16 @@ export default function PeriodSummary() {
 
     const [dateFrom, setDateFrom] = useState(() => getPresetRange('last7').from);
     const [dateTo, setDateTo] = useState(() => getPresetRange('last7').to);
+    /** Meals the summary is based on. */
     const [source, setSource] = useState<SummarySource>('EATEN');
 
     const [data, setData] = useState<PeriodSummaryResponse | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
+    /** Number of days in the chosen range. */
     const rangeDays = dateFrom && dateTo ? daysBetweenInclusive(dateFrom, dateTo) : 0;
+    /** Error message for an invalid date range, or empty text. */
     const rangeError = !dateFrom || !dateTo
         ? t('summary.rangeRequired')
         : rangeDays < 1
@@ -112,6 +165,7 @@ export default function PeriodSummary() {
                 ? t('summary.rangeTooLong', { max: MAX_RANGE_DAYS })
                 : '';
 
+    /** Loads the summary of the given date range. */
     const fetchSummary = useCallback(async (from: string, to: string) => {
         setLoading(true);
         setError('');
@@ -128,44 +182,53 @@ export default function PeriodSummary() {
         }
     }, [t]);
 
+    /** Loads the summary after every change of a valid date range. */
     useEffect(() => {
         if (rangeError) return;
-        // Fetching is the external sync this effect exists for
         // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchSummary(dateFrom, dateTo);
     }, [dateFrom, dateTo, rangeError, fetchSummary]);
 
+    /** Sets the dates of a predefined range. */
     const applyPreset = (preset: RangePreset) => {
         const range = getPresetRange(preset);
         setDateFrom(range.from);
         setDateTo(range.to);
     };
 
+    /** Predefined range that matches the chosen dates, if there is one. */
     const activePreset = PRESETS.find((p) => {
         const range = getPresetRange(p);
         return range.from === dateFrom && range.to === dateTo;
     });
 
     const isEaten = source === 'EATEN';
+    /** Daily averages for the chosen source, or null until they are loaded. */
     const average: MacroTotals | null = data
         ? isEaten ? data.eatenDailyAverage : data.plannedDailyAverage
         : null;
+    /** Number of days that have any meals. */
     const daysWithEntries = data ? (isEaten ? data.daysWithEatenMeals : data.daysWithPlannedMeals) : 0;
 
+    /** Formats a day for the table. */
     const formatDay = (dateKey: string) =>
         new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(
             parseDateKey(dateKey)
         );
 
+    /** Formats a date range; a single day is shown as one date. */
     const formatRange = (from: string, to: string) => {
         const fmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' });
         return from === to ? fmt.format(parseDateKey(from)) : `${fmt.format(parseDateKey(from))} – ${fmt.format(parseDateKey(to))}`;
     };
 
+    /** Returns the translated name of a vitamin. */
     const vitaminLabel = (vit: VitaminStatusDto) =>
         t(`summary.vitaminNames.${vit.code}`, { defaultValue: vit.name });
 
+    /** True when there are results to show. */
     const showResults = Boolean(data && average && !rangeError);
+    /** Sections listed in the side menu. */
     const navSections: SectionNavItem[] = [
         { id: SECTION_IDS.range, label: t('summary.navRange') },
         ...(showResults

@@ -7,13 +7,19 @@ import type { Meal } from '../types/meal';
 import type { MealPrepBatchResponse, MealPrepRequest } from '../types/calendar';
 import { localizedName } from '../utils/localizedName';
 
+/** Properties of the batch cooking window. */
 interface MealPrepModalProps {
+    /** Cooking date suggested at the start, in the `YYYY-MM-DD` format. */
     initialDate: string;
+    /** Cooked batches that are still active. */
     activeBatches: MealPrepBatchResponse[];
+    /** Closes the window. */
     onClose: () => void;
+    /** Called after a batch is created or deleted, so the calendar can refresh. */
     onChanged: () => void;
 }
 
+/** All meal types in the order of the day. */
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
     'SECOND_BREAKFAST',
@@ -22,16 +28,31 @@ const ALL_MEAL_TYPES: MealType[] = [
     'DINNER',
 ];
 
-// Date, meal type, own servings, servings for others, remove button (date gets its own line on phones)
+/**
+ * CSS columns of a portion row: date, meal type, own portions, portions for others and the remove button. On
+ * phones the date gets its own line.
+ */
 const SLOT_GRID = 'grid-cols-[1fr_64px_64px_auto] sm:grid-cols-[1fr_1fr_64px_64px_auto]';
 
+/** Planned use of a part of the batch on one day. */
 interface DraftPrepSlot {
+    /** Date in the `YYYY-MM-DD` format. */
     scheduledDate: string;
+    /** Meal type the portions are planned for. */
     mealType: MealType;
+    /** Typed number of the user's own portions. */
     servings: string;
+    /** Typed number of portions for other people. */
     othersServings: string;
 }
 
+/**
+ * Moves a date by the given number of days.
+ *
+ * @param dateKey - the date in the `YYYY-MM-DD` format
+ * @param delta - the number of days to add
+ * @returns the new date in the same format
+ */
 function addDaysToKey(dateKey: string, delta: number): string {
     const [y, m, d] = dateKey.split('-').map(Number);
     const date = new Date(y, m - 1, d);
@@ -41,10 +62,21 @@ function addDaysToKey(dateKey: string, delta: number): string {
     ).padStart(2, '0')}`;
 }
 
+/**
+ * Rounds a number to one decimal place.
+ *
+ * @param val - the number to round
+ * @returns the rounded number
+ */
 function round1(val: number): number {
     return Math.round(val * 10) / 10;
 }
 
+/**
+ * Window for cooking a meal in many portions at once. The user chooses the meal and the number of portions, and
+ * splits them between days, themselves and other people. The second tab lists the active batches and allows
+ * deleting them.
+ */
 export default function MealPrepModal({
                                           initialDate,
                                           activeBatches,
@@ -54,6 +86,7 @@ export default function MealPrepModal({
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
 
+    /** Tab that is currently shown: a new batch or the active batches. */
     const [tab, setTab] = useState<'create' | 'active'>(
         activeBatches.length > 0 ? 'active' : 'create'
     );
@@ -61,9 +94,12 @@ export default function MealPrepModal({
     const [loadingMeals, setLoadingMeals] = useState(true);
 
     const [selectedMealId, setSelectedMealId] = useState('');
+    /** Day on which the meal is cooked. */
     const [cookedDate, setCookedDate] = useState(initialDate);
     const [totalServings, setTotalServings] = useState('4');
+    /** Meal type used for newly added rows. */
     const [defaultMealType, setDefaultMealType] = useState<MealType>('LUNCH');
+    /** Rows with the planned portions. */
     const [slots, setSlots] = useState<DraftPrepSlot[]>([
         { scheduledDate: initialDate, mealType: 'LUNCH', servings: '1', othersServings: '0' },
         {
@@ -77,6 +113,7 @@ export default function MealPrepModal({
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
+    /** Loads the meals and selects the first one. */
     useEffect(() => {
         const loadMeals = async () => {
             try {
@@ -94,6 +131,7 @@ export default function MealPrepModal({
         loadMeals();
     }, [t]);
 
+    /** Replaces the rows with the same number of portions on consecutive days. */
     const handleSplitAcrossDays = (daysCount: number, servingsPerSlot: number) => {
         const next: DraftPrepSlot[] = [];
         for (let i = 0; i < daysCount; i++) {
@@ -107,6 +145,7 @@ export default function MealPrepModal({
         setSlots(next);
     };
 
+    /** Adds a row for the day after the last one. */
     const handleAddSlot = () => {
         const lastDate = slots.length > 0 ? slots[slots.length - 1].scheduledDate : cookedDate;
         setSlots((prev) => [
@@ -120,28 +159,35 @@ export default function MealPrepModal({
         ]);
     };
 
+    /** Changes the given fields of a row. */
     const updateSlot = (index: number, patch: Partial<DraftPrepSlot>) => {
         setSlots((prev) =>
             prev.map((slot, idx) => (idx === index ? { ...slot, ...patch } : slot))
         );
     };
 
+    /** Removes a row. */
     const removeSlot = (index: number) => {
         setSlots((prev) => prev.filter((_, idx) => idx !== index));
     };
 
-    // Empty or invalid fields count as zero servings
+    /** Reads a number of portions; an empty or invalid field counts as zero. */
     const toServings = (value: string): number => {
         const v = parseFloat(value);
         return Number.isFinite(v) && v > 0 ? v : 0;
     };
 
+    /** Number of the user's own portions in all rows. */
     const mineSum = slots.reduce((sum, s) => sum + toServings(s.servings), 0);
+    /** Number of portions for other people in all rows. */
     const othersSum = slots.reduce((sum, s) => sum + toServings(s.othersServings), 0);
+    /** Number of all assigned portions. */
     const assignedSum = mineSum + othersSum;
 
+    /** Number of portions in the whole batch. */
     const parsedTotal = parseFloat(totalServings) || 0;
 
+    /** Validates the form and creates the batch. */
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -192,6 +238,7 @@ export default function MealPrepModal({
         }
     };
 
+    /** Deletes a batch, together with its planned meals if chosen. */
     const handleDeleteBatch = async (batchId: string, deleteScheduledMeals: boolean) => {
         setError('');
         try {
@@ -329,7 +376,6 @@ export default function MealPrepModal({
                                 </label>
                             </div>
 
-                            {/* Quick split across days or for several people */}
                             <div className="flex flex-wrap gap-2">
                                 <button
                                     type="button"
@@ -351,7 +397,6 @@ export default function MealPrepModal({
                                 </button>
                             </div>
 
-                            {/* List of scheduled servings */}
                             <div className="flex flex-col gap-2">
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">
@@ -461,7 +506,6 @@ export default function MealPrepModal({
                                 )}
                             </div>
 
-                            {/* Split between the user's own servings and servings for other people */}
                             {parsedTotal > 0 && (
                                 <div className="flex flex-col gap-1.5">
                                     <div className="flex h-2 rounded-full overflow-hidden bg-gray-200">

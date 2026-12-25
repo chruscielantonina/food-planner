@@ -48,23 +48,36 @@ import {
 import { DiceIcon } from './Icons';
 import { matchesIngredientQuery } from '../utils/ingredientSearch';
 
+/** Tab of the window: recommendations, manual choice, cooked batch or editing. */
 export type SlotModalMode = 'recommend' | 'manual' | 'batch' | 'edit';
 
+/** Properties of the calendar slot window. */
 interface ScheduleSlotModalProps {
+    /** Date of the slot in the `YYYY-MM-DD` format. */
     date: string;
+    /** Meal type of the slot. */
     mealType: MealType;
+    /** Tab shown when the window opens. */
     initialTab: SlotModalMode;
+    /** Saved entry to edit, used with the `edit` tab. */
     editingScheduled?: ScheduledMealResponse | null;
+    /** Id of the saved entry to replace; a new one is added when not given. */
     replaceScheduledMealId?: string | null;
-    /** Time of the entry being swapped, so it is kept unless the user changes it */
+    /** Time of the replaced entry, kept unless the user changes it. */
     replaceScheduledTime?: string | null;
+    /** Meal from the plan preview to replace. */
     draftSlot?: GeneratedMealSlotResponse | null;
+    /** Cooked batches that still have portions to assign. */
     activeBatches: MealPrepBatchResponse[];
+    /** Closes the window without changes. */
     onClose: () => void;
+    /** Called after the schedule is changed, so the calendar can refresh. */
     onScheduleChanged: () => void;
+    /** Called with the meal that replaces the one from the plan preview. */
     onDraftSlotSelected?: (slot: GeneratedMealSlotResponse) => void;
 }
 
+/** All meal types in the order of the day. */
 const ALL_MEAL_TYPES: MealType[] = [
     'BREAKFAST',
     'SECOND_BREAKFAST',
@@ -74,10 +87,22 @@ const ALL_MEAL_TYPES: MealType[] = [
 ];
 
 
+/**
+ * Rounds a number to one decimal place.
+ *
+ * @param val - the number to round
+ * @returns the rounded number
+ */
 function round1(val: number): number {
     return Math.round(val * 10) / 10;
 }
 
+/**
+ * Finds the units in which the amount of a meal can be given.
+ *
+ * @param meal - the meal with its ingredients
+ * @returns the available units
+ */
 function mealOptions(meal: Meal): AmountUnitOption[] {
     return mealUnitOptions(
         mealPortionWeightG(
@@ -87,11 +112,23 @@ function mealOptions(meal: Meal): AmountUnitOption[] {
     );
 }
 
-// Meals are stored in portions, ingredients in grams
+/**
+ * Converts the chosen amount to the stored value: portions for meals, grams for ingredients.
+ *
+ * @param selection - the amount chosen by the user
+ * @param isMeal - true for a meal, false for an ingredient
+ * @returns the rounded amount
+ */
 function toServings(selection: AmountSelection, isMeal: boolean): number {
     return isMeal ? round2(selection.baseQty) : round1(selection.baseQty);
 }
 
+/**
+ * Calculates the nutrition values of one portion of a meal.
+ *
+ * @param meal - the meal with its ingredients
+ * @returns the rounded calories and macronutrients
+ */
 function calcMealPerServing(meal: Meal) {
     const servings = Math.max(1, meal.defaultServings || 1);
     let calories = 0;
@@ -113,6 +150,11 @@ function calcMealPerServing(meal: Meal) {
     };
 }
 
+/**
+ * Window for filling one slot of the calendar. A meal can be chosen from recommendations, picked by hand from
+ * the database or taken from a cooked batch, and an existing entry can be edited or replaced. The same window
+ * replaces a meal in the generated plan preview, without saving anything to the schedule.
+ */
 export default function ScheduleSlotModal({
                                               date,
                                               mealType,
@@ -128,9 +170,11 @@ export default function ScheduleSlotModal({
                                           }: ScheduleSlotModalProps) {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
+    /** True when a meal from the plan preview is being replaced. */
     const isDraftMode = Boolean(draftSlot && onDraftSlotSelected);
+    /** True when a saved entry is being edited. */
     const isEditMode = initialTab === 'edit' && Boolean(editingScheduled);
-    // Readable date in the header, e.g. "wtorek, 15 grudnia"
+    /** Date shown in the header, with the day of the week. */
     const formattedDate = new Intl.DateTimeFormat(i18n.language, {
         weekday: 'long',
         day: 'numeric',
@@ -140,54 +184,57 @@ export default function ScheduleSlotModal({
     const [activeTab, setActiveTab] = useState<SlotModalMode>(initialTab);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
-    // Optional time, shared by every way of adding (recommendation, manual choice, batch)
+    /** Optional time, shared by all ways of adding a meal. */
     const [slotTime, setSlotTime] = useState(
         replaceScheduledTime ? replaceScheduledTime.slice(0, 5) : ''
     );
-    // Swapping keeps or replaces the time; an empty field removes it
+    /** Time sent when an entry is replaced; an empty field removes it. */
     const replaceTimeFields = {
         scheduledTime: slotTime || null,
         clearScheduledTime: !slotTime,
     };
 
-    // --- Tab: Recommendations ---
     const [recLoading, setRecLoading] = useState(false);
+    /** Recommendations returned by the backend. */
     const [recData, setRecData] = useState<SingleMealRecommendationResponse | null>(null);
     const [prioritizePantry, setPrioritizePantry] = useState(true);
     const [autoScale, setAutoScale] = useState(true);
     const [mealSource, setMealSource] = useState<MealSource>(loadPreferredMealSource);
+    /** Ids of the meals already shown, left out of the next recommendations. */
     const [excludedIds, setExcludedIds] = useState<string[]>(() =>
         draftSlot ? [draftSlot.mealId] : []
     );
 
-    // --- Tab: Manual choice ---
+    /** Type of items shown in the manual choice: meals or ingredients. */
     const [manualSource, setManualSource] = useState<'MEAL' | 'INGREDIENT'>('MEAL');
     const [meals, setMeals] = useState<Meal[]>([]);
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [search, setSearch] = useState('');
-    // The picked meal or ingredient opens the amount picker popup
+    /** Meal picked from the list, waiting for its amount. */
     const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+    /** Ingredient picked from the list, waiting for its amount. */
     const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
+    /** Tags and ingredients excluded by the user. */
     const [exclusions, setExclusions] = useState<UserExclusion[]>([]);
     const [showNewMealModal, setShowNewMealModal] = useState(false);
     const [showNewIngredientModal, setShowNewIngredientModal] = useState(false);
 
-    // --- Tab: Batch ---
     const [selectedBatchId, setSelectedBatchId] = useState<string>(
         activeBatches[0]?.id ?? ''
     );
     const [batchServings, setBatchServings] = useState('1');
 
-    // --- Tab: Edit existing entry ---
+    /** New amount of the edited entry: portions for a meal, grams for an ingredient. */
     const [editServings, setEditServings] = useState(editingScheduled?.servings ?? 1);
+    /** Units available for the edited entry. */
     const [editOptions, setEditOptions] = useState<AmountUnitOption[]>(() =>
         editingScheduled?.mealId ? mealUnitOptions(null) : ingredientUnitOptions({})
     );
     const [showEditPicker, setShowEditPicker] = useState(false);
-    /** Ingredients of the edited meal entry and its recipe; null for ingredients and meal prep portions */
+    /** Ingredients of the edited meal and its recipe; null for single ingredients and portions from a batch. */
     const [editIngredientsData, setEditIngredientsData] = useState<ScheduledMealIngredients | null>(null);
-    /** Ingredients chosen in this dialog; null while unchanged */
+    /** Ingredients changed in this window, or null while they are unchanged. */
     const [editRows, setEditRows] = useState<EntryIngredient[] | null>(null);
     const [editDate, setEditDate] = useState(editingScheduled?.scheduledDate ?? date);
     const [editMealType, setEditMealType] = useState<MealType>(
@@ -197,6 +244,7 @@ export default function ScheduleSlotModal({
         editingScheduled?.scheduledTime ? editingScheduled.scheduledTime.slice(0, 5) : ''
     );
 
+    /** Loads recommendations for the slot, leaving out the given meals. */
     const fetchRecommendations = useCallback(
         async (excludeList: string[]) => {
             setRecLoading(true);
@@ -232,16 +280,23 @@ export default function ScheduleSlotModal({
         [date, mealType, replaceScheduledMealId, mealSource, autoScale, prioritizePantry, t]
     );
 
+    /**
+     * Loads new recommendations after a change of the options. The list of excluded meals is left out on
+     * purpose, because loading more meals sends its own request.
+     */
     useEffect(() => {
         if (activeTab !== 'recommend') return;
         const loadRecommendations = async () => {
             await fetchRecommendations(excludedIds);
         };
         loadRecommendations();
-        // excludedIds is left out on purpose: "load more" fetches by itself after changing it
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, prioritizePantry, autoScale, mealSource, fetchRecommendations]);
 
+    /**
+     * Loads the meals, ingredients and exclusions when the manual choice is opened for the first time.
+     * Exclusions only add warnings, so the list works without them.
+     */
     useEffect(() => {
         if (activeTab !== 'manual' || meals.length > 0 || ingredients.length > 0) return;
 
@@ -260,7 +315,6 @@ export default function ScheduleSlotModal({
                 setCatalogLoading(false);
             }
 
-            // Exclusions only add warning badges, so the list still works without them
             try {
                 const exclusionsRes = await axiosClient.get<UserExclusion[]>('/exclusions');
                 setExclusions(exclusionsRes.data);
@@ -272,7 +326,7 @@ export default function ScheduleSlotModal({
         fetchCatalog();
     }, [activeTab, meals.length, ingredients.length, t]);
 
-    // Units for editing an existing entry need the ingredient's or meal's weights
+    /** Loads the ingredients or unit weights needed to edit an existing entry. */
     useEffect(() => {
         if (!isEditMode || !editingScheduled) return;
         let cancelled = false;
@@ -285,7 +339,6 @@ export default function ScheduleSlotModal({
                     );
                     if (!cancelled) setEditOptions(ingredientUnitOptions(res.data));
                 } else if (editingScheduled.mealId) {
-                    // A meal's ingredients can be changed for this entry only
                     const res = await axiosClient.get<ScheduledMealIngredients>(
                         `/schedule/${editingScheduled.id}/ingredients`
                     );
@@ -298,7 +351,7 @@ export default function ScheduleSlotModal({
                     if (!cancelled && meal) setEditOptions(mealOptions(meal));
                 }
             } catch {
-                // Editing still works in the base unit
+                /** Editing still works in the base unit. */
             }
         };
 
@@ -308,6 +361,7 @@ export default function ScheduleSlotModal({
         };
     }, [isEditMode, editingScheduled]);
 
+    /** Meals that match the search text, sorted by the displayed name. */
     const filteredMeals = useMemo(() => {
         const q = search.trim().toLowerCase();
         return meals
@@ -324,26 +378,33 @@ export default function ScheduleSlotModal({
             );
     }, [meals, search, isEn]);
 
+    /** Ingredients that match the search text. */
     const filteredIngredients = useMemo(() => {
         return ingredients.filter((ing) => matchesIngredientQuery(ing, search));
     }, [ingredients, search]);
 
+    /** Ids of the excluded tags. */
     const excludedTagIds = useMemo(
         () => new Set(exclusions.map((e) => e.tagId).filter((id): id is string => Boolean(id))),
         [exclusions]
     );
 
+    /** Ids of the excluded ingredients. */
     const excludedIngredientIds = useMemo(
         () => new Set(exclusions.map((e) => e.ingredientId).filter((id): id is string => Boolean(id))),
         [exclusions]
     );
 
+    /** Returns a warning when the ingredient is excluded, or an empty list. */
     const ingredientWarning = (ingredientId: string, name: string, nameEn: string | null | undefined) =>
         excludedIngredientIds.has(ingredientId)
             ? [t('addEntry.warningIngredient', { name: localizedName(name, nameEn, isEn) })]
             : [];
 
-    // Same rules as in the Diary: excluded tags, meal ingredients and the leading ingredient
+    /**
+     * Returns warnings about excluded tags, ingredients and the main ingredient of a meal, by the same rules as
+     * in the diary.
+     */
     const getMealWarnings = (meal: Meal): string[] => {
         const warnings: string[] = [];
         for (const tag of meal.tags ?? []) {
@@ -369,15 +430,18 @@ export default function ScheduleSlotModal({
         return warnings;
     };
 
+    /** Returns warnings for a single ingredient. */
     const getIngredientWarnings = (ing: Ingredient): string[] =>
         ingredientWarning(ing.id, ing.name, ing.nameEn);
 
+    /** Label shown next to items that match the user's exclusions. */
     const exclusionBadge = (
         <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold shrink-0">
             {t('addEntry.exclusionBadge')}
         </span>
     );
 
+    /** Saves the recommended meal, or puts it in the plan preview. */
     const handlePickRecommendation = async (rec: GeneratedMealSlotResponse) => {
         if (isDraftMode && onDraftSlotSelected) {
             onDraftSlotSelected({ ...rec, mealType });
@@ -415,6 +479,7 @@ export default function ScheduleSlotModal({
         }
     };
 
+    /** Loads other recommendations, without the meals already shown. */
     const handleLoadMoreRecommendations = () => {
         const currentIds = recData?.recommendations.map((r) => r.mealId) ?? [];
         const nextExcluded = Array.from(new Set([...excludedIds, ...currentIds]));
@@ -422,12 +487,13 @@ export default function ScheduleSlotModal({
         fetchRecommendations(nextExcluded);
     };
 
+    /** Closes the amount window and returns to the list. */
     const closeManualPicker = () => {
         setSelectedMeal(null);
         setSelectedIngredient(null);
     };
 
-    /** A meal picked to add with its ingredients changed in the meal dialog */
+    /** Adds the picked meal with ingredients that could be changed for this entry only. */
     const handleManualMealSubmit = (selection: MealEntrySelection) => {
         if (!selectedMeal) return;
         const data = draftIngredientsData(selectedMeal);
@@ -437,6 +503,7 @@ export default function ScheduleSlotModal({
         );
     };
 
+    /** Saves the picked meal or ingredient with the chosen amount, or puts the meal in the plan preview. */
     const handleManualSubmit = async (selection: AmountSelection, ingredientsPayload: EntryIngredientsPayload = {}) => {
         setError('');
 
@@ -530,6 +597,7 @@ export default function ScheduleSlotModal({
         }
     };
 
+    /** Assigns portions of a cooked batch to the slot. */
     const handleBatchSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -560,11 +628,12 @@ export default function ScheduleSlotModal({
         }
     };
 
-    // Values shown for the edited entry follow the amount and ingredients chosen in this dialog
+    /** True when the ingredients of the edited entry differ from the recipe. */
     const editIngredientChanged = Boolean(
         editIngredientsData &&
         (editRows ? !sameIngredients(editRows, editIngredientsData.recipe) : editIngredientsData.ingredientsChanged)
     );
+    /** Nutrition values of the edited entry for the chosen amount and ingredients. */
     const editSummary = useMemo(() => {
         if (editIngredientsData) {
             return entryNutrition(editRows ?? editIngredientsData.ingredients, editServings);
@@ -580,6 +649,7 @@ export default function ScheduleSlotModal({
         };
     }, [editIngredientsData, editRows, editServings, editingScheduled]);
 
+    /** Saves the changes of the edited entry. */
     const handleEditSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!editingScheduled) return;
@@ -706,7 +776,6 @@ export default function ScheduleSlotModal({
                             </p>
                         )}
 
-                        {/* === EDIT === */}
                         {isEditMode && editingScheduled && (
                             <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
                                 <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
@@ -801,7 +870,6 @@ export default function ScheduleSlotModal({
                             </form>
                         )}
 
-                        {/* === RECOMMENDATIONS === */}
                         {!isEditMode && activeTab === 'recommend' && (
                             <div className="flex flex-col gap-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -957,7 +1025,6 @@ export default function ScheduleSlotModal({
                             </div>
                         )}
 
-                        {/* === MANUAL CHOICE === */}
                         {!isEditMode && activeTab === 'manual' && (
                             <div className="flex flex-col gap-3">
                                 {!isDraftMode && (
@@ -1089,7 +1156,6 @@ export default function ScheduleSlotModal({
                             </div>
                         )}
 
-                        {/* === FROM MEAL PREP / BATCH === */}
                         {!isEditMode && activeTab === 'batch' && (
                             <form onSubmit={handleBatchSubmit} className="flex flex-col gap-4">
                                 <div className="flex flex-col gap-2">
@@ -1160,8 +1226,6 @@ export default function ScheduleSlotModal({
                 </div>
             </div>
 
-            {/* Rendered outside the slot modal so clicks inside do not close it */}
-            {/* A saved meal can get its ingredients changed right away; a plan preview keeps the recipe */}
             {!isEditMode && selectedMeal && !isDraftMode && selectedMeal.ingredients.length > 0 && (
                 <MealEntryModal
                     key={selectedMeal.id}
@@ -1264,7 +1328,6 @@ export default function ScheduleSlotModal({
                     onSaved={(created: Meal) => {
                         setMeals((prev) => [created, ...prev.filter((m) => m.id !== created.id)]);
                         setShowNewMealModal(false);
-                        // The list is sorted by name, so filter it to the new meal to keep it visible
                         setSearch(created.name);
                         setSelectedMeal(created);
                     }}

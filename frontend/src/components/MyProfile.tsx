@@ -4,15 +4,21 @@ import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 import { AuthContext } from '../context/AuthContext';
 
+/** Links to the parts of the profile. */
 const profileLinks = [
     { to: '/profile/account', key: 'account' },
     { to: '/profile/diet', key: 'diet' },
     { to: '/profile/summary', key: 'summary' },
 ] as const;
 
-// Links that only make sense for regular users (admins have no dietary data)
+/** Links shown only to regular users, because administrators have no dietary data. */
 const userOnlyKeys: readonly string[] = ['diet', 'summary'];
 
+/**
+ * Profile page of the logged-in user. It leads to the account settings, the dietetic profile and the period
+ * summary, and allows deleting the account after confirmation. Administrators see only the link to the account
+ * settings.
+ */
 export default function MyProfile() {
     const { t } = useTranslation();
 
@@ -25,10 +31,12 @@ export default function MyProfile() {
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
 
+    /** Links available to the current user. */
     const visibleLinks = isAdmin
         ? profileLinks.filter((item) => !userOnlyKeys.includes(item.key))
         : profileLinks;
 
+    /** Deletes the account, logs the user out and opens the registration page. */
     const handleDeleteAccount = async () => {
         setDeleteError('');
         try {

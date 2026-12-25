@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ClockIcon } from './Icons';
 
+/** Properties of the optional time field. */
 interface OptionalTimeFieldProps {
-    /** Time as "HH:mm", empty string when not set */
+    /** Time in the `HH:mm` format, or empty text when not set. */
     value: string;
+    /** Called with the new time, or with empty text when it is removed. */
     onChange: (value: string) => void;
 }
 
@@ -14,7 +16,9 @@ interface OptionalTimeFieldProps {
  */
 export default function OptionalTimeField({ value, onChange }: OptionalTimeFieldProps) {
     const { t } = useTranslation();
+    /** True after the user chooses to add a time. */
     const [editing, setEditing] = useState(false);
+    /** True when the time field is shown instead of the button. */
     const showInput = editing || value !== '';
 
     return (

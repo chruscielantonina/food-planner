@@ -4,27 +4,38 @@ import axiosClient from '../api/axiosClient';
 import type { Meal } from '../types/meal';
 import type { Ingredient } from '../types/ingredient';
 
+/** Code of a vitamin tracked by the application. */
 type VitaminCode = 'VITAMIN_A' | 'VITAMIN_C' | 'VITAMIN_D' | 'VITAMIN_E' | 'VITAMIN_B12';
 
+/** Description of a vitamin: where its values come from and how they are shown. */
 interface VitaminDefinition {
+    /** Code of the vitamin. */
     code: VitaminCode;
+    /** Unit of the amount, e.g. `mg`. */
     unit: string;
-    /** Amount per 100 g of the ingredient */
+    /** Amount per 100 g of the ingredient. */
     per100g: (ingredient: Ingredient) => number | null;
-    /** Key of the daily target in the dietetic profile */
+    /** Key of the daily target in the dietetic profile. */
     targetKey: keyof VitaminTargets;
-    /** Daily target used when the user has no profile (same values as the backend analytics) */
+    /** Daily target used when the user has no profile (same values as the backend analytics). */
     defaultTarget: number;
 }
 
+/** Daily vitamin targets from the dietetic profile. */
 interface VitaminTargets {
+    /** Vitamin A target in micrograms. */
     targetVitaminAMcg?: number | null;
+    /** Vitamin C target in milligrams. */
     targetVitaminCMg?: number | null;
+    /** Vitamin D target in micrograms. */
     targetVitaminDMcg?: number | null;
+    /** Vitamin E target in milligrams. */
     targetVitaminEMg?: number | null;
+    /** Vitamin B12 target in micrograms. */
     targetVitaminB12Mcg?: number | null;
 }
 
+/** Vitamins shown in the meal details, with their default daily targets. */
 const VITAMINS: VitaminDefinition[] = [
     { code: 'VITAMIN_A', unit: 'µg', per100g: (i) => i.vitaminA100g, targetKey: 'targetVitaminAMcg', defaultTarget: 900 },
     { code: 'VITAMIN_C', unit: 'mg', per100g: (i) => i.vitaminC100g, targetKey: 'targetVitaminCMg', defaultTarget: 90 },
@@ -33,12 +44,20 @@ const VITAMINS: VitaminDefinition[] = [
     { code: 'VITAMIN_B12', unit: 'µg', per100g: (i) => i.vitaminB12100g, targetKey: 'targetVitaminB12Mcg', defaultTarget: 2.4 },
 ];
 
+/** Properties of the vitamin list. */
 interface MealVitaminsProps {
+    /** Meal whose vitamins are shown. */
     meal: Meal;
-    /** Number of portions shown: 1 for a single serving, defaultServings for the whole meal */
+    /** Number of portions shown: 1 for a single portion, `defaultServings` for the whole meal. */
     portions: number;
 }
 
+/**
+ * Formats an amount with fewer decimal places for larger numbers.
+ *
+ * @param value - the amount to format
+ * @returns the rounded amount as text
+ */
 function formatAmount(value: number): string {
     if (value >= 100) return String(Math.round(value));
     if (value >= 10) return String(Math.round(value * 10) / 10);
@@ -46,13 +65,15 @@ function formatAmount(value: number): string {
 }
 
 /**
- * Vitamin content of a meal (for one serving or the whole meal) with the percentage of the
- * user's daily recommended intake (RWS). Shown only in the meal details view.
+ * Vitamin content of a meal, for one portion or the whole meal. Each amount is compared with the recommended
+ * daily intake from the user's profile, or with the default one when there is no profile.
  */
 export default function MealVitamins({ meal, portions }: MealVitaminsProps) {
     const { t } = useTranslation();
+    /** Daily targets of the user, or null until they are loaded. */
     const [targets, setTargets] = useState<VitaminTargets | null>(null);
 
+    /** Loads the daily targets; without a profile the default ones are used. */
     useEffect(() => {
         let active = true;
         axiosClient
@@ -61,7 +82,6 @@ export default function MealVitamins({ meal, portions }: MealVitaminsProps) {
                 if (active) setTargets(response.data ?? {});
             })
             .catch(() => {
-                // No dietetic profile yet: default targets are used
                 if (active) setTargets({});
             });
         return () => {
@@ -70,12 +90,15 @@ export default function MealVitamins({ meal, portions }: MealVitaminsProps) {
     }, []);
 
     const servings = Math.max(1, meal.defaultServings || 1);
+    /** Part of the whole meal that is shown. */
     const scale = portions / servings;
 
+    /** True when some ingredients have no vitamin data, so the amounts may be too low. */
     const missingData = meal.ingredients.some((mi) =>
         VITAMINS.some((vit) => vit.per100g(mi.ingredient) == null)
     );
 
+    /** Amount and percentage of the daily target for each vitamin. */
     const rows = VITAMINS.map((vit) => {
         const known = meal.ingredients.filter((mi) => vit.per100g(mi.ingredient) != null);
         const amount =
@@ -96,6 +119,7 @@ export default function MealVitamins({ meal, portions }: MealVitaminsProps) {
         return null;
     }
 
+    /** True when no vitamin data is known for this meal. */
     const noDataAtAll = rows.every((row) => !row.hasData);
 
     return (

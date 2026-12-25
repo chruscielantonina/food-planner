@@ -10,17 +10,28 @@ import {
     type ShoppingListResponse,
 } from '../types/shoppingList';
 
+/** Type of the new list: generated from the meal plan or empty. */
 export type ShoppingListFormMode = 'generate' | 'manual';
 
+/** Properties of the new shopping list form. */
 interface ShoppingListFormModalProps {
-    // Fixed by the button that opened the modal ("Generate from plan" or "New empty list")
+    /** Type of the list, set by the button that opened the window. */
     mode: ShoppingListFormMode;
+    /** Closes the form without creating a list. */
     onClose: () => void;
+    /** Called with the created list and its type. */
     onCreated: (list: ShoppingListResponse, mode: ShoppingListFormMode) => void;
 }
 
+/** Predefined date range. */
 type RangePreset = 'today' | 'tomorrow' | 'thisWeek' | 'next7' | 'nextWeek';
 
+/**
+ * Converts a date to the `YYYY-MM-DD` format in local time.
+ *
+ * @param date - the date to convert
+ * @returns the date as text
+ */
 function toDateKey(date: Date): string {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -28,20 +39,38 @@ function toDateKey(date: Date): string {
     return `${y}-${m}-${d}`;
 }
 
+/**
+ * Returns a date moved by the given number of days, without changing the original one.
+ *
+ * @param date - the starting date
+ * @param delta - the number of days, negative to go back
+ * @returns the new date
+ */
 function addDays(date: Date, delta: number): Date {
     const copy = new Date(date);
     copy.setDate(copy.getDate() + delta);
     return copy;
 }
 
+/**
+ * Finds the Monday of the week that contains the given date.
+ *
+ * @param date - any day of the week
+ * @returns the Monday of that week
+ */
 function getStartOfWeek(date: Date): Date {
     const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const day = copy.getDay();
-    // Week starts on Monday (getDay() returns 0 for Sunday)
     copy.setDate(copy.getDate() - (day === 0 ? 6 : day - 1));
     return copy;
 }
 
+/**
+ * Calculates the dates of a predefined range, counted from today.
+ *
+ * @param preset - the predefined range
+ * @returns the first and last day in the `YYYY-MM-DD` format
+ */
 function getPresetRange(preset: RangePreset): { from: string; to: string } {
     const today = new Date();
     switch (preset) {
@@ -65,8 +94,14 @@ function getPresetRange(preset: RangePreset): { from: string; to: string } {
     }
 }
 
+/** Predefined date ranges in display order. */
 const PRESETS: RangePreset[] = ['today', 'tomorrow', 'thisWeek', 'next7', 'nextWeek'];
 
+/**
+ * Window for creating a shopping list. A list can be generated from the meals planned in a date range,
+ * optionally reduced by the products from the pantry, or created empty. The name is optional and by default
+ * comes from the dates.
+ */
 export default function ShoppingListFormModal({
                                                   mode,
                                                   onClose,
@@ -78,26 +113,34 @@ export default function ShoppingListFormModal({
 
     const [dateFrom, setDateFrom] = useState(initialRange.from);
     const [dateTo, setDateTo] = useState(initialRange.to);
-    // A manual list has no date range unless the user explicitly turns it on
+    /** True when the user adds a date range to an empty list. */
     const [useDates, setUseDates] = useState(false);
+    /** True when the list has a date range. */
     const datesActive = mode === 'generate' || useDates;
     const [name, setName] = useState('');
+    /** True when products from the pantry are subtracted from the list. */
     const [subtractPantry, setSubtractPantry] = useState(true);
 
-    // Number of planned schedule entries in the selected range (null = unknown / loading)
+    /** Number of meals planned in the range, or null when it is unknown or loading. */
     const [plannedCount, setPlannedCount] = useState<number | null>(null);
+    /** Number of days in the range that have planned meals. */
     const [plannedDays, setPlannedDays] = useState<number>(0);
 
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
 
+    /** True when the end date is before the start date. */
     const rangeInvalid = datesActive && Boolean(dateFrom && dateTo && dateFrom > dateTo);
     const todayLabel = buildDefaultListName(initialRange.from, initialRange.from);
+    /** Name used when the user does not enter one. */
     const defaultName = datesActive
         ? buildDefaultListName(dateFrom, dateTo || dateFrom)
         : t('shoppingList.form.undatedDefaultName', { date: todayLabel });
 
-    // Shows how many meals are planned in the range, so the user knows whether generation makes sense
+    /**
+     * Counts the planned meals in the range, so the user knows if there is anything to generate. Food added
+     * directly in the diary is not counted.
+     */
     useEffect(() => {
         if (mode !== 'generate' || !dateFrom || !dateTo || dateFrom > dateTo) {
             return;
@@ -109,7 +152,6 @@ export default function ShoppingListFormModal({
                     params: { from: dateFrom, to: dateTo },
                 });
                 if (cancelled) return;
-                // Food added directly in the diary was not planned, so it is not shopped for
                 const planned = response.data.filter((m) => !m.addedInDiary);
                 setPlannedCount(planned.length);
                 setPlannedDays(new Set(planned.map((m) => m.scheduledDate)).size);
@@ -123,6 +165,7 @@ export default function ShoppingListFormModal({
         };
     }, [mode, dateFrom, dateTo]);
 
+    /** Sets the dates of a predefined range. */
     const applyPreset = (preset: RangePreset) => {
         const range = getPresetRange(preset);
         setPlannedCount(null);
@@ -130,6 +173,10 @@ export default function ShoppingListFormModal({
         setDateTo(range.to);
     };
 
+    /**
+     * Validates the form and creates the list. For an empty list without dates the default name is sent from
+     * here, so that it follows the interface language.
+     */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -160,7 +207,6 @@ export default function ShoppingListFormModal({
                 );
                 onCreated(response.data, 'generate');
             } else {
-                // Without a date range the default name is sent from here, so it follows the UI language
                 const payload: ShoppingListCreateRequest = datesActive
                     ? { name: trimmedName || null, dateFrom, dateTo: dateTo || dateFrom }
                     : { name: trimmedName || defaultName, dateFrom: null, dateTo: null };
@@ -177,6 +223,7 @@ export default function ShoppingListFormModal({
         }
     };
 
+    /** Renders the information about the number of planned meals. */
     const renderPlannedInfo = () => {
         if (mode !== 'generate' || rangeInvalid) return null;
         if (plannedCount === null) {

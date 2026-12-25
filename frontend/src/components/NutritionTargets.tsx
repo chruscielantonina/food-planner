@@ -5,61 +5,104 @@ import axios from 'axios';
 import axiosClient from '../api/axiosClient';
 import { getBackendErrorMessage } from '../api/errors';
 
+/** Way of setting macronutrients: calculated automatically, as a percentage of calories or in grams. */
 type MacroMode = 'AUTO' | 'PERCENT' | 'GRAMS';
 
+/** Daily nutrition targets, as returned by the backend. */
 interface NutritionTargetsResponse {
+    /** Current calorie target in kcal. */
     targetCalories: number;
+    /** Current protein target in grams. */
     targetProteinG: number;
+    /** Current fat target in grams. */
     targetFatsG: number;
+    /** Current carbohydrate target in grams. */
     targetCarbsG: number;
+    /** Vitamin A target in micrograms. */
     targetVitaminAMcg: number;
+    /** Vitamin C target in milligrams. */
     targetVitaminCMg: number;
+    /** Vitamin D target in micrograms. */
     targetVitaminDMcg: number;
+    /** Vitamin E target in milligrams. */
     targetVitaminEMg: number;
+    /** Vitamin B12 target in micrograms. */
     targetVitaminB12Mcg: number;
+    /** Date and time of the last change. */
     updatedAt?: string;
+    /** Calorie target calculated from the profile. */
     calculatedCalories?: number;
+    /** Calorie target set by the user, or null when the calculated one is used. */
     customCalories?: number | null;
+    /** Way in which the macronutrients are set. */
     macroMode?: MacroMode | null;
+    /** Percentage of calories from protein, set by the user. */
     proteinPercent?: number | null;
+    /** Percentage of calories from fat, set by the user. */
     fatsPercent?: number | null;
+    /** Percentage of calories from carbohydrates, set by the user. */
     carbsPercent?: number | null;
 }
 
+/** Macronutrient values typed in the form. */
 interface MacroValues {
+    /** Typed value for protein. */
     protein: string;
+    /** Typed value for fat. */
     fats: string;
+    /** Typed value for carbohydrates. */
     carbs: string;
 }
 
+/** Energy value of one gram of each macronutrient. */
 const KCAL_PER_GRAM = { protein: 4, fats: 9, carbs: 4 } as const;
+/** Macronutrients in display order. */
 const MACRO_KEYS = ['protein', 'fats', 'carbs'] as const;
+/** Key of a macronutrient. */
 type MacroKey = (typeof MACRO_KEYS)[number];
 
+/** Lowest calorie target the user can set. */
 const MIN_CALORIES = 800;
+/** Highest calorie target the user can set. */
 const MAX_CALORIES = 6000;
+/** Highest macronutrient target in grams the user can set. */
 const MAX_GRAMS = 1000;
 
+/** CSS classes shared by the form fields. */
 const INPUT_CLASS =
     'w-full border border-gray-300 p-2.5 rounded-lg text-sm focus:outline-none focus:border-emerald-500';
 
+/**
+ * Reads a number from a form field; a comma can be used as the decimal separator.
+ *
+ * @param value - the typed text
+ * @returns the number, or null when the text is empty or invalid
+ */
 const parseNumber = (value: string): number | null => {
     if (value.trim() === '') return null;
     const parsed = Number(value.replace(',', '.'));
     return Number.isFinite(parsed) ? parsed : null;
 };
 
+/** Option of the segmented control. */
 interface SegmentedOption<T extends string> {
+    /** Value of the option. */
     value: T;
+    /** Text shown on the button. */
     label: string;
 }
 
+/** Properties of the segmented control. */
 interface SegmentedControlProps<T extends string> {
+    /** Selected value. */
     value: T;
+    /** Available options. */
     options: SegmentedOption<T>[];
+    /** Called with the newly selected value. */
     onChange: (value: T) => void;
 }
 
+/** Row of joined buttons, of which exactly one is selected. */
 function SegmentedControl<T extends string>({ value, options, onChange }: SegmentedControlProps<T>) {
     return (
         <div className="inline-flex flex-wrap gap-1 bg-gray-100 p-1 rounded-xl w-fit">
@@ -82,10 +125,16 @@ function SegmentedControl<T extends string>({ value, options, onChange }: Segmen
     );
 }
 
+/**
+ * Page with the daily targets for calories, macronutrients and vitamins. The targets are calculated from the
+ * dietetic profile, but the user can set their own calories and macronutrients, as percentages or in grams. The
+ * calculated values can be restored at any time.
+ */
 export default function NutritionTargets() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
 
+    /** Current targets, or null when the user has no profile. */
     const [targets, setTargets] = useState<NutritionTargetsResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -93,12 +142,16 @@ export default function NutritionTargets() {
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState('');
+    /** True when the user sets their own calorie target. */
     const [useCustomCalories, setUseCustomCalories] = useState(false);
     const [caloriesInput, setCaloriesInput] = useState('');
     const [macroMode, setMacroMode] = useState<MacroMode>('AUTO');
+    /** Macronutrients typed as percentages. */
     const [percentInputs, setPercentInputs] = useState<MacroValues>({ protein: '', fats: '', carbs: '' });
+    /** Macronutrients typed in grams. */
     const [gramInputs, setGramInputs] = useState<MacroValues>({ protein: '', fats: '', carbs: '' });
 
+    /** Loads the targets once, when the page opens. A missing profile (404) is not an error. */
     useEffect(() => {
         const fetchTargets = async () => {
             try {
@@ -117,6 +170,7 @@ export default function NutritionTargets() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    /** Formats the date of the last change, or returns null when it is missing or invalid. */
     const formatUpdatedAt = (isoString?: string) => {
         if (!isoString) return null;
         const date = new Date(isoString);
@@ -128,18 +182,24 @@ export default function NutritionTargets() {
         }).format(date);
     };
 
+    /** Calculates what percentage of the calories comes from the given amount of a macronutrient. */
     const calcMacroPercent = (grams: number, kcalPerGram: number, totalCalories: number) => {
         if (!totalCalories || totalCalories <= 0) return 0;
         return Math.round(((grams * kcalPerGram) / totalCalories) * 100);
     };
 
+    /** Date of the last change, ready to be shown. */
     const updatedAtLabel = formatUpdatedAt(targets?.updatedAt);
+    /** Saved way of setting the macronutrients. */
     const currentMacroMode: MacroMode = targets?.macroMode ?? 'AUTO';
+    /** True when the user has their own calorie target. */
     const hasCustomCalories = targets?.customCalories != null;
+    /** True when any target was set by the user. */
     const hasCustomTargets = hasCustomCalories || currentMacroMode !== 'AUTO';
+    /** Calorie target calculated from the profile. */
     const calculatedCalories = targets?.calculatedCalories || targets?.targetCalories || 0;
 
-    // Opens the editor pre-filled with the currently effective targets
+    /** Opens the editor filled with the current targets. */
     const openEditor = () => {
         if (!targets) return;
         const kcal = targets.targetCalories;
@@ -160,28 +220,35 @@ export default function NutritionTargets() {
         setEditing(true);
     };
 
-    // Calorie target used for live previews inside the editor
+    /** Calorie target used for the live previews in the editor. */
     const previewCalories = (() => {
         if (!useCustomCalories) return calculatedCalories;
         const parsed = parseNumber(caloriesInput);
         return parsed && parsed > 0 ? Math.round(parsed) : 0;
     })();
 
+    /** Parsed percentages, in the order of `MACRO_KEYS`. */
     const percentValues = MACRO_KEYS.map((key) => parseNumber(percentInputs[key]));
+    /** Sum of the typed percentages, which must be 100. */
     const percentSum = percentValues.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 
+    /** Parsed amounts in grams, in the order of `MACRO_KEYS`. */
     const gramValues = MACRO_KEYS.map((key) => parseNumber(gramInputs[key]));
+    /** Calories that result from the typed grams. */
     const gramsKcal = Math.round(
         MACRO_KEYS.reduce((sum, key, i) => sum + (gramValues[i] ?? 0) * KCAL_PER_GRAM[key], 0)
     );
+    /** True when the calories from the typed grams differ from the target by more than 5%. */
     const gramsKcalMismatch =
         previewCalories > 0 && Math.abs(gramsKcal - previewCalories) / previewCalories > 0.05;
 
+    /** Converts a percentage of calories to grams of a macronutrient. */
     const gramsFromPercent = (key: MacroKey, percent: number | null) => {
         if (percent == null || previewCalories <= 0) return 0;
         return Math.round((previewCalories * percent) / 100 / KCAL_PER_GRAM[key]);
     };
 
+    /** Checks the form and returns an error message, or null when it is correct. */
     const validate = (): string | null => {
         if (useCustomCalories) {
             const kcal = parseNumber(caloriesInput);
@@ -203,6 +270,7 @@ export default function NutritionTargets() {
         return null;
     };
 
+    /** Saves the targets set by the user. */
     const handleSave = async () => {
         const validationError = validate();
         if (validationError) {
@@ -234,6 +302,7 @@ export default function NutritionTargets() {
         }
     };
 
+    /** Removes the user's own targets and restores the calculated ones. */
     const handleReset = async () => {
         setSaving(true);
         setError('');
@@ -248,6 +317,7 @@ export default function NutritionTargets() {
         }
     };
 
+    /** Vitamin targets with units, ready to be shown. */
     const vitamins = targets
         ? [
             { name: 'A', value: `${targets.targetVitaminAMcg} µg` },
@@ -258,6 +328,7 @@ export default function NutritionTargets() {
         ]
         : [];
 
+    /** Translated names of the macronutrients. */
     const macroLabels: Record<MacroKey, string> = {
         protein: t('targets.protein'),
         fats: t('targets.fat'),

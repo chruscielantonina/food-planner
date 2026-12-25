@@ -18,16 +18,26 @@ import ShoppingListFormModal, { type ShoppingListFormMode } from './ShoppingList
 import ShoppingListItemModal from './ShoppingListItemModal';
 import TransferToPantryModal from './TransferToPantryModal';
 
-/** Item amounts are shown without long decimals: whole grams from 10 g up, one decimal below. */
+/**
+ * Formats the amount of an item: whole grams from 10 g up, one decimal place otherwise.
+ *
+ * @param value - the amount to format
+ * @param unit - the unit of the amount
+ * @returns the rounded amount as text
+ */
 function formatItemAmount(value: number, unit: string): string {
     if (unit === 'g' && Math.abs(value) >= 10) return String(Math.round(value));
     return String(Math.round(value * 10) / 10);
 }
 
 /**
- * Number of pieces to buy for a gram amount, or null when the ingredient has no piece weight.
- * Rounds up (a shop sells whole pieces), but ignores small overflows such as 2.1 pieces.
- * Large counts (e.g. single berries or nuts) are not useful on a list, so they are skipped.
+ * Calculates how many pieces to buy for an amount in grams. The result is rounded up, because shops sell whole
+ * pieces, but small excesses such as 2.1 pieces are ignored. Counts above 20, e.g. of single berries, are not
+ * useful and are skipped.
+ *
+ * @param amountG - the amount in grams
+ * @param pieceWeightG - the weight of one piece in grams, if known
+ * @returns the number of pieces, or null when it is unknown or not useful
  */
 function piecesFor(amountG: number, pieceWeightG: number | null | undefined): number | null {
     if (!pieceWeightG || pieceWeightG <= 0 || amountG <= 0) return null;
@@ -35,6 +45,13 @@ function piecesFor(amountG: number, pieceWeightG: number | null | undefined): nu
     return pieces <= 20 ? pieces : null;
 }
 
+/**
+ * Formats a date for the given locale.
+ *
+ * @param dateStr - the date, optionally with a time, in the ISO format
+ * @param locale - the locale used to format the date
+ * @returns the formatted date, or the original text when it is not a valid date
+ */
 function formatDate(dateStr: string, locale: string): string {
     const [year, month, day] = dateStr.slice(0, 10).split('-').map(Number);
     if (!year || !month || !day) return dateStr;
@@ -45,17 +62,36 @@ function formatDate(dateStr: string, locale: string): string {
     }).format(new Date(year, month - 1, day));
 }
 
+/**
+ * Formats the date range of a list.
+ *
+ * @param list - the shopping list
+ * @param locale - the locale used to format the dates
+ * @returns the range, one date for a single day, or empty text when the list has no dates
+ */
 function formatRange(list: ShoppingListResponse, locale: string): string {
     if (!list.dateFrom) return '';
     if (!list.dateTo || list.dateFrom === list.dateTo) return formatDate(list.dateFrom, locale);
     return `${formatDate(list.dateFrom, locale)} – ${formatDate(list.dateTo, locale)}`;
 }
 
+/**
+ * Calculates the progress of shopping.
+ *
+ * @param bought - the number of bought items
+ * @param total - the number of all items
+ * @returns the percentage of bought items
+ */
 function progressPercent(bought: number, total: number): number {
     if (total <= 0) return 0;
     return Math.round((bought / total) * 100);
 }
 
+/**
+ * Page with the shopping lists of the user. Lists can be generated from the meal plan or created by hand,
+ * renamed and deleted, and their items can be added, edited and marked as bought. Amounts can be reduced by the
+ * stock from the pantry, and bought products can be moved to it.
+ */
 export default function ShoppingLists() {
     const { t, i18n } = useTranslation();
     const locale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
@@ -67,23 +103,28 @@ export default function ShoppingLists() {
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
+    /** Type of the list that is being created, or null when the form is closed. */
     const [formMode, setFormMode] = useState<ShoppingListFormMode | null>(null);
     const [showAddItem, setShowAddItem] = useState(false);
+    /** Item opened in the edit form. */
     const [editingItem, setEditingItem] = useState<ShoppingListItemResponse | null>(null);
     const [showTransfer, setShowTransfer] = useState(false);
 
     const [isRenaming, setIsRenaming] = useState(false);
+    /** New name of the list, not saved yet. */
     const [nameDraft, setNameDraft] = useState('');
     const [confirmDeleteList, setConfirmDeleteList] = useState(false);
+    /** Id of the item whose deletion waits for confirmation. */
     const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
     const [showPantry, setShowPantry] = useState(false);
     const [pantry, setPantry] = useState<PantryResponse | null>(null);
     const [pantryLoading, setPantryLoading] = useState(false);
+    /** Weights of one piece by ingredient id, used to show grams also as pieces. */
     const [pieceWeights, setPieceWeights] = useState<Map<string, number>>(new Map());
 
-    // Initial load of all saved lists (later changes update the local state or reload a single list)
+    /** Loads all lists once; later changes update the page or reload a single list. */
     useEffect(() => {
         let cancelled = false;
         axiosClient
@@ -102,7 +143,7 @@ export default function ShoppingLists() {
         };
     }, [t]);
 
-    // Piece weights of catalog ingredients, used to show gram amounts also as pieces
+    /** Loads the piece weights of the ingredients. */
     useEffect(() => {
         let cancelled = false;
         axiosClient
@@ -116,13 +157,14 @@ export default function ShoppingLists() {
                 setPieceWeights(weights);
             })
             .catch(() => {
-                // Without piece weights the list still works, it only shows grams
+                /** Without piece weights the list still works, it only shows grams. */
             });
         return () => {
             cancelled = true;
         };
     }, []);
 
+    /** Loads the pantry for the preview. */
     const fetchPantry = useCallback(async () => {
         setPantryLoading(true);
         try {
@@ -135,17 +177,21 @@ export default function ShoppingLists() {
         }
     }, []);
 
+    /** Id of the selected list from the page address. */
     const selectedParam = searchParams.get('list');
+    /** List that is shown: the selected one or the first one. */
     const selectedList = useMemo(
         () => lists.find((l) => l.id === selectedParam) ?? lists[0] ?? null,
         [lists, selectedParam]
     );
 
+    /** Clears the error and success messages. */
     const resetMessages = () => {
         setError('');
         setSuccessMsg('');
     };
 
+    /** Shows another list and stores its id in the page address. */
     const selectList = (listId: string) => {
         resetMessages();
         setIsRenaming(false);
@@ -154,7 +200,7 @@ export default function ShoppingLists() {
         setSearchParams({ list: listId }, { replace: true });
     };
 
-    // Replaces a single list in local state with fresh data from the backend
+    /** Loads one list again and refreshes the pantry preview when it is open. */
     const reloadList = useCallback(
         async (listId: string) => {
             try {
@@ -170,14 +216,19 @@ export default function ShoppingLists() {
         [t, showPantry, fetchPantry]
     );
 
+    /** All items of the shown list. */
     const items = useMemo(() => selectedList?.items ?? [], [selectedList]);
+    /** Items that are not bought yet. */
     const toBuyItems = useMemo(() => items.filter((i) => !isShoppingItemBought(i)), [items]);
+    /** Items marked as bought. */
     const boughtItems = useMemo(() => items.filter((i) => isShoppingItemBought(i)), [items]);
+    /** Number of items to buy that are at least partly in the pantry. */
     const coveredByPantryCount = useMemo(
         () => toBuyItems.filter((i) => getFreePantryAmount(i) > 0).length,
         [toBuyItems]
     );
 
+    /** Adds the created list to the page and shows it. */
     const handleCreated = (list: ShoppingListResponse, mode: ShoppingListFormMode) => {
         setFormMode(null);
         setLists((prev) => [list, ...prev.filter((l) => l.id !== list.id)]);
@@ -196,6 +247,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Opens the field for changing the name of the list. */
     const startRename = () => {
         if (!selectedList) return;
         resetMessages();
@@ -203,6 +255,7 @@ export default function ShoppingLists() {
         setIsRenaming(true);
     };
 
+    /** Saves the new name of the list. */
     const saveRename = async (newName?: string) => {
         if (!selectedList) return;
         const trimmed = (newName ?? nameDraft).trim();
@@ -231,6 +284,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Deletes the shown list and selects the next one. */
     const handleDeleteList = async () => {
         if (!selectedList) return;
         setBusy(true);
@@ -253,12 +307,12 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Marks an item as bought or not. The page changes at once, and the list is reloaded if saving fails. */
     const toggleBought = async (item: ShoppingListItemResponse) => {
         if (!selectedList) return;
         const listId = selectedList.id;
         const nextBought = !isShoppingItemBought(item);
 
-        // Optimistic update so ticking items off in the shop feels instant
         setLists((prev) =>
             prev.map((l) => {
                 if (l.id !== listId) return l;
@@ -283,6 +337,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Deletes an item from the list. */
     const handleDeleteItem = async (itemId: string) => {
         if (!selectedList) return;
         resetMessages();
@@ -296,6 +351,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Reduces the amounts on the list by the stock from the pantry. */
     const handleDeductPantry = async () => {
         if (!selectedList) return;
         setBusy(true);
@@ -313,6 +369,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Reloads the list after an item is added, merged or edited. */
     const handleItemSaved = async (wasEdit: boolean, merged: boolean) => {
         setShowAddItem(false);
         setEditingItem(null);
@@ -329,6 +386,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Reloads the list after bought products are moved to the pantry. */
     const handleTransferred = async (count: number) => {
         setShowTransfer(false);
         setError('');
@@ -341,6 +399,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Shows or hides the pantry preview. */
     const togglePantryPreview = () => {
         const next = !showPantry;
         setShowPantry(next);
@@ -349,6 +408,7 @@ export default function ShoppingLists() {
         }
     };
 
+    /** Renders an item with its amount, information about the pantry and action buttons. */
     const renderItemRow = (item: ShoppingListItemResponse) => {
         const bought = isShoppingItemBought(item);
         const freePantry = getFreePantryAmount(item);
@@ -477,6 +537,7 @@ export default function ShoppingLists() {
         );
     };
 
+    /** Renders the content of the pantry and marks the products that are on the list. */
     const renderPantryPreview = () => {
         if (!showPantry) return null;
         if (pantryLoading && !pantry) {
@@ -543,6 +604,7 @@ export default function ShoppingLists() {
         );
     };
 
+    /** Renders the shown list: its name, progress, actions, items and the pantry preview. */
     const renderDetails = () => {
         if (!selectedList) return null;
         const total = selectedList.items.length;
@@ -552,7 +614,6 @@ export default function ShoppingLists() {
 
         return (
             <div className="bg-white rounded-lg shadow-md p-6 flex flex-col gap-5 min-w-0">
-                {/* List header with rename */}
                 <div className="flex flex-col gap-2">
                     {isRenaming ? (
                         <div className="flex flex-col gap-2">
@@ -633,7 +694,6 @@ export default function ShoppingLists() {
                     </div>
                 </div>
 
-                {/* Actions */}
                 <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
@@ -702,7 +762,6 @@ export default function ShoppingLists() {
                     </div>
                 </div>
 
-                {/* Items to buy */}
                 <div className="flex flex-col gap-2">
                     <h4 className="text-xs font-bold text-gray-600 uppercase tracking-wide">
                         {t('shoppingList.toBuy')} ({toBuyItems.length})
@@ -718,7 +777,6 @@ export default function ShoppingLists() {
                     </div>
                 </div>
 
-                {/* Bought items */}
                 {boughtItems.length > 0 && (
                     <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -733,7 +791,6 @@ export default function ShoppingLists() {
                     </div>
                 )}
 
-                {/* Pantry preview */}
                 <div className="flex flex-col gap-2 border-t border-gray-100 pt-4">
                     <button
                         type="button"
@@ -793,7 +850,6 @@ export default function ShoppingLists() {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-[18rem_1fr] gap-5 items-start">
-                    {/* Saved lists */}
                     <div className="bg-white rounded-lg shadow-md p-3 flex flex-col gap-2">
                         <h3 className="text-xs font-bold text-gray-600 uppercase tracking-wide px-1 pt-1">
                             {t('shoppingList.savedLists')} ({lists.length})

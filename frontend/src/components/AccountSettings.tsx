@@ -3,16 +3,27 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axiosClient from '../api/axiosClient';
 
+/** Account data of the logged-in user, as returned by the backend. */
 interface UserResponse {
+    /** Unique identifier of the user. */
     id: string;
+    /** Email address used to log in. */
     email: string;
+    /** First name of the user. */
     firstName: string;
+    /** Last name of the user. */
     lastName: string;
+    /** Date of birth in the `YYYY-MM-DD` format. */
     dateOfBirth: string;
 }
 
+/** Edit window that is currently open: name, date of birth or none. */
 type EditModalType = 'name' | 'dob' | null;
 
+/**
+ * Account settings page of the logged-in user. It shows the name, email and date of birth, and lets the user
+ * edit the name and the date of birth in separate windows. The interface language can also be switched here.
+ */
 export default function AccountSettings() {
     const { t, i18n } = useTranslation();
     const isPolish = i18n.language.startsWith('pl');
@@ -24,14 +35,19 @@ export default function AccountSettings() {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
 
+    /** Edit window that is currently open, or null when both are closed. */
     const [editModal, setEditModal] = useState<EditModalType>(null);
+    /** First name typed in the edit window, not saved yet. */
     const [formFirstName, setFormFirstName] = useState('');
+    /** Last name typed in the edit window, not saved yet. */
     const [formLastName, setFormLastName] = useState('');
+    /** Date of birth picked in the edit window, not saved yet. */
     const [formDateOfBirth, setFormDateOfBirth] = useState('');
 
     const [updateMsg, setUpdateMsg] = useState('');
     const [updateError, setUpdateError] = useState('');
 
+    /** Loads the account data once, when the page opens. */
     useEffect(() => {
         const fetchMe = async () => {
             try {
@@ -52,6 +68,7 @@ export default function AccountSettings() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    /** Opens the name window filled with the current first and last name. */
     const openNameModal = () => {
         setFormFirstName(firstName);
         setFormLastName(lastName);
@@ -60,6 +77,7 @@ export default function AccountSettings() {
         setEditModal('name');
     };
 
+    /** Opens the date of birth window filled with the current date. */
     const openDobModal = () => {
         setFormDateOfBirth(dateOfBirth);
         setUpdateError('');
@@ -67,6 +85,7 @@ export default function AccountSettings() {
         setEditModal('dob');
     };
 
+    /** Saves the new first and last name; the date of birth is sent unchanged. */
     const handleSaveName = async (e: React.FormEvent) => {
         e.preventDefault();
         setUpdateError('');
@@ -90,6 +109,7 @@ export default function AccountSettings() {
         }
     };
 
+    /** Saves the new date of birth; the first and last name are sent unchanged. */
     const handleSaveDob = async (e: React.FormEvent) => {
         e.preventDefault();
         setUpdateError('');
@@ -109,10 +129,12 @@ export default function AccountSettings() {
         }
     };
 
+    /** Switches the interface between Polish and English. */
     const toggleLanguage = () => {
         i18n.changeLanguage(isPolish ? 'en' : 'pl');
     };
 
+    /** Formats a `YYYY-MM-DD` date for the current language, or returns a "no data" label when it is empty. */
     const formatDate = (isoDate: string) => {
         if (!isoDate) return t('common.noData');
         const [year, month, day] = isoDate.split('-').map(Number);
@@ -124,14 +146,17 @@ export default function AccountSettings() {
         }).format(new Date(year, month - 1, day));
     };
 
+    /** First and last name joined for display. */
     const fullName =
         firstName || lastName ? `${firstName} ${lastName}`.trim() : t('common.noData');
 
+    /** Initials shown in the avatar, taken from the email when the name is missing. */
     const initials =
         firstName && lastName
             ? `${firstName[0]}${lastName[0]}`.toUpperCase()
             : (email.split('@')[0]?.slice(0, 2).toUpperCase() || 'U');
 
+    /** Name of the language that is currently used. */
     const currentLanguageLabel = isPolish ? t('account.languagePl') : t('account.languageEn');
 
     return (

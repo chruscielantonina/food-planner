@@ -4,24 +4,40 @@ import axiosClient from '../api/axiosClient';
 import { localizedName } from '../utils/localizedName';
 import { toNamePayload, type NameFieldValues } from '../utils/bilingualName';
 
+/** Tag that describes a meal or an ingredient, e.g. "vegan". */
 export interface Tag {
+    /** Unique identifier of the tag. */
     id: string;
+    /** Polish name of the tag. */
     name: string;
+    /** English name of the tag. */
     nameEn?: string | null;
 }
 
+/** Properties of the tag selector. */
 interface TagSelectorProps {
+    /** Ids of the selected tags. */
     selectedTagIds: string[];
+    /** Called with the new list of selected ids. */
     onChange: (tagIds: string[]) => void;
+    /** Label shown above the list. */
     label?: string;
+    /** Color of the selected tags: green by default, red (`danger`) for exclusions. */
     variant?: 'default' | 'danger';
-    /** Shows "+ Add tag" so the user can create a tag in place (UC-9.2); the new tag is selected */
+    /** Shows a button for creating a new tag, which is selected right after it is saved. */
     allowCreate?: boolean;
 }
 
+/** Minimum length of a tag name. */
 const TAG_MIN_LENGTH = 2;
+/** Maximum length of a tag name. */
 const TAG_MAX_LENGTH = 30;
 
+/**
+ * List of tags with a search field, in which the user can select any number of tags. It is used to describe
+ * meals, filter them and choose dietary exclusions. If allowed, a missing tag can be created without leaving
+ * the form.
+ */
 export default function TagSelector({
                                         selectedTagIds,
                                         onChange,
@@ -37,11 +53,13 @@ export default function TagSelector({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
+    /** True when the form for a new tag is open. */
     const [creating, setCreating] = useState(false);
     const [newNames, setNewNames] = useState<NameFieldValues>({ pl: '', en: '' });
     const [createError, setCreateError] = useState('');
     const [savingTag, setSavingTag] = useState(false);
 
+    /** Loads all tags once. */
     useEffect(() => {
         const fetchTags = async () => {
             try {
@@ -57,6 +75,7 @@ export default function TagSelector({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    /** Selects or unselects a tag. */
     const toggleTag = (id: string) => {
         if (selectedTagIds.includes(id)) {
             onChange(selectedTagIds.filter((tagId) => tagId !== id));
@@ -65,19 +84,24 @@ export default function TagSelector({
         }
     };
 
+    /** Opens the form for a new tag, filled with the search text, because it is usually the missing tag. */
     const openCreate = () => {
-        // Prefill with the search text, since that is usually the missing tag
         setNewNames(isEn ? { pl: '', en: search.trim() } : { pl: search.trim(), en: '' });
         setCreateError('');
         setCreating(true);
     };
 
+    /** Closes the form for a new tag and clears it. */
     const closeCreate = () => {
         setCreating(false);
         setNewNames({ pl: '', en: '' });
         setCreateError('');
     };
 
+    /**
+     * Creates a tag and selects it. If a tag with the same name already exists in either language, it is
+     * selected instead.
+     */
     const handleCreateTag = async () => {
         const payload = toNamePayload(newNames);
         if (!payload) {
@@ -90,7 +114,6 @@ export default function TagSelector({
             return;
         }
 
-        // If a tag with either name already exists (in any language), just select it instead of creating a duplicate
         const wanted = [payload.name, payload.nameEn]
             .filter((n): n is string => Boolean(n))
             .map((n) => n.toLowerCase());
@@ -126,8 +149,8 @@ export default function TagSelector({
         }
     };
 
+    /** Creates the tag on Enter, without submitting the surrounding form, and closes the form on Escape. */
     const handleCreateKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        // Enter must create the tag, not submit the surrounding form
         if (e.key === 'Enter') {
             e.preventDefault();
             handleCreateTag();
@@ -138,6 +161,7 @@ export default function TagSelector({
         }
     };
 
+    /** Tags that match the search text, sorted by the displayed name. */
     const filteredTags = tags
         .filter((tag) => {
             const query = search.toLowerCase();
@@ -150,11 +174,13 @@ export default function TagSelector({
             localizedName(a.name, a.nameEn, isEn).localeCompare(localizedName(b.name, b.nameEn, isEn))
         );
 
+    /** CSS classes of a selected tag. */
     const selectedClasses =
         variant === 'danger'
             ? 'bg-red-600 text-white border-red-600'
             : 'bg-emerald-600 text-white border-emerald-600';
 
+    /** CSS classes of an unselected tag. */
     const unselectedClasses =
         variant === 'danger'
             ? 'bg-white text-gray-700 border-gray-300 hover:border-red-400'
@@ -187,7 +213,6 @@ export default function TagSelector({
             {allowCreate && creating && (
                 <div className="flex flex-col gap-1 bg-gray-50 border border-gray-200 rounded p-2">
                     <div className="flex flex-wrap gap-2">
-                        {/* The name in the interface language comes first; one of the two names is enough */}
                         {(isEn ? (['en', 'pl'] as const) : (['pl', 'en'] as const)).map((lang, index) => (
                             <input
                                 key={lang}

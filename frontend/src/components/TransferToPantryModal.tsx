@@ -9,17 +9,32 @@ import type {
     TransferToPantryResponse,
 } from '../types/shoppingList';
 
+/** Properties of the window for moving bought products to the pantry. */
 interface TransferToPantryModalProps {
+    /** Id of the shopping list. */
     listId: string;
+    /** Items marked as bought. */
     boughtItems: ShoppingListItemResponse[];
+    /** Closes the window without moving anything. */
     onClose: () => void;
+    /** Called with the number of moved products. */
     onTransferred: (count: number) => void;
 }
 
+/**
+ * Formats an amount without unnecessary decimal places.
+ *
+ * @param value - the amount to format
+ * @returns the amount with at most two decimal places
+ */
 function formatAmount(value: number): string {
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
 }
 
+/**
+ * Window for moving bought products from a shopping list to the pantry. The user can set one expiration date
+ * for all products and a separate date for any of them. Both dates are optional.
+ */
 export default function TransferToPantryModal({
                                                   listId,
                                                   boughtItems,
@@ -29,16 +44,19 @@ export default function TransferToPantryModal({
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
 
+    /** Expiration date used for products without their own date. */
     const [defaultExpiration, setDefaultExpiration] = useState('');
-    // Per-item expiration dates; an empty value means "use the default date"
+    /** Expiration dates of single products, by item id. An empty value means the default date. */
     const [itemExpirations, setItemExpirations] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
 
+    /** Sets the expiration date of one product. */
     const setItemExpiration = (itemId: string, value: string) => {
         setItemExpirations((prev) => ({ ...prev, [itemId]: value }));
     };
 
+    /** Moves the products to the pantry with the chosen dates. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');

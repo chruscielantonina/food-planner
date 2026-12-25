@@ -6,8 +6,13 @@ import type { Tag } from './TagSelector';
 import { localizedName } from '../utils/localizedName';
 import { initialNameFields, toNamePayload, type NameFieldValues } from '../utils/bilingualName';
 
+/** Empty Polish and English name, used to clear the forms. */
 const EMPTY_NAMES: NameFieldValues = { pl: '', en: '' };
 
+/**
+ * Page with the tags that describe meals and ingredients. Every user can browse and add tags, while editing and
+ * deleting them is available only to administrators.
+ */
 export default function Tags() {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
@@ -17,13 +22,18 @@ export default function Tags() {
 
     const [tags, setTags] = useState<Tag[]>([]);
     const [search, setSearch] = useState('');
+    /** Names of the new tag typed in the form. */
     const [newNames, setNewNames] = useState<NameFieldValues>(EMPTY_NAMES);
+    /** Id of the tag that is being edited. */
     const [editingId, setEditingId] = useState<string | null>(null);
+    /** Names typed for the edited tag. */
     const [editingNames, setEditingNames] = useState<NameFieldValues>(EMPTY_NAMES);
+    /** Id of the tag whose deletion waits for confirmation. */
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
+    /** Loads all tags. */
     const fetchTags = useCallback(async () => {
         try {
             const response = await axiosClient.get<Tag[]>('/tags');
@@ -33,6 +43,7 @@ export default function Tags() {
         }
     }, [t]);
 
+    /** Loads the tags when the page opens. */
     useEffect(() => {
         const loadTags = async () => {
             await fetchTags();
@@ -40,6 +51,7 @@ export default function Tags() {
         loadTags();
     }, [fetchTags]);
 
+    /** Creates a new tag; one of the two names is enough. */
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -61,6 +73,7 @@ export default function Tags() {
         }
     };
 
+    /** Opens the edit form of a tag, filled with its names. */
     const startEditing = (tag: Tag) => {
         setEditingId(tag.id);
         setEditingNames(initialNameFields(tag.name, tag.nameEn, isEn));
@@ -69,6 +82,7 @@ export default function Tags() {
         setSuccessMsg('');
     };
 
+    /** Saves the new names of a tag. */
     const handleUpdate = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -90,6 +104,7 @@ export default function Tags() {
         }
     };
 
+    /** Deletes a tag. */
     const handleDelete = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -104,18 +119,20 @@ export default function Tags() {
         }
     };
 
-    // The name in the interface language comes first; one of the two names is enough
+    /** Order of the name fields, with the interface language first. */
     const nameOrder: Array<keyof NameFieldValues> = isEn ? ['en', 'pl'] : ['pl', 'en'];
+    /** Returns the hint shown in the name field of the given language. */
     const namePlaceholder = (lang: keyof NameFieldValues) =>
         lang === 'pl' ? t('tags.namePlPlaceholder') : t('tags.nameEnPlaceholder');
 
-    // The other language's name, or a note that the tag has only one name
+    /** Returns the name in the other language, or a note that the tag has only one name. */
     const otherLanguageName = (tag: Tag) => {
         if (!tag.nameEn) return t('tags.nameEnMissing');
         if (tag.nameEn === tag.name) return t('tags.namePlMissing');
         return isEn ? tag.name : tag.nameEn;
     };
 
+    /** Tags that match the search text, sorted by the displayed name. */
     const filteredTags = tags
         .filter((tag) => {
             const query = search.toLowerCase();
@@ -211,7 +228,6 @@ export default function Tags() {
                                         <span className="font-medium text-gray-800">
                                             {localizedName(tag.name, tag.nameEn, isEn)}
                                         </span>
-                                        {/* The other language's name, so both are visible when managing tags */}
                                         <span className="text-xs text-gray-400">
                                             {otherLanguageName(tag)}
                                         </span>

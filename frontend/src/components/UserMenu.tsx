@@ -3,13 +3,23 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '../context/AuthContext';
 
+/** Data read from the login token. */
 interface JwtPayload {
+    /** Subject of the token, used when the email is missing. */
     sub?: string;
+    /** Email address of the user. */
     email?: string;
+    /** First name of the user. */
     firstName?: string;
+    /** Last name of the user. */
     lastName?: string;
 }
 
+/**
+ * Reads the email and initials of the user from the stored login token.
+ *
+ * @returns the email and initials; an empty email and `U` when the token is missing or invalid
+ */
 function getUserInfoFromToken(): { email: string; initials: string } {
     const token = localStorage.getItem('jwt_token');
     if (!token) return { email: '', initials: 'U' };
@@ -35,22 +45,30 @@ function getUserInfoFromToken(): { email: string; initials: string } {
     }
 }
 
+/**
+ * Menu of the logged-in user, opened with the round button in the top bar. It shows the email address and lets
+ * the user open the profile or log out. A click outside the menu or the Escape key closes it.
+ */
 export default function UserMenu() {
     const [open, setOpen] = useState(false);
+    /** Element of the menu, used to detect clicks outside of it. */
     const menuRef = useRef<HTMLDivElement>(null);
     const authContext = useContext(AuthContext);
     const navigate = useNavigate();
     const { t } = useTranslation();
 
+    /** Data from the token, used until the account data is loaded. */
     const tokenInfo = getUserInfoFromToken();
     const user = authContext?.user;
 
     const email = user?.email || tokenInfo.email;
+    /** Initials shown on the button. */
     const initials =
         user?.firstName && user?.lastName
             ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
             : tokenInfo.initials;
 
+    /** Closes the menu on a click outside of it or on Escape. */
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -72,6 +90,7 @@ export default function UserMenu() {
         };
     }, []);
 
+    /** Logs the user out and opens the login page. */
     const handleLogout = () => {
         setOpen(false);
         if (authContext) {

@@ -6,25 +6,31 @@ import { round1, round2 } from '../utils/amountUnits';
 import { approxPieces, entryNutrition, formatGrams, formatHalves } from '../utils/entryIngredients';
 import { localizedName } from '../utils/localizedName';
 
+/** Properties of the meal details window. */
 interface MealDetailsModalProps {
+    /** Planned meal to show. */
     entry: ScheduledMealResponse;
+    /** Text under the title, e.g. the day and the meal type. */
     subtitle: string;
-    /** Opens the edit dialog; left out for entries that cannot be edited */
+    /** Opens the edit dialog; left out for entries that cannot be edited. */
     onEdit?: () => void;
+    /** Closes the window. */
     onClose: () => void;
 }
 
 /**
- * Shows what a planned meal is made of: every ingredient in grams (and pieces when known)
- * for the planned portions, followed by the meal's preparation steps.
+ * Shows what a planned meal is made of. It lists every ingredient in grams, and in pieces when their weight is
+ * known, for the planned portions. The preparation steps of the meal are shown below.
  */
 export default function MealDetailsModal({ entry, subtitle, onEdit, onClose }: MealDetailsModalProps) {
     const { t, i18n } = useTranslation();
     const isEn = i18n.language.startsWith('en');
 
+    /** Ingredients and recipe steps of the meal, or null until they are loaded. */
     const [data, setData] = useState<ScheduledMealIngredients | null>(null);
     const [loadError, setLoadError] = useState(false);
 
+    /** Loads the ingredients of the meal; the result is ignored if the window is closed in the meantime. */
     useEffect(() => {
         let cancelled = false;
         const load = async () => {
@@ -41,7 +47,9 @@ export default function MealDetailsModal({ entry, subtitle, onEdit, onClose }: M
         };
     }, [entry.id]);
 
+    /** Total weight of the planned portions in grams. */
     const grams = data ? entryNutrition(data.ingredients, entry.servings).grams : 0;
+    /** Preparation steps of the meal. */
     const steps = data?.recipeSteps ?? [];
 
     return (

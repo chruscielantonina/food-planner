@@ -7,24 +7,29 @@ import ThemeToggle from './ThemeToggle';
 import UserMenu from './UserMenu';
 import { CloseIcon, MenuIcon } from './Icons';
 
-// Pages grouped under the "Database" dropdown in the top bar
+/** Pages grouped under the "Database" drop-down menu in the top bar. */
 const databaseLinks = [
     { to: '/meals', key: 'meals' },
     { to: '/ingredients', key: 'ingredients' },
     { to: '/tags', key: 'tags' },
 ] as const;
 
+/** Returns the CSS classes of a link in the top bar; the active one is underlined. */
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `whitespace-nowrap transition border-b-2 pb-0.5 ${
         isActive ? 'border-white font-semibold' : 'border-transparent hover:text-emerald-200'
     }`;
 
-// Links in the menu that replaces the top bar links on phones and tablets
+/** Returns the CSS classes of a link in the menu that replaces the top bar links on phones and tablets. */
 const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
     `block rounded-lg px-3 py-2.5 transition ${
         isActive ? 'bg-emerald-700 font-semibold' : 'hover:bg-emerald-700/60'
     }`;
 
+/**
+ * Frame shared by all pages: the top bar with navigation and the area for the current page. The links depend on
+ * the role of the logged-in user. On phones and tablets they are moved to a menu opened with a button.
+ */
 export default function Layout() {
     const authContext = useContext(AuthContext);
     const { t } = useTranslation();
@@ -32,15 +37,20 @@ export default function Layout() {
     const isAdmin =
         authContext?.role === 'ADMIN' || authContext?.role === 'ROLE_ADMIN';
 
+    /** True when the "Database" menu is open. */
     const [databaseOpen, setDatabaseOpen] = useState(false);
+    /** Element of the "Database" menu, used to detect clicks outside of it. */
     const databaseRef = useRef<HTMLDivElement>(null);
 
+    /** True when the menu for small screens is open. */
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    /** Closes the menu for small screens. */
     const closeMobileMenu = () => setMobileMenuOpen(false);
 
+    /** True when one of the pages from the "Database" menu is open. */
     const isDatabaseActive = databaseLinks.some((item) => location.pathname.startsWith(item.to));
 
-    // Main links shared by the desktop top bar and the mobile menu
+    /** Main links, shared by the top bar and the menu for small screens. */
     const mainLinks = isAdmin
         ? [
             { to: '/', label: t('nav.admin'), end: true },
@@ -53,7 +63,7 @@ export default function Layout() {
             { to: '/pantry', label: t('nav.pantry'), end: false },
         ];
 
-    // Close the dropdown on a click or tap outside of it and on Escape
+    /** Closes the "Database" menu on a click outside of it or on Escape. */
     useEffect(() => {
         if (!databaseOpen) return;
 
@@ -178,7 +188,6 @@ export default function Layout() {
                     </div>
                 </div>
 
-                {/* Menu for phones and tablets: the links do not fit in the top bar there */}
                 {authContext?.isAuthenticated && mobileMenuOpen && (
                     <div className="lg:hidden border-t border-white/15 px-4 pt-2 pb-4">
                         {mainLinks.map((link) => (

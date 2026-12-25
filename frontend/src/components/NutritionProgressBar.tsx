@@ -1,11 +1,16 @@
 import { isOverTarget, progressPercent } from '../utils/nutrition';
 
+/** Properties of the progress bar. */
 interface NutritionProgressBarProps {
+    /** Name of the value, e.g. "Protein". */
     label: string;
+    /** Current amount. */
     value: number;
+    /** Daily target. */
     target: number;
+    /** Unit of the value and the target. */
     unit: string;
-    /** Tailwind background class used while the value is within the target */
+    /** Tailwind background class used while the value is within the target. */
     barClassName: string;
 }
 
@@ -20,7 +25,9 @@ export default function NutritionProgressBar({
                                                  unit,
                                                  barClassName,
                                              }: NutritionProgressBarProps) {
+    /** True when the target is exceeded. */
     const over = isOverTarget(value, target);
+    /** Space between the number and the unit, used only for kcal. */
     const separator = unit === 'kcal' ? ' ' : '';
 
     return (

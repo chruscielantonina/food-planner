@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
+/**
+ * Start page for visitors who are not logged in. It shortly describes the application and leads to the login
+ * and registration pages.
+ */
 export default function Welcome() {
     const { t } = useTranslation();
 
