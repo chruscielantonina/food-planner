@@ -75,7 +75,8 @@ public class MealPlanGenerateRequest {
     /**
      * Optional meals already placed on other days of the current (not yet saved) preview.
      * They are treated like scheduled meals in the recency score, so a regenerated day
-     * avoids repeating meals from neighbouring preview days.
+     * avoids repeating meals from neighbouring preview days, and their ingredients
+     * are treated as already used in the pantry.
      */
     @Valid
     private List<PlannedMealContext> contextMeals;
@@ -93,5 +94,12 @@ public class MealPlanGenerateRequest {
         /** ID of the meal placed in the preview. */
         @NotNull(message = "mealId is required")
         private UUID mealId;
+
+        /** Meal of the day in which the meal is placed in the preview. */
+        private MealTypeEnum mealType;
+
+        /** Number of servings in the preview. Without it, the meal does not reserve pantry products. */
+        @Positive(message = "servings must be positive")
+        private Double servings;
     }
 }

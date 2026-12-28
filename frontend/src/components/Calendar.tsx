@@ -434,7 +434,7 @@ export default function Calendar() {
 
     /**
      * Generates one preview day again. Meals already shown for that day are skipped, and meals from the other
-     * preview days are sent so that they are not repeated.
+     * preview days are sent so that they are not repeated and their pantry products are not used twice.
      */
     const handleRerollDay = async (dateKey: string) => {
         if (rerollInFlight.current.has(dateKey)) return;
@@ -448,7 +448,12 @@ export default function Calendar() {
             const seenIds = Array.from(new Set([...(rerollSeen[dateKey] ?? []), ...currentIds]));
             const contextMeals = Object.values(draftDays)
                 .filter((day) => day.date !== dateKey)
-                .flatMap((day) => day.meals.map((m) => ({ date: day.date, mealId: m.mealId })));
+                .flatMap((day) => day.meals.map((m) => ({
+                    date: day.date,
+                    mealId: m.mealId,
+                    mealType: m.mealType,
+                    servings: m.servings,
+                })));
 
             const res = await axiosClient.post<GeneratedPlanResponse>(
                 '/recommendations/generate-plan',

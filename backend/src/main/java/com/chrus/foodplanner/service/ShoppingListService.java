@@ -5,6 +5,7 @@ import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.*;
 import com.chrus.foodplanner.util.EntryIngredients;
+import com.chrus.foodplanner.util.PantryReservation;
 import com.chrus.foodplanner.util.UnitConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,8 @@ import java.util.stream.Collectors;
  * Service responsible for generating, managing, and synchronizing user shopping lists.
  * It aggregates and scales ingredients from the user's meal schedule (respecting multi-serving
  * meal prep batches), takes into account products already stored in the pantry, allows manual additions and edits,
- * and transfers purchased items directly into the home pantry.
+ * and transfers purchased items directly into the home pantry. Pantry products needed for meals planned before
+ * the first day of a list are treated as reserved and never reduce that list.
  */
 @Service
 @RequiredArgsConstructor
@@ -63,7 +65,9 @@ public class ShoppingListService {
      * scheduled meals and standalone ingredients. Multi-serving recipes are scaled to planned
      * portions, batch-cooked meals are counted once on their prep day for the whole batch,
      * and non-expired pantry stock can optionally be subtracted automatically.
-     * Entries added directly in the diary are left out, because they were never planned.
+     * Stock needed for meals planned before the first day of the list is not subtracted.
+     * Entries already moved to the diary are left out, because their ingredients were used,
+     * and so are entries added directly in the diary, because they were never planned.
      *
      * @param request     the generation parameters including date range, optional name, and pantry subtraction flag
      * @param currentUser the currently authenticated user
@@ -88,7 +92,7 @@ public class ShoppingListService {
         Set<UUID> processedBatchIds = new HashSet<>();
 
         for (ScheduledMeal entry : scheduleEntries) {
-            if (entry.isAddedInDiary()) {
+            if (entry.isEaten() || entry.isAddedInDiary()) {
                 continue;
             }
             if (entry.getBatch() != null) {
@@ -113,7 +117,7 @@ public class ShoppingListService {
             }
         }
 
-        List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
+        List<PantryItem> activePantryItems = getFreePantryItems(currentUser, request.getDateFrom());
         boolean shouldSubtractPantry = !Boolean.FALSE.equals(request.getSubtractPantry());
 
         Map<UUID, Double> deductedGramsByIngredient = new HashMap<>();
@@ -190,7 +194,7 @@ public class ShoppingListService {
                 : buildDefaultName(dateFrom, dateTo));
 
         ShoppingList savedList = shoppingListRepository.save(shoppingList);
-        return buildListResponse(savedList, Collections.emptyList(), getActivePantryItems(currentUser));
+        return buildListResponse(savedList, Collections.emptyList(), getFreePantryItems(currentUser, dateFrom));
     }
 
     /**
@@ -213,7 +217,7 @@ public class ShoppingListService {
 
         List<ShoppingListItem> items = shoppingListItemRepository
                 .findByShoppingListIdOrderByIsBoughtAscIdAsc(updated.getId());
-        List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
+        List<PantryItem> activePantryItems = getFreePantryItems(currentUser, updated.getDateFrom());
         return buildListResponse(updated, items, activePantryItems);
     }
 
@@ -231,7 +235,8 @@ public class ShoppingListService {
                 .map(list -> {
                     List<ShoppingListItem> items = shoppingListItemRepository
                             .findByShoppingListIdOrderByIsBoughtAscIdAsc(list.getId());
-                    return buildListResponse(list, items, activePantryItems);
+                    return buildListResponse(list, items,
+                            withoutReservedStock(activePantryItems, list.getDateFrom(), currentUser));
                 })
                 .collect(Collectors.toList());
     }
@@ -249,7 +254,7 @@ public class ShoppingListService {
         ShoppingList list = findOwnedList(listId, currentUser);
         List<ShoppingListItem> items = shoppingListItemRepository
                 .findByShoppingListIdOrderByIsBoughtAscIdAsc(list.getId());
-        List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
+        List<PantryItem> activePantryItems = getFreePantryItems(currentUser, list.getDateFrom());
         return buildListResponse(list, items, activePantryItems);
     }
 
@@ -332,7 +337,7 @@ public class ShoppingListService {
             savedItem = shoppingListItemRepository.save(newItem);
         }
 
-        List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
+        List<PantryItem> activePantryItems = getFreePantryItems(currentUser, list.getDateFrom());
         return mapToItemResponse(savedItem, activePantryItems);
     }
 
@@ -371,7 +376,7 @@ public class ShoppingListService {
         }
 
         ShoppingListItem updated = shoppingListItemRepository.save(item);
-        List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
+        List<PantryItem> activePantryItems = getFreePantryItems(currentUser, updated.getShoppingList().getDateFrom());
         return mapToItemResponse(updated, activePantryItems);
     }
 
@@ -397,7 +402,8 @@ public class ShoppingListService {
      * Synchronizes an existing shopping list against current non-expired home pantry stock.
      * Unbought items that are fully covered by pantry stock are deleted, while partially covered
      * items have their required quantities reduced accordingly. Stock that was already subtracted
-     * from an item (during generation or a previous deduction) is not subtracted again.
+     * from an item (during generation or a previous deduction) is not subtracted again,
+     * and stock needed for meals planned before the first day of the list is left untouched.
      *
      * @param listId      the unique identifier of the shopping list to synchronize
      * @param currentUser the currently authenticated user
@@ -409,7 +415,7 @@ public class ShoppingListService {
         ShoppingList list = findOwnedList(listId, currentUser);
         List<ShoppingListItem> items = shoppingListItemRepository
                 .findByShoppingListIdOrderByIsBoughtAscIdAsc(list.getId());
-        List<PantryItem> activePantryItems = getActivePantryItems(currentUser);
+        List<PantryItem> activePantryItems = getFreePantryItems(currentUser, list.getDateFrom());
 
         for (ShoppingListItem item : items) {
             if (item.isBought()) {
@@ -561,6 +567,35 @@ public class ShoppingListService {
                 .stream()
                 .filter(pi -> pi.getExpirationDate() == null || !pi.getExpirationDate().isBefore(today))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the non-expired pantry items that can be used for a list starting on the given day,
+     * without the amounts needed for earlier planned meals.
+     */
+    private List<PantryItem> getFreePantryItems(User currentUser, LocalDate listStart) {
+        return withoutReservedStock(getActivePantryItems(currentUser), listStart, currentUser);
+    }
+
+    /**
+     * Sets aside the stock needed for meals planned from today to the day before the list starts.
+     * A list without dates, or one that starts today or earlier, has no earlier meals to reserve for.
+     */
+    private List<PantryItem> withoutReservedStock(
+            List<PantryItem> activePantryItems,
+            LocalDate listStart,
+            User currentUser) {
+        LocalDate today = LocalDate.now();
+        if (activePantryItems.isEmpty() || listStart == null || !listStart.isAfter(today)) {
+            return activePantryItems;
+        }
+        List<ScheduledMeal> earlierEntries = scheduledMealRepository
+                .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                        currentUser.getId(),
+                        today,
+                        listStart.minusDays(1)
+                );
+        return PantryReservation.freeItems(activePantryItems, earlierEntries);
     }
 
     /**

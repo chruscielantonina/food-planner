@@ -8,6 +8,7 @@ import com.chrus.foodplanner.model.enums.MealSourceEnum;
 import com.chrus.foodplanner.model.enums.MealTypeEnum;
 import com.chrus.foodplanner.repository.*;
 import com.chrus.foodplanner.util.EntryIngredients;
+import com.chrus.foodplanner.util.PantryReservation;
 import com.chrus.foodplanner.util.UnitConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -154,6 +155,8 @@ public class RecommendationService {
      * Days are built one after another: meals are scored for each slot, and then the best combination
      * for the whole day is chosen, preferably within the calorie tolerance and with different leading ingredients.
      * The pantry stock used and the meals chosen on earlier days are taken into account on the next ones.
+     * Pantry products needed for meals planned before the first day of the range are treated as unavailable,
+     * and so are those needed for the other days of the current preview when a single day is generated again.
      *
      * @param request     the date range, meal source, slots and other generation settings
      * @param currentUser the currently authenticated user
@@ -223,7 +226,8 @@ public class RecommendationService {
         applyRequestedExclusions(eligibleMealsBySlot, request.getExcludeMealIds(), warnings);
 
         Map<UUID, PantryStockInfo> simulatedPantry = prioritizePantry
-                ? loadActivePantryStock(currentUser)
+                ? loadFreePantryStock(currentUser, dateFrom.minusDays(1), null,
+                buildPreviewEntries(request.getContextMeals(), availableMeals))
                 : new HashMap<>();
 
         Map<UUID, LocalDate> lastScheduledByMealId = loadRecentMealHistory(currentUser, dateFrom);
@@ -436,7 +440,8 @@ public class RecommendationService {
 
     /**
      * Recommends meals for a single slot, or replacements for a meal that is already planned.
-     * The suggestions are matched to the calories remaining on that day and to the pantry stock.
+     * The suggestions are matched to the calories remaining on that day and to the pantry stock
+     * that is not needed for other meals planned up to that day.
      * Meals and leading ingredients already used on that day are avoided if possible.
      *
      * @param request     the date, slot and recommendation settings
@@ -594,7 +599,7 @@ public class RecommendationService {
         }
 
         Map<UUID, PantryStockInfo> activePantry = prioritizePantry
-                ? loadActivePantryStock(currentUser)
+                ? loadFreePantryStock(currentUser, date, replaceId, List.of())
                 : new HashMap<>();
         Map<UUID, LocalDate> recentHistory = loadRecentMealHistory(currentUser, date);
 
@@ -1468,25 +1473,55 @@ public class RecommendationService {
         }
     }
 
-    /** Loads the non-expired stock of the user's pantry, converted to grams and grouped by ingredient. */
-    private Map<UUID, PantryStockInfo> loadActivePantryStock(User currentUser) {
+    /**
+     * Loads the non-expired stock of the user's pantry, converted to grams and grouped by ingredient.
+     * Amounts needed for meals planned from today to the given day and for the unsaved preview are left out.
+     * A preview meal takes the place of the saved entries from the same slot, so a slot is never counted twice.
+     *
+     * @param currentUser     the owner of the pantry
+     * @param lastReservedDay the last day whose planned meals reserve their ingredients
+     * @param replacedEntryId ID of the entry being replaced, which reserves nothing, or null
+     * @param previewEntries  the meals placed on other days of the unsaved preview
+     * @return the free stock by ingredient ID
+     */
+    private Map<UUID, PantryStockInfo> loadFreePantryStock(
+            User currentUser,
+            LocalDate lastReservedDay,
+            UUID replacedEntryId,
+            List<ScheduledMeal> previewEntries) {
         Optional<Pantry> pantryOpt = pantryRepository.findByUserId(currentUser.getId());
         if (pantryOpt.isEmpty()) {
             return new HashMap<>();
         }
 
         LocalDate today = LocalDate.now();
-        List<PantryItem> items = pantryItemRepository.findAllByPantryIdOrderByExpirationDate(pantryOpt.get().getId());
+        List<PantryItem> items = pantryItemRepository.findAllByPantryIdOrderByExpirationDate(pantryOpt.get().getId())
+                .stream()
+                .filter(pi -> pi.getIngredient() != null)
+                .filter(pi -> pi.getExpirationDate() == null || !pi.getExpirationDate().isBefore(today))
+                .collect(Collectors.toList());
+
+        List<ScheduledMeal> plannedEntries = new ArrayList<>(previewEntries);
+        if (!items.isEmpty() && !lastReservedDay.isBefore(today)) {
+            Set<SlotKey> previewSlots = previewEntries.stream()
+                    .map(entry -> new SlotKey(entry.getScheduledDate(), entry.getMealType()))
+                    .collect(Collectors.toSet());
+            scheduledMealRepository
+                    .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
+                            currentUser.getId(),
+                            today,
+                            lastReservedDay
+                    )
+                    .stream()
+                    .filter(entry -> replacedEntryId == null || !entry.getId().equals(replacedEntryId))
+                    .filter(entry -> !previewSlots.contains(
+                            new SlotKey(entry.getScheduledDate(), entry.getMealType())))
+                    .forEach(plannedEntries::add);
+        }
+        items = PantryReservation.freeItems(items, plannedEntries);
+
         Map<UUID, PantryStockInfo> stockMap = new HashMap<>();
-
         for (PantryItem pi : items) {
-            if (pi.getIngredient() == null) {
-                continue;
-            }
-            if (pi.getExpirationDate() != null && pi.getExpirationDate().isBefore(today)) {
-                continue;
-            }
-
             UUID ingId = pi.getIngredient().getId();
             Long daysLeft = pi.getExpirationDate() != null
                     ? ChronoUnit.DAYS.between(today, pi.getExpirationDate())
@@ -1504,6 +1539,35 @@ public class RecommendationService {
             }
         }
         return stockMap;
+    }
+
+    /**
+     * Turns the meals from the other days of the unsaved preview into schedule entries that are never saved,
+     * so their ingredients can be reserved in the same way as those of planned meals.
+     * Meals without servings and meals that are no longer available are left out.
+     */
+    private List<ScheduledMeal> buildPreviewEntries(
+            List<MealPlanGenerateRequest.PlannedMealContext> contextMeals,
+            List<Meal> availableMeals) {
+        if (contextMeals == null || contextMeals.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Meal> mealsById = availableMeals.stream()
+                .collect(Collectors.toMap(Meal::getId, m -> m, (a, b) -> a));
+
+        List<ScheduledMeal> entries = new ArrayList<>();
+        for (MealPlanGenerateRequest.PlannedMealContext context : contextMeals) {
+            if (context == null || context.getServings() == null || !mealsById.containsKey(context.getMealId())) {
+                continue;
+            }
+            ScheduledMeal entry = new ScheduledMeal();
+            entry.setMeal(mealsById.get(context.getMealId()));
+            entry.setScheduledDate(context.getDate());
+            entry.setMealType(context.getMealType());
+            entry.setServings(context.getServings());
+            entries.add(entry);
+        }
+        return entries;
     }
 
     /** Subtracts the ingredients of a chosen meal from the simulated stock. The real pantry is not changed. */
