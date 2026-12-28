@@ -265,6 +265,7 @@ export default function GeneratePlanModal({
             servingsPerMeal: autoScaleServings ? 1.0 : parsedServings,
             prioritizePantry,
             calorieTolerancePercent: safeTolerance,
+            overwriteExisting,
         };
 
         setGenerating(true);

@@ -62,6 +62,13 @@ public class MealPlanGenerateRequest {
     @Max(value = 20, message = "calorieTolerancePercent cannot exceed 20")
     private Integer calorieTolerancePercent = 5;
 
+    /**
+     * When true, the plan is meant to replace the entries already scheduled in the generated slots.
+     * When false (default), only empty slots are filled, and the meals already scheduled on a day
+     * count towards its targets.
+     */
+    private Boolean overwriteExisting = false;
+
     /** Group of meals from which the plan is generated. Defaults to all available meals. */
     private MealSourceEnum mealSource = MealSourceEnum.ALL;
 

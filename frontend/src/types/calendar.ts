@@ -192,6 +192,8 @@ export interface MealPlanGenerateRequest {
     dateTo: string;
     /** Meal types to fill; the preferred ones from the profile when not given. */
     mealTypes?: MealType[];
+    /** True when the plan replaces the meals already scheduled; by default only empty slots are filled. */
+    overwriteExisting?: boolean;
     /** Group of meals to choose from. */
     mealSource?: MealSource;
     /** True when the portions are adjusted to the calorie target. */

@@ -294,10 +294,10 @@ export default function Calendar() {
     const draftDayCount = Object.keys(draftDays).length;
 
     /**
-     * Shows a newly generated plan as a preview. When existing meals are to be kept, the occupied slots are
-     * left out.
+     * Shows a newly generated plan as a preview. When existing meals are to be kept, the backend plans only the
+     * empty slots, so days that are already full are left out.
      */
-    const handlePlanGenerated = async (
+    const handlePlanGenerated = (
         plan: GeneratedPlanResponse,
         options: GenerationOptionsSnapshot
     ) => {
@@ -309,33 +309,10 @@ export default function Calendar() {
         setRerollSeen({});
         planVersion.current += 1;
 
-        let occupiedKeys = new Set<string>();
-        if (!options.overwriteExisting) {
-            try {
-                const existingRes = await axiosClient.get<ScheduledMealResponse[]>('/schedule', {
-                    params: { from: plan.dateFrom, to: plan.dateTo },
-                });
-                occupiedKeys = new Set(
-                    existingRes.data
-                        .filter((m) => !m.addedInDiary)
-                        .map((m) => `${m.scheduledDate}__${m.mealType}`)
-                );
-            } catch {
-                /** If this request fails, the backend still skips occupied slots. */
-            }
-        }
-
         const nextDrafts: Record<string, GeneratedDayPlanResponse> = {};
         for (const day of plan.days ?? []) {
-            const filteredMeals = options.overwriteExisting
-                ? day.meals
-                : day.meals.filter((m) => !occupiedKeys.has(`${day.date}__${m.mealType}`));
-
-            if (filteredMeals.length > 0) {
-                nextDrafts[day.date] = {
-                    ...day,
-                    meals: filteredMeals,
-                };
+            if (day.meals.length > 0) {
+                nextDrafts[day.date] = day;
             }
         }
 
@@ -466,6 +443,7 @@ export default function Calendar() {
                     servingsPerMeal: opts?.servingsPerMeal ?? 1.0,
                     prioritizePantry: opts?.prioritizePantry ?? true,
                     calorieTolerancePercent: opts?.calorieTolerancePercent ?? 5,
+                    overwriteExisting: opts?.overwriteExisting ?? false,
                     excludeMealIds: seenIds,
                     contextMeals,
                 }
@@ -480,16 +458,16 @@ export default function Calendar() {
                     [dateKey]: exhausted ? newIds : Array.from(new Set([...seenIds, ...newIds])),
                 }));
 
-                const overwrite = opts?.overwriteExisting ?? false;
-                const filteredMeals = overwrite
-                    ? regeneratedDay.meals
-                    : regeneratedDay.meals.filter(
-                        (m) => !(scheduleByDateAndType[`${dateKey}__${m.mealType}`]?.length > 0)
-                    );
-
-                setDraftDays((prev) => (prev[dateKey]
-                    ? { ...prev, [dateKey]: { ...regeneratedDay, meals: filteredMeals } }
-                    : prev));
+                setDraftDays((prev) => {
+                    if (!prev[dateKey]) return prev;
+                    const copy = { ...prev };
+                    if (regeneratedDay.meals.length > 0) {
+                        copy[dateKey] = regeneratedDay;
+                    } else {
+                        delete copy[dateKey];
+                    }
+                    return copy;
+                });
             }
         } catch {
             setError(t('calendar.generate.error'));

@@ -9,6 +9,7 @@ import com.chrus.foodplanner.model.*;
 import com.chrus.foodplanner.repository.MealPrepBatchRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.ScheduledMealRepository;
+import com.chrus.foodplanner.util.PrepDay;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +45,7 @@ public class MealPrepService {
 
     /**
      * Creates a batch and adds its servings to the schedule in the given slots.
-     * The first slot is marked as the day of cooking, and the unassigned servings stay available for later.
+     * The earliest slot is marked as the day of cooking, and the unassigned servings stay available for later.
      *
      * @param request     the meal, cooking date, number of servings and slots to fill
      * @param currentUser the currently authenticated user
@@ -86,8 +87,7 @@ public class MealPrepService {
         MealPrepBatch savedBatch = mealPrepBatchRepository.save(batch);
 
         List<ScheduledMeal> createdEntries = new ArrayList<>();
-        for (int i = 0; i < slots.size(); i++) {
-            MealPrepRequest.BatchScheduleSlot slot = slots.get(i);
+        for (MealPrepRequest.BatchScheduleSlot slot : slots) {
             ScheduledMeal entry = new ScheduledMeal();
             entry.setUser(currentUser);
             entry.setMeal(meal);
@@ -98,9 +98,9 @@ public class MealPrepService {
             entry.setServings(slot.getServings());
             entry.setOthersServings(slot.getOthersServings());
             entry.setEaten(false);
-            entry.setPrepDay(i == 0);
             createdEntries.add(entry);
         }
+        PrepDay.mark(createdEntries);
 
         List<ScheduledMeal> savedEntries = scheduledMealRepository.saveAll(createdEntries);
         return mapToResponse(savedBatch, savedEntries);
@@ -138,6 +138,7 @@ public class MealPrepService {
 
     /**
      * Adds a schedule entry with servings taken from an existing batch.
+     * The entry becomes the day of cooking if it is the earliest one of the batch.
      *
      * @param batchId     the unique identifier of the batch
      * @param request     the date, meal type and number of servings
@@ -167,9 +168,9 @@ public class MealPrepService {
         entry.setMealType(request.getMealType());
         entry.setServings(request.getServings());
         entry.setEaten(false);
-        entry.setPrepDay(false);
 
         ScheduledMeal saved = scheduledMealRepository.save(entry);
+        scheduledMealService.refreshPrepDay(batch, currentUser);
         return scheduledMealService.mapToResponse(saved);
     }
 

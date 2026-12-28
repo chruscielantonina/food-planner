@@ -13,6 +13,7 @@ import com.chrus.foodplanner.repository.MealPrepBatchRepository;
 import com.chrus.foodplanner.repository.MealRepository;
 import com.chrus.foodplanner.repository.ScheduledMealRepository;
 import com.chrus.foodplanner.util.EntryIngredients;
+import com.chrus.foodplanner.util.PrepDay;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -165,6 +166,7 @@ public class ScheduledMealService {
      * Partially updates an entry; fields that are null in the request stay unchanged.
      * It is also used to move an entry between the calendar and the diary. Changing the meal detaches the entry
      * from its batch, and leaving the diary gives the used products back to the pantry.
+     * After a change to a batch entry, the day of cooking is chosen again.
      *
      * @param id          the unique identifier of the entry to update
      * @param request     the fields to change
@@ -177,6 +179,7 @@ public class ScheduledMealService {
     public ScheduledMealResponse updateScheduledMeal(UUID id, ScheduledMealUpdateRequest request, User currentUser) {
         ScheduledMeal entry = scheduledMealRepository.findByIdAndUserId(id, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Scheduled meal not found: " + id));
+        MealPrepBatch originalBatch = entry.getBatch();
 
         if (request.getMealId() != null && request.getIngredientId() != null) {
             throw new IllegalArgumentException("Provide either mealId or ingredientId, not both.");
@@ -246,11 +249,15 @@ public class ScheduledMealService {
         }
 
         ScheduledMeal updated = scheduledMealRepository.save(entry);
+        if (originalBatch != null) {
+            refreshPrepDay(originalBatch, currentUser);
+        }
         return mapToResponse(updated);
     }
 
     /**
      * Deletes an entry. Its servings return to the batch and the used products return to the pantry.
+     * If it was the day of cooking, another entry of the batch takes over this role.
      *
      * @param id          the unique identifier of the entry to delete
      * @param currentUser the currently authenticated user
@@ -263,6 +270,22 @@ public class ScheduledMealService {
 
         releaseResources(entry);
         scheduledMealRepository.delete(entry);
+        if (entry.getBatch() != null) {
+            refreshPrepDay(entry.getBatch(), currentUser);
+        }
+    }
+
+    /**
+     * Chooses the day of cooking again after the entries of a batch have changed.
+     *
+     * @param batch       the meal prep batch whose entries were added, changed or deleted
+     * @param currentUser the owner of the batch
+     */
+    @Transactional
+    public void refreshPrepDay(MealPrepBatch batch, User currentUser) {
+        List<ScheduledMeal> entries = scheduledMealRepository.findByBatchIdAndUserId(batch.getId(), currentUser.getId());
+        PrepDay.mark(entries);
+        scheduledMealRepository.saveAll(entries);
     }
 
     /**

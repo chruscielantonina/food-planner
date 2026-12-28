@@ -63,8 +63,11 @@ public final class PantryReservation {
      * Sums the grams of every ingredient needed by the given entries. Entries that are already in the diary
      * are skipped, because their products have left the pantry. A meal prep batch is counted once,
      * as a whole, with its cooking-day entry.
+     *
+     * @param plannedEntries the schedule entries whose ingredients are summed
+     * @return the needed grams by ingredient ID
      */
-    private static Map<UUID, Double> reservedGrams(List<ScheduledMeal> plannedEntries) {
+    public static Map<UUID, Double> reservedGrams(List<ScheduledMeal> plannedEntries) {
         Map<UUID, Double> grams = new HashMap<>();
         for (ScheduledMeal entry : plannedEntries) {
             if (entry.isEaten() || entry.isAddedInDiary()) {
