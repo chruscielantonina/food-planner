@@ -194,6 +194,22 @@ public class DieteticProfileService {
         return toResponse(saved);
     }
 
+    /**
+     * Recalculates nutritional targets after a change of the user's date of birth, because age is used
+     * in the calorie formula. User-defined target overrides are kept, as in {@link #update}.
+     * Does nothing if the user has no dietetic profile yet.
+     *
+     * @param currentUser the user whose account data has changed
+     */
+    @Transactional
+    public void recalculateTargets(User currentUser) {
+        dieteticProfileRepository.findByUser(currentUser).ifPresent(profile -> {
+            computeAndSetTargets(profile);
+            profile.setUpdatedAt(LocalDateTime.now());
+            dieteticProfileRepository.save(profile);
+        });
+    }
+
     /** Copies the physical and lifestyle data from the request to the profile. */
     private void applyRequestToProfile(DieteticProfile profile, DieteticProfileRequest request) {
         profile.setGender(request.getGender());

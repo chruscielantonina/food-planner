@@ -42,6 +42,9 @@ public class UserService {
     /** Generates the token returned after a successful login. */
     private final JwtService jwtService;
 
+    /** Recalculates nutritional targets when the user's age changes. */
+    private final DieteticProfileService dieteticProfileService;
+
     /**
      * Registers a new user in the system after validating the email uniqueness
      * and hashing the password.
@@ -88,17 +91,24 @@ public class UserService {
     /**
      * Updates the currently authenticated user's profile information.
      * All fields are required and validated by the controller.
+     * A new date of birth changes the user's age, so the nutritional targets are recalculated.
      *
      * @param currentUser the currently authenticated user
      * @param request     the data transfer object containing fields to update
      */
     @Transactional
     public void updateAccount(User currentUser, UserUpdateRequest request) {
+        boolean dateOfBirthChanged = !request.getDateOfBirth().equals(currentUser.getDateOfBirth());
+
         currentUser.setFirstName(request.getFirstName());
         currentUser.setLastName(request.getLastName());
         currentUser.setDateOfBirth(request.getDateOfBirth());
 
         userRepository.save(currentUser);
+
+        if (dateOfBirthChanged) {
+            dieteticProfileService.recalculateTargets(currentUser);
+        }
     }
 
     /**

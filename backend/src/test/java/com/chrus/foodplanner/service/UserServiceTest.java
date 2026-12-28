@@ -48,6 +48,9 @@ class UserServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private DieteticProfileService dieteticProfileService;
+
     @InjectMocks
     private UserService userService;
 
