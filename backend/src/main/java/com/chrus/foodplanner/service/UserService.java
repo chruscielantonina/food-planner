@@ -3,6 +3,7 @@ package com.chrus.foodplanner.service;
 import com.chrus.foodplanner.dto.LoginRequest;
 import com.chrus.foodplanner.dto.RegisterRequest;
 import com.chrus.foodplanner.dto.UserUpdateRequest;
+import com.chrus.foodplanner.exception.DuplicateResourceException;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.model.enums.RoleEnum;
@@ -51,12 +52,12 @@ public class UserService {
      *
      * @param request the registration data transfer object containing user details
      * @return the saved {@link User} entity
-     * @throws IllegalArgumentException if the email is already in use
+     * @throws DuplicateResourceException if the email is already in use
      */
     @Transactional
     public User register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email already in use");
+            throw new DuplicateResourceException("Email already in use");
         }
         User user = new User();
         user.setFirstName(request.getFirstName());

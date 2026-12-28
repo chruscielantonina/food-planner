@@ -1,5 +1,6 @@
 import { useState, useEffect, useContext, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import axiosClient from '../api/axiosClient';
 import { AuthContext } from '../context/AuthContext';
 import type { Tag } from './TagSelector';
@@ -104,7 +105,7 @@ export default function Tags() {
         }
     };
 
-    /** Deletes a tag. */
+    /** Deletes a tag, unless it is still used in meals or exclusions. */
     const handleDelete = async (id: string) => {
         setError('');
         setSuccessMsg('');
@@ -114,8 +115,12 @@ export default function Tags() {
             setDeletingId(null);
             setSuccessMsg(t('tags.deleted'));
             await fetchTags();
-        } catch {
-            setError(t('tags.deleteError'));
+        } catch (err) {
+            if (axios.isAxiosError(err) && err.response?.status === 409) {
+                setError(t('tags.deleteConflict'));
+            } else {
+                setError(t('tags.deleteError'));
+            }
         }
     };
 

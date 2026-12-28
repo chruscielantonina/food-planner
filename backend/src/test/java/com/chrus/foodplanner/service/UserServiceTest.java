@@ -3,6 +3,7 @@ package com.chrus.foodplanner.service;
 import com.chrus.foodplanner.dto.LoginRequest;
 import com.chrus.foodplanner.dto.RegisterRequest;
 import com.chrus.foodplanner.dto.UserUpdateRequest;
+import com.chrus.foodplanner.exception.DuplicateResourceException;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.model.enums.RoleEnum;
@@ -87,17 +88,17 @@ class UserServiceTest {
     }
 
     /**
-     * Verifies that registration fails with {@link IllegalArgumentException}
+     * Verifies that registration fails with {@link DuplicateResourceException}
      * when the email address is already taken.
      */
     @Test
-    void shouldThrowIllegalArgumentException_whenRegisteringWithExistingEmail() {
+    void shouldThrowDuplicateResourceException_whenRegisteringWithExistingEmail() {
         RegisterRequest request = new RegisterRequest();
         request.setEmail("taken@example.com");
         when(userRepository.existsByEmail("taken@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.register(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(DuplicateResourceException.class)
                 .hasMessage("Email already in use");
 
         verify(userRepository, never()).save(any());

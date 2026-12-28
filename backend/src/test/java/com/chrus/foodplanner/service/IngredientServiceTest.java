@@ -2,6 +2,7 @@ package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.IngredientRequest;
 import com.chrus.foodplanner.dto.IngredientResponse;
+import com.chrus.foodplanner.exception.DuplicateResourceException;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.Ingredient;
 import com.chrus.foodplanner.model.User;
@@ -79,17 +80,17 @@ class IngredientServiceTest {
     }
 
     /**
-     * Verifies that creating an ingredient with a duplicate barcode throws {@link IllegalStateException}.
+     * Verifies that creating an ingredient with a duplicate barcode throws {@link DuplicateResourceException}.
      */
     @Test
-    void shouldThrowIllegalStateException_whenBarcodeAlreadyExists() {
+    void shouldThrowDuplicateResourceException_whenBarcodeAlreadyExists() {
         User user = createUser(RoleEnum.USER);
         IngredientRequest request = createRequest("Milk", "5901234567890");
 
         when(ingredientRepository.existsByBarcode("5901234567890")).thenReturn(true);
 
         assertThatThrownBy(() -> ingredientService.create(user, request))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(DuplicateResourceException.class)
                 .hasMessage("Ingredient with this barcode already exists");
 
         verify(ingredientRepository, never()).save(any());

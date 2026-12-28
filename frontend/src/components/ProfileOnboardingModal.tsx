@@ -82,7 +82,7 @@ export default function ProfileOnboardingModal({
                 setError(t('onboarding.heightError'));
                 return;
             }
-            if (Number.isNaN(parsedWeight) || parsedWeight <= 0) {
+            if (Number.isNaN(parsedWeight) || parsedWeight < 30 || parsedWeight > 300) {
                 setError(t('onboarding.weightError'));
                 return;
             }

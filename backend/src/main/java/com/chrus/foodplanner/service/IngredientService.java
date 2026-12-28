@@ -2,6 +2,7 @@ package com.chrus.foodplanner.service;
 
 import com.chrus.foodplanner.dto.IngredientRequest;
 import com.chrus.foodplanner.dto.IngredientResponse;
+import com.chrus.foodplanner.exception.DuplicateResourceException;
 import com.chrus.foodplanner.exception.ResourceNotFoundException;
 import com.chrus.foodplanner.model.Ingredient;
 import com.chrus.foodplanner.model.User;
@@ -35,13 +36,13 @@ public class IngredientService {
      * @param currentUser the currently authenticated user
      * @param request     the names, nutritional values and weights of the ingredient
      * @return the created ingredient
-     * @throws IllegalStateException if an ingredient with the same barcode already exists
+     * @throws DuplicateResourceException if an ingredient with the same barcode already exists
      */
     @Transactional
     public IngredientResponse create(User currentUser, IngredientRequest request) {
         String normalizedBarcode = normalizeNullable(request.getBarcode());
         if (normalizedBarcode != null && ingredientRepository.existsByBarcode(normalizedBarcode)) {
-            throw new IllegalStateException("Ingredient with this barcode already exists");
+            throw new DuplicateResourceException("Ingredient with this barcode already exists");
         }
 
         Ingredient ingredient = new Ingredient();

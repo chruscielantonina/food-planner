@@ -32,6 +32,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
+     * Handles attempts to save a value that must be unique but is already used.
+     *
+     * @param ex the exception with a message describing the duplicate value
+     * @return a {@link ProblemDetail} with status 409 (Conflict)
+     */
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ProblemDetail handleDuplicateResource(DuplicateResourceException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Conflict");
+        return problem;
+    }
+
+    /**
      * Handles invalid input data and operations that are not allowed in the current state.
      *
      * @param ex the exception with a message describing the problem
