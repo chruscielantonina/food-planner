@@ -159,8 +159,9 @@ public class RecommendationService {
     /**
      * Generates a plan preview for the given date range without saving it.
      * Entries that stay in the schedule are kept as they are: all of them when only empty slots are filled,
-     * or those outside the generated slots when the plan replaces existing entries. Their nutritional values,
-     * meals, leading ingredients and pantry products are taken into account, so the new meals complete the day.
+     * or those outside the generated slots and those in slots with a meal already moved to the diary when the plan
+     * replaces existing entries. Their nutritional values, meals, leading ingredients and pantry products
+     * are taken into account, so the new meals complete the day.
      * Entries added directly in the diary are not a part of the plan and are ignored.
      * Days are built one after another: meals are scored for each slot, and then the best combination
      * for the whole day is chosen, preferably within the calorie tolerance and with different leading ingredients.
@@ -369,6 +370,7 @@ public class RecommendationService {
 
     /**
      * Loads the entries that stay in the schedule next to the generated plan, grouped by day.
+     * A slot with a meal already moved to the diary is never replaced, so its entries are always kept.
      *
      * @param currentUser       the owner of the schedule
      * @param dateFrom          the first day of the plan
@@ -383,7 +385,7 @@ public class RecommendationService {
             LocalDate dateTo,
             List<MealTypeEnum> targetSlots,
             boolean overwriteExisting) {
-        return scheduledMealRepository
+        List<ScheduledMeal> plannedEntries = scheduledMealRepository
                 .findByUserIdAndScheduledDateBetweenOrderByScheduledDateAscCreatedAtAsc(
                         currentUser.getId(),
                         dateFrom,
@@ -391,7 +393,16 @@ public class RecommendationService {
                 )
                 .stream()
                 .filter(entry -> !entry.isAddedInDiary())
-                .filter(entry -> !overwriteExisting || !targetSlots.contains(entry.getMealType()))
+                .collect(Collectors.toList());
+        Set<SlotKey> eatenSlots = plannedEntries.stream()
+                .filter(ScheduledMeal::isEaten)
+                .map(entry -> new SlotKey(entry.getScheduledDate(), entry.getMealType()))
+                .collect(Collectors.toSet());
+
+        return plannedEntries.stream()
+                .filter(entry -> !overwriteExisting
+                        || !targetSlots.contains(entry.getMealType())
+                        || eatenSlots.contains(new SlotKey(entry.getScheduledDate(), entry.getMealType())))
                 .collect(Collectors.groupingBy(ScheduledMeal::getScheduledDate));
     }
 
@@ -532,6 +543,7 @@ public class RecommendationService {
     /**
      * Saves an approved plan to the user's schedule.
      * Slots that are already filled are skipped or, if the user chose so, replaced.
+     * Slots with a meal already moved to the diary are always skipped, so the diary does not change.
      * Replaced entries give their servings back to the batch and their products back to the pantry.
      * Entries added directly in the diary are not affected.
      *
@@ -591,7 +603,7 @@ public class RecommendationService {
             List<ScheduledMeal> existingInSlot = existingBySlot.get(key);
 
             if (existingInSlot != null && !existingInSlot.isEmpty()) {
-                if (!overwriteExisting) {
+                if (!overwriteExisting || existingInSlot.stream().anyMatch(ScheduledMeal::isEaten)) {
                     skippedCount++;
                     continue;
                 }
