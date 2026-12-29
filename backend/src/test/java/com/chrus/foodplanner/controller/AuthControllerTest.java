@@ -1,5 +1,6 @@
 package com.chrus.foodplanner.controller;
 
+import com.chrus.foodplanner.exception.DuplicateResourceException;
 import com.chrus.foodplanner.exception.GlobalExceptionHandler;
 import com.chrus.foodplanner.model.User;
 import com.chrus.foodplanner.service.UserService;
@@ -22,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Web layer tests for {@link AuthController}, verifying registration, login, logout,
- * request validation, and 401/400 {@code ProblemDetail} responses via {@link GlobalExceptionHandler}.
+ * request validation, and 401/400/409 {@code ProblemDetail} responses via {@link GlobalExceptionHandler}.
  */
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
@@ -68,13 +69,13 @@ class AuthControllerTest {
     }
 
     /**
-     * Verifies that POST /api/auth/register returns 400 Bad Request with ProblemDetail
+     * Verifies that POST /api/auth/register returns 409 Conflict with ProblemDetail
      * when the email address is already in use.
      */
     @Test
-    void shouldReturnBadRequestProblemDetail_whenEmailAlreadyInUse() throws Exception {
+    void shouldReturnConflictProblemDetail_whenEmailAlreadyInUse() throws Exception {
         when(userService.register(any()))
-                .thenThrow(new IllegalArgumentException("Email already in use"));
+                .thenThrow(new DuplicateResourceException("Email already in use"));
 
         String validJson = """
                 {
@@ -89,8 +90,8 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validJson))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Conflict"))
                 .andExpect(jsonPath("$.detail").value("Email already in use"));
     }
 
